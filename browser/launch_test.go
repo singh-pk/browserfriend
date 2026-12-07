@@ -2,193 +2,11 @@ package browser
 
 import (
 	"errors"
-	"io"
-	"net"
-	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestReadDevToolsURL(t *testing.T) {
-	t.Parallel()
-	r := io.NopCloser(strings.NewReader("[1:2] some warning\nDevTools listening on ws://127.0.0.1:4242/devtools/browser/abc \nmore\n"))
-	if ws := <-ReadDevToolsURL(r); ws != "ws://127.0.0.1:4242/devtools/browser/abc" {
-		t.Errorf("ws %q", ws)
-	}
-	if ws, ok := <-ReadDevToolsURL(io.NopCloser(strings.NewReader("crashed\n"))); ok {
-		t.Errorf("a stream without the line gave %q", ws)
-	}
-}
-
-// fakeExe writes a shell script standing in for Chrome.
-func fakeExe(t *testing.T, script string) string {
-	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("shell script stands in for the browser")
-	}
-	exe := filepath.Join(t.TempDir(), "chrome")
-	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return exe
-}
-
-// launchingExe is a fake Chrome that brings f up on the port it is told (--remote-debugging-port) and
-// prints its address, as Chrome does. The test's own process serves f: the script asks for it by
-// writing the port to a file and waits until it answers.
-func launchingExe(t *testing.T, f *fakeBrowser) string {
-	t.Helper()
-	exe := fakeExe(t, `echo x >> "$(dirname "$0")/ran"
-for a; do case "$a" in --remote-debugging-port=*) port="${a#*=}";; esac; done
-d="$(dirname "$0")"
-echo "$port" > "$d/want.tmp" && mv "$d/want.tmp" "$d/want"
-for i in $(seq 100); do [ -f "$d/up" ] && break; sleep 0.05; done
-echo "DevTools listening on ws://127.0.0.1:$port/devtools/browser/0b6c1f2e-1234" >&2`)
-	dir := filepath.Dir(exe)
-	done := make(chan struct{})
-	t.Cleanup(func() { close(done) })
-	go func() {
-		for {
-			select {
-			case <-done:
-				return
-			case <-time.After(20 * time.Millisecond):
-			}
-			b, err := os.ReadFile(filepath.Join(dir, "want"))
-			if err != nil {
-				continue
-			}
-			ln, err := net.Listen("tcp", "127.0.0.1:"+strings.TrimSpace(string(b)))
-			if err != nil {
-				t.Error(err)
-				return
-			}
-			f.serve(t, ln)
-			os.WriteFile(filepath.Join(dir, "up"), nil, 0o600)
-			return
-		}
-	}()
-	return exe
-}
-
-// freedPort is a local port that was free a moment ago.
-func freedPort(t *testing.T) int {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port
-}
-
-// Ensure launches the browser, takes its address from stderr (even when the process is gone by the
-// time it is read) and records it, so ownedWS recognises this launch. It opens no tab. The profile and
-// the session file's folder are made private (0700).
-func TestEnsureLaunches(t *testing.T) {
-	t.Parallel()
-	f := unstartedFakeBrowser(t)
-	c := tempConfig(t)
-	c.SessionFile = filepath.Join(filepath.Dir(c.SessionFile), "sessions", "a", "browser-session")
-	c.Port = freedPort(t)
-	c.Executable = launchingExe(t, f)
-	if ws, err := Ensure(c); err != nil || ws != f.ws {
-		t.Fatalf("ensure: %q %v", ws, err)
-	}
-	if ws := readSession(c); ws != f.ws || len(f.paramsOf("Target.createTarget")) != 0 {
-		t.Errorf("recorded %q", ws)
-	}
-	if st, err := os.Stat(c.ProfileDir); err != nil || st.Mode().Perm() != 0o700 && runtime.GOOS != "windows" {
-		t.Errorf("profile dir not made private: %v", err)
-	}
-	if st, err := os.Stat(filepath.Dir(c.SessionFile)); err != nil || st.Mode().Perm() != 0o700 && runtime.GOOS != "windows" {
-		t.Errorf("session folder not made private: %v", err)
-	}
-	// EnsureDir refuses to make the session's folder (its data was deleted): nothing is written there.
-	c.SessionFile = filepath.Join(filepath.Dir(c.SessionFile), "deleted", "browser-session")
-	sessions := c.SessionFile
-	c.EnsureDir = func(dir string, perm os.FileMode) error {
-		if perm != 0o700 {
-			t.Errorf("folder asked for with %v", perm)
-		}
-		if dir == filepath.Dir(sessions) {
-			return errors.New("the data was deleted")
-		}
-		return os.MkdirAll(dir, perm)
-	}
-	if err := recordSession(c, f.ws); err == nil || exists(filepath.Dir(sessions)) {
-		t.Errorf("session written into a refused folder: %v", err)
-	}
-}
-
-// A browser that comes up somewhere other than 127.0.0.1 on the session's port (another session's
-// browser took the port first, so this one listened on [::1] or another port) is not the session's:
-// it is closed, never recorded, and Ensure fails.
-func TestEnsureRefusesBrowserOffItsPort(t *testing.T) {
-	t.Parallel()
-	elsewhere := newFakeBrowser(t)
-	c := tempConfig(t)
-	c.Port = closedPort(t)
-	c.Executable = fakeExe(t, `echo "DevTools listening on `+elsewhere.ws+`" >&2`)
-	if _, err := Ensure(c); err == nil || !strings.Contains(err.Error(), "would not start cleanly") {
-		t.Errorf("browser off its port: %v", err)
-	}
-	if !elsewhere.closed.Load() {
-		t.Error("the browser that came up elsewhere was left running")
-	}
-	if ws := readSession(c); ws != "" {
-		t.Errorf("recorded %q", ws)
-	}
-	for _, ws := range []string{"ws://[::1]:9333/devtools/browser/x", "ws://localhost:9333/devtools/browser/x", "ws://127.0.0.1:93330/devtools/browser/x", "::"} {
-		if onPort(ws, 9333) {
-			t.Errorf("%s taken for 127.0.0.1:9333", ws)
-		}
-	}
-	if !onPort("ws://127.0.0.1:9333/devtools/browser/x", 9333) {
-		t.Error("the right address refused")
-	}
-}
-
-// When the session cannot be recorded, the browser just launched is closed again: next time it would
-// look like someone else's.
-func TestEnsureUnrecordedSession(t *testing.T) {
-	t.Parallel()
-	f := unstartedFakeBrowser(t)
-	c := tempConfig(t)
-	blocker := filepath.Join(t.TempDir(), "file")
-	os.WriteFile(blocker, nil, 0o600)
-	c.SessionFile = filepath.Join(blocker, "browser-session") // its folder is a file
-	c.Port = freedPort(t)
-	c.Executable = launchingExe(t, f)
-	if _, err := Ensure(c); err == nil || !strings.Contains(err.Error(), "Could not record the browser session") || !f.closed.Load() {
-		t.Errorf("unrecorded: %v, closed %v", err, f.closed.Load())
-	}
-}
-
-// When another program holds the port, the browser starts on a free one, kept with SavePort. When
-// SavePort cannot keep it, nothing is launched.
-func TestEnsureMovesOffATakenPort(t *testing.T) {
-	t.Parallel()
-	f := unstartedFakeBrowser(t)
-	c := tempConfig(t)
-	c.Port = silentListener(t)
-	c.Executable = launchingExe(t, f)
-	saved := 0
-	c.SavePort = func(port int) error { saved = port; return nil }
-	ws, err := Ensure(c)
-	if err != nil || saved == 0 || saved == c.Port || f.port != saved || !onPort(ws, saved) {
-		t.Fatalf("ensure: %q %v, saved port %d", ws, err, saved)
-	}
-	ro := tempConfig(t) // another session: c's own calls now follow its move (TestEnsureOneSessionOnTakenPort)
-	ro.Port, ro.Executable = c.Port, c.Executable
-	ro.SavePort = func(int) error { return errors.New("settings are read-only") }
-	if _, err := Ensure(ro); err == nil || !strings.Contains(err.Error(), "settings are read-only") {
-		t.Fatalf("unsaved move: %v", err)
-	}
-}
 
 // On macOS a browser in an app bundle starts through LaunchServices in the background; anything else,
 // and every other system, starts directly.
@@ -209,20 +27,61 @@ func TestAppBundle(t *testing.T) {
 	}
 }
 
-func TestLaunchFailures(t *testing.T) {
+// A browser started directly hands over its address from stderr; one that exits first, or cannot
+// start, gives the person a message instead.
+func TestLaunch(t *testing.T) {
 	t.Parallel()
-	exe := fakeExe(t, `echo "no debugging" >&2; exit 3`)
-	if ws, msg := launch(exe, nil, 10*time.Second); ws != "" || !strings.HasPrefix(msg, "The browser exited before its debugging port opened (exit status 3") {
-		t.Errorf("exited: %q %q", ws, msg)
+	const ws = "ws://127.0.0.1:9333/devtools/browser/abc"
+	if got, msg := launch(fakeExe(t, `echo "DevTools listening on `+ws+`" >&2`), nil, 10*time.Second); got != ws || msg != "" {
+		t.Errorf("started: %q %q", got, msg)
+	}
+	if got, msg := launch(fakeExe(t, `echo "no debugging" >&2; exit 3`), nil, 10*time.Second); got != "" || !strings.HasPrefix(msg, "The browser exited before its debugging port opened (exit status 3") {
+		t.Errorf("exited: %q %q", got, msg)
 	}
 	if _, msg := launch(filepath.Join(t.TempDir(), "missing"), nil, 10*time.Second); !strings.HasPrefix(msg, "Could not start the browser: ") {
 		t.Errorf("missing exe: %q", msg)
 	}
-	c := tempConfig(t)
-	c.Port = closedPort(t)
-	c.Executable = exe
-	if _, err := Ensure(c); err == nil || !strings.HasPrefix(err.Error(), "The browser exited before its debugging port opened") {
-		t.Errorf("ensure: %v", err)
+}
+
+// awaitDevTools takes the address whenever it comes, even after the browser exited (the line can
+// still be in the pipe), and otherwise says whether the browser exited or never answered.
+func TestAwaitDevTools(t *testing.T) {
+	t.Parallel()
+	const ws = "ws://127.0.0.1:9333/devtools/browser/abc"
+	const silent = "Browser started but its debugging port did not answer within 0 seconds."
+	exitErr := errors.New("exit status 1")
+	for _, c := range []struct {
+		name   string
+		ready  []string // sent on ready before it closes; nil: ready stays open
+		exited bool     // the browser exited
+		ws     string
+		msg    string
+	}{
+		{"address", []string{ws}, false, ws, ""},
+		{"address, then exit", []string{ws}, true, ws, ""},
+		{"no address, exited", []string{}, true, "", "The browser exited before its debugging port opened (exit status 1)."},
+		{"no address, still running", []string{}, false, "", silent},
+		{"silent", nil, false, "", silent},
+		{"exited, stream still open", nil, true, "", silent},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			ready := make(chan string, 1)
+			for _, s := range c.ready {
+				ready <- s
+			}
+			if c.ready != nil {
+				close(ready)
+			}
+			exited := make(chan error, 1)
+			if c.exited {
+				exited <- exitErr
+			}
+			ws, msg := awaitDevTools(ready, exited, 50*time.Millisecond)
+			if ws != c.ws || msg != c.msg {
+				t.Errorf("got %q %q, want %q %q", ws, msg, c.ws, c.msg)
+			}
+		})
 	}
 }
 
@@ -242,10 +101,20 @@ func TestDevToolsURLIn(t *testing.T) {
 			t.Errorf("devToolsURLIn(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if got := argValue([]string{"--a=1", "--user-data-dir=/p q", "--user-data-dir=/r"}, "--user-data-dir="); got != "/p q" {
-		t.Errorf("argValue: %q", got)
-	}
-	if got := argValue([]string{"--a=1"}, "--user-data-dir="); got != "" {
-		t.Errorf("argValue missing: %q", got)
+}
+
+func TestArgValue(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--a=1", "--user-data-dir=/p q", "--user-data-dir=/r"}, "/p q"},
+		{[]string{"--a=1"}, ""},
+		{nil, ""},
+	} {
+		if got := argValue(c.args, "--user-data-dir="); got != c.want {
+			t.Errorf("argValue(%q) = %q, want %q", c.args, got, c.want)
+		}
 	}
 }

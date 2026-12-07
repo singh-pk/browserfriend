@@ -1,231 +1,249 @@
 package cdp
 
 import (
-	"bufio"
 	"context"
-	"fmt"
+	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"os"
-	"os/exec"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
-	"github.com/singh-pk/browserfriend/internal/proc/proctest"
+	"golang.org/x/net/websocket"
 )
 
-// findChrome finds a Chrome to test against: $BF_CHROME, else the usual install places.
-func findChrome() string {
-	if p := os.Getenv("BF_CHROME"); p != "" {
-		return p
+// Connect needs a tab registry and a browser that answers.
+func TestConnect(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, nil)
+	if _, err := Connect(ctxT(t), f.ws, nil); err == nil || !strings.Contains(err.Error(), "tab registry") {
+		t.Errorf("connected without a tab registry: %v", err)
 	}
-	for _, p := range []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"} {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
+	b := connect(t, f)
+	if b.Timing() != DefaultTiming || b.Closed() {
+		t.Errorf("a new connection: timing %+v, closed %v", b.Timing(), b.Closed())
 	}
-	if p, err := exec.LookPath("chrome"); err == nil {
-		return p
+	f.srv.Close()
+	if _, err := Connect(ctxT(t), f.ws, &Tabs{}); err == nil {
+		t.Error("connected to a closed server")
 	}
-	return ""
 }
 
-// headless starts a throwaway headless Chrome (temporary profile, free port) and connects to it.
-func headless(t *testing.T) *Browser {
-	t.Helper()
-	if os.Getenv("BF_CDP_TEST") != "1" {
-		t.Skip("set BF_CDP_TEST=1 to run against a throwaway headless Chrome")
-	}
-	exe := findChrome()
-	if exe == "" {
-		t.Skip("no Chrome found")
-	}
-	// Port 0: Chrome picks a free port and says which on stderr ("DevTools listening on ws://..."), so
-	// nothing polls.
-	dir := t.TempDir()
-	cmd := exec.Command(exe, "--headless=new", "--remote-debugging-port=0", "--user-data-dir="+dir, "--no-first-run", "--no-default-browser-check", "about:blank")
-	stderr, err := cmd.StderrPipe()
+// With BF_CDP_LOG set, the protocol is logged on stderr, each line cut to 300 bytes of valid UTF-8.
+// serial: swaps os.Stderr.
+func TestConnectLogs(t *testing.T) {
+	t.Setenv("BF_CDP_LOG", "1")
+	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := proctest.Start(t, cmd, dir); err != nil {
+	stderr := os.Stderr
+	os.Stderr = w
+	defer func() { os.Stderr = stderr }()
+	f := newFake(t, nil)
+	b, err := Connect(ctxT(t), f.ws, &Tabs{})
+	if err != nil {
 		t.Fatal(err)
 	}
-	ready := make(chan string, 1)
+	long := strings.Repeat("é", 400) // two bytes each: a cut at 300 bytes would split one
+	if err := b.Call(ctxT(t), "Test.logged", map[string]any{"text": long}, nil); err != nil {
+		t.Fatal(err)
+	}
+	b.Close()
+	<-b.closed
+	os.Stderr = stderr
+	w.Close()
+	raw, _ := io.ReadAll(r)
+	out := string(raw)
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	found := false
+	for _, l := range lines {
+		if strings.Contains(l, "Test.logged") {
+			found = true
+			if len(l) > 320 || !strings.HasSuffix(l, "…") || !utf8.ValidString(l) {
+				t.Errorf("logged line not cut to 300 bytes of valid text: %d bytes %q", len(l), l)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("the call was not logged: %q", out)
+	}
+}
+
+func TestCallMatchesRepliesByID(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, func(m fakeMsg) (reply, bool) {
+		switch m.Method {
+		case "Test.slow":
+			return reply{result: map[string]any{"n": 1}, delay: 80 * time.Millisecond}, true
+		case "Test.fast":
+			return reply{result: map[string]any{"n": 2}}, true
+		}
+		return reply{}, false
+	})
+	b := connect(t, f)
+	var slow struct {
+		N int `json:"n"`
+	}
+	var slowErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { slowErr = b.Call(ctxT(t), "Test.slow", map[string]any{"x": 1}, &slow) })
+	f.waitFor("Test.slow", 1)
+	var fast struct {
+		N int `json:"n"`
+	}
+	if err := b.Call(ctxT(t), "Test.fast", nil, &fast); err != nil || fast.N != 2 {
+		t.Fatalf("fast: %v %+v", err, fast)
+	}
+	wg.Wait()
+	if slowErr != nil || slow.N != 1 {
+		t.Fatalf("slow: %v %+v (answered out of order, must still match by id)", slowErr, slow)
+	}
+	s, fa := f.calls("Test.slow")[0], f.calls("Test.fast")[0]
+	if s.ID == fa.ID || s.Params["x"] != 1.0 || fa.Params != nil || s.SessionID != "" {
+		t.Errorf("messages %+v %+v", s, fa)
+	}
+	// A nil result target ignores the result.
+	if err := b.Call(ctxT(t), "Test.fast", nil, nil); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestCallErrors(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, func(m fakeMsg) (reply, bool) {
+		switch m.Method {
+		case "Test.refused":
+			return reply{err: "Not allowed"}, true
+		case "Test.never":
+			return reply{drop: true}, true
+		case "Test.odd":
+			return reply{result: []any{1}}, true // not the object asked for
+		}
+		return reply{}, false
+	})
+	b := connect(t, f)
+	if err := b.Call(ctxT(t), "Test.refused", nil, nil); err == nil || err.Error() != "Test.refused: Not allowed (-32000)" {
+		t.Errorf("protocol error: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	if err := b.Call(ctx, "Test.never", nil, nil); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("unanswered: %v", err)
+	}
+	b.mu.Lock()
+	n := len(b.pending)
+	b.mu.Unlock()
+	if n != 0 {
+		t.Errorf("%d pending calls left after timeout", n)
+	}
+	if err := b.Call(ctxT(t), "Test.bad", map[string]any{"c": make(chan int)}, nil); err == nil {
+		t.Error("unencodable params accepted")
+	}
+	var out struct{ N int }
+	if err := b.Call(ctxT(t), "Test.odd", nil, &out); err == nil {
+		t.Error("a result of the wrong shape decoded")
+	}
+}
+
+func TestNonTextFramesAreSkipped(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, nil)
+	b := connect(t, f)
+	f.waitForConn(t, b)
+	f.mu.Lock()
+	c := f.conn
+	f.mu.Unlock()
+	f.wmu.Lock()
+	websocket.Message.Send(c, []byte{1, 2, 3}) // a binary frame
+	f.wmu.Unlock()
+	if err := b.Call(ctxT(t), "Test.ping", nil, nil); err != nil || b.Closed() {
+		t.Fatalf("connection must survive a binary frame: %v", err)
+	}
+}
+
+func TestConnectionClosed(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, func(m fakeMsg) (reply, bool) { return reply{drop: true}, m.Method == "Test.hang" })
+	b := connect(t, f)
+	f.waitForConn(t, b)
+	if b.Closed() {
+		t.Fatal("closed too early")
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- b.Call(context.Background(), "Test.hang", nil, nil) }()
+	f.waitFor("Test.hang", 1)
+	f.close()
+	select {
+	case err := <-errc:
+		if !errors.Is(err, ErrClosed) {
+			t.Errorf("pending call: %v, want ErrClosed", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("pending call not released when the connection closed")
+	}
+	<-b.closed
+	if !b.Closed() {
+		t.Error("Closed() false after close")
+	}
+	if err := b.Call(ctxT(t), "Test.after", nil, nil); !errors.Is(err, ErrClosed) {
+		t.Errorf("call after close: %v", err)
+	}
+}
+
+// Closing the connection stops routing events to its tabs; the tabs stay open.
+func TestBrowserClose(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, nil)
+	b, tab := newTab(t, f)
+	if err := b.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b.mu.Lock()
+	n := len(b.tabs)
+	b.mu.Unlock()
+	if n != 0 {
+		t.Errorf("%d tabs still routed", n)
+	}
+	if _, ok := tab.events.pop(); ok {
+		t.Error("the tab's events were not closed")
+	}
+	if len(f.calls("Target.closeTarget")) != 0 {
+		t.Error("closing the connection closed the tab")
+	}
+}
+
+func TestQueue(t *testing.T) {
+	t.Parallel()
+	q := newQueue()
+	q.push(event{Method: "a"})
+	q.push(event{Method: "b"})
+	got := make(chan string, 3)
 	go func() {
-		sc := bufio.NewScanner(stderr)
-		for sc.Scan() {
-			if _, ws, ok := strings.Cut(sc.Text(), "DevTools listening on "); ok {
-				ready <- strings.TrimSpace(ws)
-				break
+		for {
+			e, ok := q.pop()
+			if !ok {
+				close(got)
+				return
 			}
+			got <- e.Method
 		}
-		close(ready)
-		io.Copy(io.Discard, stderr) // keep draining so Chrome never blocks on a full pipe
 	}()
-	ws, ok := <-ready // Chrome either prints the line or exits, which closes the pipe
-	if !ok {
-		t.Fatal("headless Chrome exited before its debugging port opened")
+	if <-got != "a" || <-got != "b" {
+		t.Fatal("order")
 	}
-	b, err := Connect(context.Background(), ws, &Tabs{})
-	if err != nil {
-		t.Fatal(err)
+	q.push(event{Method: "c"})
+	if <-got != "c" {
+		t.Fatal("pop must wake for a later push")
 	}
-	t.Cleanup(func() { b.Close() })
-	return b
-}
-
-func TestRuntimeProbe(t *testing.T) {
-	t.Parallel()
-	b := headless(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	tab, err := b.NewTab(ctx, false)
-	if err != nil {
-		t.Fatal(err)
+	q.close()
+	if _, ok := <-got; ok {
+		t.Fatal("pop must end after close")
 	}
-	defer tab.Close(ctx)
-	if w, err := tab.RuntimeWatched(ctx); err != nil || w {
-		t.Fatalf("server tab looks watched: %v %v", w, err)
-	}
-	// Our isolated world is invisible to the page's scripts.
-	if err := tab.Eval(ctx, `window.__imMarker = 1`, nil); err != nil {
-		t.Fatal(err)
-	}
-	if v, err := tab.MainWorld(ctx, `done(typeof window.__imMarker)`); err != nil || v != "undefined" {
-		t.Fatalf("page sees the isolated world: %q %v", v, err)
-	}
-	// A second client that turns Runtime on, as automation libraries do, is detected.
-	var att struct {
-		SessionID string `json:"sessionId"`
-	}
-	if err := b.Call(ctx, "Target.attachToTarget", map[string]any{"targetId": tab.TargetID, "flatten": true}, &att); err != nil {
-		t.Fatal(err)
-	}
-	if err := b.call(ctx, sessionID(att.SessionID), "Runtime.enable", nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if w, err := tab.RuntimeWatched(ctx); err != nil || !w {
-		t.Fatalf("Runtime.enable by another client not detected: %v %v", w, err)
-	}
-}
-
-func TestTypeAndClick(t *testing.T) {
-	t.Parallel()
-	b := headless(t)
-	b.SetTiming(Timing{Pace: 0, InputAckMs: 8000})
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	tab, err := b.NewTab(ctx, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tab.Close(ctx)
-	page := `<title>f</title><input id=a style="position:absolute;left:20px;top:20px;width:300px;height:30px">
-<button id=b style="position:absolute;left:20px;top:80px;width:100px;height:30px" onclick="this.textContent='clicked:'+event.isTrusted">go</button>
-<script>document.getElementById('a').addEventListener('keydown', e => { if (e.isTrusted) document.title = 'trusted' })</script>`
-	if err := tab.Navigate(ctx, "data:text/html,"+url.PathEscape(page)); err != nil {
-		t.Fatal(err)
-	}
-	if err := tab.Click(ctx, 100, 35); err != nil {
-		t.Fatal(err)
-	}
-	want := `Hi, I'm Ana (é ₹) — "ok" 100%`
-	if err := tab.Type(ctx, want); err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	if err := tab.Eval(ctx, `[document.getElementById('a').value, document.title]`, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got[0] != want || got[1] != "trusted" {
-		t.Fatalf("typed %q (title %q), want %q", got[0], got[1], want)
-	}
-	if err := tab.SelectAll(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := tab.Press(ctx, "Backspace"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tab.Click(ctx, 60, 95); err != nil {
-		t.Fatal(err)
-	}
-	if err := tab.Eval(ctx, `[document.getElementById('a').value, document.getElementById('b').textContent]`, &got); err != nil {
-		t.Fatal(err)
-	}
-	if got[0] != "" || got[1] != "clicked:true" {
-		t.Fatalf("after clear and click: %q", got)
-	}
-}
-
-// Open returns once the document can be read, without waiting for a resource that holds load back.
-func TestOpenDoesNotWaitForLoad(t *testing.T) {
-	t.Parallel()
-	b := headless(t)
-	release := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/slow.png" {
-			select { // an ad or tracker that answers late
-			case <-release:
-			case <-r.Context().Done():
-			}
-			return
-		}
-		fmt.Fprint(w, `<title>t</title><h1 id=h>ready</h1><img src="/slow.png">`)
-	}))
-	defer srv.Close()
-	defer close(release)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	tab, err := b.NewTab(ctx, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tab.Close(ctx)
-	start := time.Now()
-	if err := tab.Open(ctx, srv.URL+"/"); err != nil {
-		t.Fatal(err)
-	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("Open waited %v for a page whose load never fires", d)
-	}
-	var h string
-	if err := tab.Eval(ctx, `document.getElementById('h').textContent`, &h); err != nil || h != "ready" {
-		t.Errorf("document not readable after Open: %q %v", h, err)
-	}
-	// Navigate, by contrast, waits for load: here until its bound.
-	nctx, ncancel := context.WithTimeout(ctx, 1500*time.Millisecond)
-	defer ncancel()
-	start = time.Now()
-	tab.Navigate(nctx, srv.URL+"/again")
-	if d := time.Since(start); d < time.Second {
-		t.Errorf("Navigate returned after %v: the slow resource did not hold load back, so this test proves nothing", d)
-	}
-}
-
-// ScrollEnd answers in a background tab, where Chrome draws no frames, and on a page with nothing
-// scrolling.
-func TestScrollEndBackgroundTab(t *testing.T) {
-	t.Parallel()
-	b := headless(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	for _, bg := range []bool{false, true} {
-		tab, err := b.NewTab(ctx, bg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tab.Navigate(ctx, "data:text/html,"+url.PathEscape(`<div style="height:5000px">tall</div>`))
-		start := time.Now()
-		if err := tab.ScrollEnd(ctx); err != nil {
-			t.Fatal(err)
-		}
-		if d := time.Since(start); d > time.Duration(scrollMaxMS+500)*time.Millisecond {
-			t.Errorf("background %v: ScrollEnd took %v", bg, d)
-		}
-		tab.Close(ctx)
+	q.push(event{Method: "d"})
+	if _, ok := q.pop(); ok {
+		t.Error("push after close must be dropped")
 	}
 }

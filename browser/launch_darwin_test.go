@@ -65,3 +65,32 @@ func TestOpenInBackground(t *testing.T) {
 		t.Errorf("no profile folder: %q", failure)
 	}
 }
+
+// A profile folder that cannot be made, or a last launch's stderr file that cannot be removed, stops
+// the launch before open runs: the old address would be read.
+func TestOpenInBackgroundCannotPrepare(t *testing.T) {
+	t.Parallel()
+	notADir := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(notADir, nil, 0o600)
+	stuck := t.TempDir()
+	os.MkdirAll(filepath.Join(stuck, stderrFile, "x"), 0o700) // a folder that is not empty
+	for _, dir := range []string{filepath.Join(notADir, "profile"), stuck} {
+		opened := false
+		runOpen := func([]string) ([]byte, error) { opened = true; return nil, nil }
+		if _, failure := openInBackground(runOpen, "/A/Chrome.app", []string{"--user-data-dir=" + dir}, time.Second); !strings.HasPrefix(failure, "Could not start the browser: ") || opened {
+			t.Errorf("%s: %q, open run %v", dir, failure, opened)
+		}
+	}
+}
+
+// An app bundle that is not there is reported by open itself: launch goes through LaunchServices for a
+// bundle, and starts anything else directly.
+func TestLaunchInBackground(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "profile")
+	missing := filepath.Join(t.TempDir(), "No Such Browser.app")
+	_, failure := launch(missing+"/Contents/MacOS/No Such Browser", []string{"--user-data-dir=" + dir}, time.Second)
+	if !strings.HasPrefix(failure, "Could not start the browser: ") {
+		t.Errorf("a missing app bundle: %q", failure)
+	}
+}

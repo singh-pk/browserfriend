@@ -108,3 +108,38 @@ func TestSessionsStartTogetherOnOnePort(t *testing.T) {
 		t.Error("a session does not own its browser")
 	}
 }
+
+// Two sessions run side by side in one process, each on its own port and profile: each owns only its
+// own browser, and closing one leaves the other running. Run with BF_CDP_TEST=1.
+func TestSessionsSideBySideInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+	a, dirA := testSession(t, freePort(t))
+	b, dirB := testSession(t, freePort(t))
+	if dirA == dirB || a.config().Port == b.config().Port {
+		t.Fatal("the sessions share a port or a profile")
+	}
+	wsA, err := browser.Ensure(a.config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wsB, err := browser.Ensure(b.config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wsA == wsB || !browser.Owned(a.config()) || !browser.Owned(b.config()) {
+		t.Fatalf("each session must own its own browser: %s %s", wsA, wsB)
+	}
+	// a's session pointed at b's port sees someone else's browser and leaves it alone.
+	other := a.config()
+	other.Port = b.config().Port
+	if browser.Owned(other) || browser.Close(other) == nil {
+		t.Fatal("a's session took b's browser for its own")
+	}
+	if err := browser.Close(a.config()); err != nil {
+		t.Fatal(err)
+	}
+	if answers(a.config().Port) || !answers(b.config().Port) || inUse(dirA) || !inUse(dirB) {
+		t.Fatal("closing a's browser touched b's, or left a's running")
+	}
+}

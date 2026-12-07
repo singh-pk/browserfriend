@@ -2,6 +2,7 @@ package cdp
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/cdproto/target"
@@ -116,15 +117,50 @@ func TestTabsLoopbackSpellings(t *testing.T) {
 	if got := o.take("ws://[a"); !slices.Equal(got, []target.ID{"U1"}) {
 		t.Errorf("unparsed address lost its tab: %v", got)
 	}
-	for ws, want := range map[string]string{
-		"ws://localhost:9222/devtools/browser/x": "loopback:9222/devtools/browser/x",
-		"ws://127.0.0.1:9222/devtools/browser/x": "loopback:9222/devtools/browser/x",
-		"ws://[::1]:9222/devtools/browser/x":     "loopback:9222/devtools/browser/x",
-		"ws://LOCALHOST:9222/devtools/browser/x": "loopback:9222/devtools/browser/x",
-		"ws://10.0.0.2:9222/devtools/browser/x":  "10.0.0.2:9222/devtools/browser/x",
+}
+
+// A browser is keyed by its address with the loopback host spelled one way; an address that does not
+// parse is its own key.
+func TestBrowserKey(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ ws, want string }{
+		{"ws://localhost:9222/devtools/browser/x", "loopback:9222/devtools/browser/x"},
+		{"ws://127.0.0.1:9222/devtools/browser/x", "loopback:9222/devtools/browser/x"},
+		{"ws://[::1]:9222/devtools/browser/x", "loopback:9222/devtools/browser/x"},
+		{"ws://LOCALHOST:9222/devtools/browser/x", "loopback:9222/devtools/browser/x"},
+		{"ws://10.0.0.2:9222/devtools/browser/x", "10.0.0.2:9222/devtools/browser/x"},
+		{"ws://[a", "ws://[a"},
+		{"no-host", "no-host"},
 	} {
-		if got := browserKey(ws); got != want {
-			t.Errorf("browserKey(%s) = %s, want %s", ws, got, want)
+		if got := browserKey(c.ws); got != c.want {
+			t.Errorf("browserKey(%s) = %s, want %s", c.ws, got, c.want)
 		}
+	}
+}
+
+// A tab the browser refuses to close is not reported closed, and is forgotten all the same.
+func TestCloseOpenedRefused(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, refuse("Target.closeTarget", "No target with given id found"))
+	b, _ := newTab(t, f)
+	if got := CloseOpened(ctxT(t), b); len(got) != 0 {
+		t.Errorf("reported closed: %v", got)
+	}
+	if n := len(f.calls("Target.closeTarget")); n != 1 {
+		t.Errorf("%d close attempts", n)
+	}
+	if got := b.opened.take(b.ws); len(got) != 0 {
+		t.Errorf("still recorded: %v", got)
+	}
+}
+
+// The zero registry loads URLs as they are; NewTabs loads them through its rewrite.
+func TestTabsURL(t *testing.T) {
+	t.Parallel()
+	if got := (&Tabs{}).url("https://a.test/"); got != "https://a.test/" {
+		t.Errorf("zero registry: %s", got)
+	}
+	if got := NewTabs(strings.ToUpper).url("https://a.test/"); got != "HTTPS://A.TEST/" {
+		t.Errorf("rewritten: %s", got)
 	}
 }
