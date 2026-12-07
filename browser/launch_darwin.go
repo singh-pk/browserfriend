@@ -11,6 +11,10 @@ import (
 	"time"
 )
 
+// stderrFile is the file in the profile folder where a browser started through LaunchServices writes its
+// stderr; it holds Chrome's own messages and is replaced at each launch.
+const stderrFile = "browser-stderr.log"
+
 // launchInBackground starts the app bundle through LaunchServices with open -g, so it does not become
 // the active app, and a new instance (-n) even when the person's everyday copy of the browser is open.
 // open can send the browser's stderr only to a path. It goes to a plain file in the profile, where

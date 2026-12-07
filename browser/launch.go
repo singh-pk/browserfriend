@@ -66,10 +66,6 @@ func argValue(args []string, flag string) string {
 	return ""
 }
 
-// stderrFile is the file in the profile folder where a browser started through LaunchServices (macOS)
-// writes its stderr; it holds Chrome's own messages and is replaced at each launch.
-const stderrFile = "browser-stderr.log"
-
 // devToolsURLIn is the address in a whole "DevTools listening on ws://..." line of a browser's stderr,
 // or "" while there is none yet.
 func devToolsURLIn(b []byte) string {

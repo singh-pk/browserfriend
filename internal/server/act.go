@@ -57,7 +57,7 @@ func (s *Server) addActs(sf *mcptool.Tool) {
 		Schema: obj([]string{"ref", "files"}, mcptool.S{"ref": refArg, "files": mcptool.S{"type": "array", "items": mcptool.S{"type": "string"}, "description": "Absolute paths."}})}, s.upload)
 
 	mcptool.Add(sf, mcptool.Func{Name: "close", Summary: "close a tab",
-		Desc: "Closes the tab.", Schema: obj([]string{"tab"}, nil)}, s.close)
+		Desc: "Closes the tab.", Schema: obj([]string{"tab"}, mcptool.S{"tab": str("The tab to close (t1...).")})}, s.close)
 }
 
 func (s *Server) open(ctx context.Context, in args) (any, error) {

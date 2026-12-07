@@ -95,7 +95,7 @@ Parameters:
 bf.close({tab})
 Closes the tab.
 Parameters:
-- tab: The tab (t1...); the last one used when left out.
+- tab: The tab to close (t1...).
 
 bf.settings()
 Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, {guard: "stop"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. Program limits and the browser take effect on the next start.

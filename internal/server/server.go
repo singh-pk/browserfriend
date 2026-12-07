@@ -102,12 +102,15 @@ var (
 
 func str(desc string) mcptool.S { return mcptool.S{"type": "string", "description": desc} }
 
-// obj is an object schema with props, every one taking a tab, and req required.
+// obj is an object schema with props, every one taking a tab (tabArg unless props has one), and req
+// required.
 func obj(req []string, props mcptool.S) mcptool.S {
 	if props == nil {
 		props = mcptool.S{}
 	}
-	props["tab"] = tabArg
+	if props["tab"] == nil {
+		props["tab"] = tabArg
+	}
 	o := mcptool.S{"type": "object", "properties": props}
 	if len(req) > 0 {
 		o["required"] = req
