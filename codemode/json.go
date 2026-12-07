@@ -88,14 +88,17 @@ func (r *run) jsonBytes(holder, key, val goja.Value, root bool) int {
 	if h, ok := holder.(*goja.Object); ok && !root {
 		switch {
 		case h.ClassName() == "Array":
-			n++ // the comma; a left-out value is null in an array
+			if key.String() != "0" {
+				n++ // the comma before every element but the first
+			}
 			if omitted {
-				return n + 4
+				return n + 4 // a left-out value is null in an array
 			}
 		case omitted:
 			return 0
 		default:
-			n += len(key.String()) + 3 // "key": and the comma
+			// "key": — the comma is not counted, as the first member written has none
+			n += len(key.String()) + 3
 		}
 	}
 	switch {

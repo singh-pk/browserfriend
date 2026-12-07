@@ -1,8 +1,7 @@
 // Package codemode runs the short JavaScript programs a model sends to a server's code tool: a function
-// body that calls the server's read, check and record functions as <global>.<name>(args) (Env.Global
-// names the object, such as rf), combines and filters their results in code, and returns only what the
-// model needs. It has no file system, network, timers or modules: everything it reaches goes through
-// Env.
+// body that calls the server's functions as <global>.<name>(args) (Env.Global names the object, such
+// as rf), combines and filters their results in code, and returns only what the model needs. It has no
+// file system, network, timers or modules: everything it reaches goes through Env.
 //
 // The server runs each program in a child process (Isolated, served by Serve in the worker), so a
 // program that recurses without end, nests a value too deeply or fills memory ends that process, never
@@ -34,7 +33,7 @@ type Env struct {
 	// Lookup is nil for a function a program can call, and otherwise the error a call to name throws
 	// (a function programs may not call, or no such function).
 	Lookup func(name string) error
-	// Help is a function's full description and parameters (actions too).
+	// Help is a function's full description and parameters.
 	Help func(name string) (string, error)
 	// Call runs a function on its JSON arguments and returns its text, or an error carrying its message.
 	// It may run on any goroutine: batch runs several at once.
@@ -50,12 +49,14 @@ type Limits struct {
 	Parallel int           `json:"parallel"` // calls batch runs at once
 }
 
-// maxCallStack is how deep JavaScript calls may nest: far past any real program, well short of a Go
-// stack overflow.
-const maxCallStack = 5000
-
-// maxArgs is the most bytes of JSON one call's arguments may take, as written to the server (wireBytes).
-const maxArgs = 4 << 20
+const (
+	// maxCallStack is how deep JavaScript calls may nest: far past any real program, well short of a Go
+	// stack overflow.
+	maxCallStack = 5000
+	// maxArgs is the most bytes of JSON one call's arguments may take, as written to the server
+	// (wireBytes).
+	maxArgs = 4 << 20
+)
 
 // wireBytes is how many bytes the JSON text s takes in a message: encoding/json writes <, > and & as
 // \u003c and the like, and U+2028 and U+2029 as \u2028 and \u2029; everything else as it is (UTF-8).
@@ -86,52 +87,28 @@ func Run(ctx context.Context, env Env, lim Limits, code string) (out json.RawMes
 	}
 	ctx, cancel := context.WithTimeout(ctx, lim.Time)
 	defer cancel()
-	vm := goja.New()
-	vm.SetMaxCallStackSize(maxCallStack)
-	r := &run{ctx: ctx, vm: vm, env: env, lim: lim}
 	defer func() {
 		if p := recover(); p != nil {
 			out, err = nil, &Error{Msg: fmt.Sprintf("the program stopped: %v", p)}
 		}
 	}()
-	// The program is an async function body, so a model that writes await gets what it expects; every
-	// function is synchronous, so nothing waits on a timer.
-	prg, err := goja.Compile(programFile, "(async function () {"+code+"\n})()", false)
+
+	prg, err := compile(code)
 	if err != nil {
-		var se *goja.CompilerSyntaxError
-		if errors.As(err, &se) {
-			line := min(se.File.Position(se.Offset).Line, strings.Count(code, "\n")+1) // past the end: the last line
-			return nil, &Error{Msg: fmt.Sprintf("SyntaxError: %s (line %d)", se.Message, line)}
-		}
-		return nil, &Error{Msg: err.Error()}
+		return nil, err
 	}
+	vm := goja.New()
+	vm.SetMaxCallStackSize(maxCallStack)
+	r := &run{ctx: ctx, vm: vm, env: env, lim: lim}
 	if err := r.setup(); err != nil {
 		return nil, err
 	}
-	stop := make(chan struct{})
-	defer close(stop)
-	go func() {
-		select {
-		case <-ctx.Done():
-			vm.Interrupt(ctx.Err())
-		case <-stop:
-		}
-	}()
+
+	stop := context.AfterFunc(ctx, func() { vm.Interrupt(ctx.Err()) })
+	defer stop()
 	v, err := vm.RunProgram(prg)
 	if err != nil {
-		var ie *goja.InterruptedError
-		if errors.As(err, &ie) {
-			return nil, stopped(ctx, lim)
-		}
-		var so *goja.StackOverflowError
-		if errors.As(err, &so) {
-			return nil, &Error{Msg: fmt.Sprintf("RangeError: calls nest more than %d deep (recursion without end?)", maxCallStack)}
-		}
-		var ex *goja.Exception
-		if errors.As(err, &ex) {
-			return nil, &Error{Msg: r.describe(ex.Value())}
-		}
-		return nil, &Error{Msg: err.Error()}
+		return nil, r.thrown(err)
 	}
 	p, ok := v.Export().(*goja.Promise)
 	if !ok {
@@ -143,25 +120,59 @@ func Run(ctx context.Context, env Env, lim Limits, code string) (out json.RawMes
 	case goja.PromiseStatePending:
 		return nil, &Error{Msg: "the program did not finish (nothing here waits: there are no timers)"}
 	}
+	return r.result(p.Result())
+}
+
+// compile wraps code in an async function, so a model that writes await gets what it expects; every
+// function is synchronous, so nothing waits on a timer.
+func compile(code string) (*goja.Program, error) {
+	prg, err := goja.Compile(programFile, "(async function () {"+code+"\n})()", false)
+	var se *goja.CompilerSyntaxError
+	switch {
+	case err == nil:
+		return prg, nil
+	case errors.As(err, &se):
+		line := min(se.File.Position(se.Offset).Line, strings.Count(code, "\n")+1) // past the end: the last line
+		return nil, &Error{Msg: fmt.Sprintf("SyntaxError: %s (line %d)", se.Message, line)}
+	}
+	return nil, &Error{Msg: err.Error()}
+}
+
+// thrown is the Error for what stopped the program as it ran.
+func (r *run) thrown(err error) *Error {
+	var ie *goja.InterruptedError
+	var so *goja.StackOverflowError
+	var ex *goja.Exception
+	switch {
+	case errors.As(err, &ie):
+		return stopped(r.ctx, r.lim)
+	case errors.As(err, &so):
+		return &Error{Msg: fmt.Sprintf("RangeError: calls nest more than %d deep (recursion without end?)", maxCallStack)}
+	case errors.As(err, &ex):
+		return &Error{Msg: r.describe(ex.Value())}
+	}
+	return &Error{Msg: err.Error()}
+}
+
+// result is the program's returned value as JSON, within the result limit.
+func (r *run) result(v goja.Value) (json.RawMessage, error) {
 	text := "null"
-	if res := p.Result(); res != nil && !goja.IsUndefined(res) {
-		s, err := r.stringify(res, lim.Result)
+	if v != nil && !goja.IsUndefined(v) {
+		s, err := r.stringify(v, r.lim.Result)
 		switch {
 		case errors.Is(err, errTooBig):
-			return nil, overResult(lim)
+			return nil, overResult(r.lim)
 		case errors.Is(err, errStopped):
-			return nil, stopped(ctx, lim)
-		case errors.Is(err, errTooDeep):
-			return nil, &Error{Msg: "the returned value cannot be turned into JSON: " + err.Error()}
+			return nil, stopped(r.ctx, r.lim)
 		case err != nil:
 			return nil, &Error{Msg: "the returned value cannot be turned into JSON: " + err.Error()}
 		}
-		if s != "" {
+		if s != "" { // a function or symbol, which JSON leaves out
 			text = s
 		}
 	}
-	if len(text) > lim.Result {
-		return nil, overResult(lim)
+	if len(text) > r.lim.Result {
+		return nil, overResult(r.lim)
 	}
 	return json.RawMessage(text), nil
 }
@@ -183,14 +194,15 @@ func timedOut(lim Limits) *Error {
 	return &Error{Msg: fmt.Sprintf("the program ran out of time (%s): do long work in fewer calls, or across several programs", lim.Time)}
 }
 
+// run is one program's state as it runs.
 type run struct {
 	ctx   context.Context
 	vm    *goja.Runtime
 	env   Env
 	lim   Limits
 	calls int
-	parse goja.Callable
-	json  goja.Callable
+	parse goja.Callable // JSON.parse
+	json  goja.Callable // JSON.stringify
 }
 
 func (r *run) setup() error {
@@ -206,7 +218,7 @@ func (r *run) setup() error {
 
 // globalObject is the Env.Global object: <global>.<name> for every function, batch and help. A name that
 // is not a function a program can call still gives a function, which throws why (an action, or a near
-// name).
+// name). A program cannot change it.
 type globalObject struct {
 	r   *run
 	fns map[string]goja.Value
@@ -223,18 +235,20 @@ func (o *globalObject) Get(key string) goja.Value {
 	case "help":
 		f = o.r.vm.ToValue(o.r.help)
 	default:
-		name := key
-		f = o.r.vm.ToValue(func(c goja.FunctionCall) goja.Value { return o.r.call(name, c.Argument(0)) })
+		f = o.r.vm.ToValue(func(c goja.FunctionCall) goja.Value { return o.r.call(key, c.Argument(0)) })
 	}
 	o.fns[key] = f
 	return f
 }
 
 func (o *globalObject) Set(string, goja.Value) bool { return false }
+
 func (o *globalObject) Has(key string) bool {
 	return key == "batch" || key == "help" || o.r.env.Lookup(key) == nil
 }
+
 func (o *globalObject) Delete(string) bool { return false }
+
 func (o *globalObject) Keys() []string {
 	return append(append([]string{}, o.r.env.Names...), "batch", "help")
 }
@@ -257,14 +271,12 @@ func (r *run) args(name string, v goja.Value) (json.RawMessage, error) {
 		return nil, fmt.Errorf("%s takes one object of arguments, such as %s.%s({...})", name, r.env.Global, name)
 	}
 	s, err := r.stringify(v, maxArgs)
-	if err == nil && wireBytes(s) > maxArgs { // the escapes the pipe to the server writes
+	if err == nil && wireBytes(s) > maxArgs { // as the pipe to the server writes it
 		err = errTooBig
 	}
 	switch {
 	case errors.Is(err, errTooBig):
 		return nil, fmt.Errorf("%s: arguments are over %d MB", name, maxArgs>>20)
-	case errors.Is(err, errTooDeep):
-		return nil, fmt.Errorf("%s: arguments cannot be turned into JSON: %v", name, err)
 	case err != nil:
 		return nil, fmt.Errorf("%s: arguments cannot be turned into JSON: %v", name, err)
 	}
@@ -290,6 +302,7 @@ func (r *run) count(n int) error {
 	return nil
 }
 
+// call is <global>.<name>(argv): the function's result, or a thrown Error.
 func (r *run) call(name string, argv goja.Value) goja.Value {
 	if err := r.env.Lookup(name); err != nil {
 		r.throw(err.Error())
@@ -308,57 +321,41 @@ func (r *run) call(name string, argv goja.Value) goja.Value {
 	return r.value(text)
 }
 
+// job is one call of a batch.
+type job struct {
+	name string
+	args json.RawMessage
+	text string
+	err  error
+}
+
 // batch runs [[name, args], ...] at most Parallel at a time and returns, in order, {ok: result} or
 // {error: message} for each.
 func (r *run) batch(c goja.FunctionCall) goja.Value {
-	list, ok := c.Argument(0).(*goja.Object)
-	if !ok || list.ClassName() != "Array" {
-		r.throw(fmt.Sprintf(`%[1]s.batch takes a list of [name, args] pairs: %[1]s.batch([[%[2]q, {...}], [%[3]q, {...}]])`, r.env.Global, r.example(0), r.example(1)))
-	}
-	n := int(list.Get("length").ToInteger())
-	type job struct {
-		name string
-		args json.RawMessage
-		text string
-		err  error
-	}
-	jobs := make([]job, n)
-	for i := range n {
-		pair, ok := list.Get(strconv.Itoa(i)).(*goja.Object)
-		if !ok || pair.ClassName() != "Array" {
-			r.throw(fmt.Sprintf("%s.batch item %d is not a [name, args] pair", r.env.Global, i))
-		}
-		name := pair.Get("0")
-		if name == nil || goja.IsUndefined(name) {
-			r.throw(fmt.Sprintf("%s.batch item %d has no function name", r.env.Global, i))
-		}
-		jobs[i].name = name.String()
-		if jobs[i].err = r.env.Lookup(jobs[i].name); jobs[i].err == nil {
-			jobs[i].args, jobs[i].err = r.args(jobs[i].name, pair.Get("1"))
-		}
-	}
-	if err := r.count(n); err != nil {
+	jobs := r.jobs(c.Argument(0))
+	if err := r.count(len(jobs)); err != nil {
 		r.throw(err.Error())
 	}
+
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, max(1, r.lim.Parallel))
 	for i := range jobs {
-		if jobs[i].err != nil {
+		j := &jobs[i]
+		if j.err != nil {
 			continue
 		}
-		wg.Add(1)
-		go func(j *job) {
-			defer wg.Done()
+		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			if j.err = r.ctx.Err(); j.err != nil { // the time ran out while it waited its turn
 				return
 			}
 			j.text, j.err = r.env.Call(r.ctx, j.name, j.args)
-		}(&jobs[i])
+		})
 	}
 	wg.Wait()
-	out := make([]any, n)
+
+	out := make([]any, len(jobs))
 	for i, j := range jobs {
 		o := r.vm.NewObject()
 		if j.err != nil {
@@ -371,6 +368,32 @@ func (r *run) batch(c goja.FunctionCall) goja.Value {
 	return r.vm.NewArray(out...)
 }
 
+// jobs reads batch's list of [name, args] pairs; a pair it cannot call carries its error.
+func (r *run) jobs(arg goja.Value) []job {
+	list, ok := arg.(*goja.Object)
+	if !ok || list.ClassName() != "Array" {
+		r.throw(fmt.Sprintf(`%[1]s.batch takes a list of [name, args] pairs: %[1]s.batch([[%[2]q, {...}], [%[3]q, {...}]])`, r.env.Global, r.example(0), r.example(1)))
+	}
+	jobs := make([]job, list.Get("length").ToInteger())
+	for i := range jobs {
+		pair, ok := list.Get(strconv.Itoa(i)).(*goja.Object)
+		if !ok || pair.ClassName() != "Array" {
+			r.throw(fmt.Sprintf("%s.batch item %d is not a [name, args] pair", r.env.Global, i))
+		}
+		name := pair.Get("0")
+		if name == nil || goja.IsUndefined(name) {
+			r.throw(fmt.Sprintf("%s.batch item %d has no function name", r.env.Global, i))
+		}
+		j := &jobs[i]
+		j.name = name.String()
+		if j.err = r.env.Lookup(j.name); j.err == nil {
+			j.args, j.err = r.args(j.name, pair.Get("1"))
+		}
+	}
+	return jobs
+}
+
+// help is <global>.help(name): the function's help text.
 func (r *run) help(c goja.FunctionCall) goja.Value {
 	name := c.Argument(0)
 	if name == nil || goja.IsUndefined(name) {
@@ -383,17 +406,14 @@ func (r *run) help(c goja.FunctionCall) goja.Value {
 	return r.vm.ToValue(text)
 }
 
-// example is the i-th function name, for usage hints in its own words ("name" when it has
-// fewer functions).
+// example is the i-th function name, for usage hints in its own words ("name" when it has fewer
+// functions).
 func (r *run) example(i int) string {
 	if i < len(r.env.Names) {
 		return r.env.Names[i]
 	}
 	return "name"
 }
-
-// programFile is the name goja gives the program in stack traces; lineRe finds its line numbers.
-const programFile = "program.js"
 
 // globalRe is the shape Env.Global must have: a plain JavaScript identifier.
 var globalRe = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
@@ -413,16 +433,19 @@ func checkGlobal(name string) error {
 	return nil
 }
 
+// programFile is the name goja gives the program in stack traces; lineRe finds its line numbers.
+const programFile = "program.js"
+
 var lineRe = regexp.MustCompile(`program\.js:(\d+):\d+`)
 
 // describe is what a thrown value says, with the program line it came from when known. A function's
 // own error keeps its message as it is.
 func (r *run) describe(v goja.Value) string {
+	if v == nil {
+		return "the program threw nothing"
+	}
 	o, ok := v.(*goja.Object)
-	if !ok || v == nil {
-		if v == nil {
-			return "the program threw nothing"
-		}
+	if !ok {
 		return "the program threw " + v.String()
 	}
 	msg := v.String()

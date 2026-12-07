@@ -1,0 +1,108 @@
+package mcptool
+
+import (
+	"encoding/json"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/singh-pk/browserfriend/codemode"
+)
+
+// The model sees one tool, its description the intro and then the catalog of the functions by name.
+func TestOneTool(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	res, err := f.cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Tools) != 1 || res.Tools[0].Name != "ex" {
+		t.Fatalf("tools %v", res.Tools)
+	}
+	want := "Run a program.\nFunctions:\n" +
+		"fails({how?: said|plain|panic}) — fails\n" +
+		"note({text, times?: int}) — repeat a note\n" +
+		"page_click({ref, opts?: {...}}) — click an element\n" +
+		"status() — how things are"
+	if d := res.Tools[0].Description; d != want {
+		t.Errorf("description:\n%s\nwant:\n%s", d, want)
+	}
+}
+
+// A program combines calls, batch included, with their defaults filled in.
+func TestProgramCombines(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	out, isErr := f.program(t, `const s = ex.status(); return {ok: s.ok, twice: ex.note({text: "ab", times: 2}), once: ex.note({text: "c"}), b: ex.batch([["note", {text: "x"}], ["nope", {}]])}`)
+	if isErr || !strings.Contains(out, `"twice":"abab"`) || !strings.Contains(out, `"once":"c"`) || !strings.Contains(out, `{"ok":"x"}`) || !strings.Contains(out, "close names") {
+		t.Fatalf("%s %v", out, isErr)
+	}
+}
+
+// A returned string is its own text, a table of rows CSV, anything else JSON; an empty program or one
+// that fails is an error.
+func TestRunProgram(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	for code, want := range map[string]string{
+		`return "line one\n\"two\""`:                "line one\n\"two\"",
+		`return ex.status()`:                        `{"ok":true}`,
+		`return [{id: "a", n: 1}, {id: "b", n: 2}]`: "id,n\na,1\nb,2\n",
+	} {
+		if out, isErr := f.program(t, code); isErr || out != want {
+			t.Errorf("%s: %q, %v; want %q", code, out, isErr, want)
+		}
+	}
+	for code, want := range map[string]string{
+		"  ":                  "code is empty: send a function body such as return ex.status()",
+		"return x":            "ReferenceError: x is not defined (line 1)",
+		"return ex.fails({})": "Error: plain (line 1)",
+	} {
+		if out, isErr := f.program(t, code); !isErr || out != want {
+			t.Errorf("%q: %q, %v; want the error %q", code, out, isErr, want)
+		}
+	}
+}
+
+// A worker that cannot even be made fails the program, not the server.
+func TestRunProgramRecovers(t *testing.T) {
+	t.Parallel()
+	tool := New(Config{Global: "ex", Example: "return 1", Limits: codemode.Limits{Time: time.Second, Calls: 1, Result: 10, Parallel: 1},
+		Worker: codemode.Worker{Start: func() *exec.Cmd { return nil }}})
+	if res := tool.RunProgram(t.Context(), "return 1"); !res.IsError || !strings.HasPrefix(Text(res), "Error: ") {
+		t.Errorf("RunProgram = %s", Text(res))
+	}
+}
+
+// Only a list of two or more flat objects with the same keys becomes CSV, its columns in the order the
+// program wrote them.
+func TestPlain(t *testing.T) {
+	t.Parallel()
+	for out, want := range map[string]string{
+		`"text"`:                                "text",
+		`"a\nb"`:                                "a\nb",
+		`[{"b":1,"a":"x"},{"b":2.5,"a":"y,z"}]`: "b,a\n1,x\n2.5,\"y,z\"\n",
+		`[{"a":null,"b":true},{"a":"","b":false}]`: "a,b\n,true\n,false\n",
+		`[{"a":1}]`:               `[{"a":1}]`, // one row
+		`[{"a":1},{"b":1}]`:       `[{"a":1},{"b":1}]`,
+		`[{"a":1},{"a":1,"b":2}]`: `[{"a":1},{"a":1,"b":2}]`,
+		`[{"a":1},{"a":[1]}]`:     `[{"a":1},{"a":[1]}]`, // not flat
+		`[{"a":{}},{"a":{}}]`:     `[{"a":{}},{"a":{}}]`,
+		`[1,2]`:                   `[1,2]`,
+		`[]`:                      `[]`,
+		`{"a":1}`:                 `{"a":1}`,
+		`null`:                    `null`,
+		`1e21`:                    `1e21`,
+	} {
+		got := plain(json.RawMessage(out))
+		text, isString := got.(string)
+		if !isString {
+			text = string(got.(json.RawMessage))
+		}
+		if text != want {
+			t.Errorf("plain(%s) = %q, want %q", out, text, want)
+		}
+	}
+}
