@@ -32,7 +32,7 @@ type Env struct {
 	// Names are the functions a program can call, in the order Keys lists them.
 	Names []string
 	// Lookup is nil for a function a program can call, and otherwise the error a call to name throws
-	// (an action that only the action tool takes, or no such function).
+	// (a function programs may not call, or no such function).
 	Lookup func(name string) error
 	// Help is a function's full description and parameters (actions too).
 	Help func(name string) (string, error)

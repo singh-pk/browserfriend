@@ -1,5 +1,5 @@
 // Package server is browserfriend's MCP server: an agent's functions on the server's own browser
-// (open, snapshot, query, click, type...), offered through mcpsurface's code and action tools.
+// (open, snapshot, query, click, type...), offered as one mcpsurface tool.
 package server
 
 import (

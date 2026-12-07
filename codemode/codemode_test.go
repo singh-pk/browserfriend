@@ -21,7 +21,7 @@ func fakeEnv(calls *atomic.Int32, running *atomic.Int32, peak *atomic.Int32) Env
 			case "echo", "fail", "slow", "text":
 				return nil
 			case "send":
-				return errors.New("send takes an action: call it with the action tool")
+				return errors.New("send is not available")
 			}
 			return errors.New("no function " + name)
 		},
@@ -83,7 +83,7 @@ func TestRunReturnsJSON(t *testing.T) {
 func TestRunErrors(t *testing.T) {
 	t.Parallel()
 	for code, want := range map[string]string{
-		"return rf.send({})":                       "send takes an action: call it with the action tool (line 1)",
+		"return rf.send({})":                       "send is not available (line 1)",
 		"const a = 1;\nreturn rf.fail({id: 2})":    "it failed: bad id (line 2)",
 		"return rf.nope()":                         "no function nope",
 		"return rf.echo(5)":                        "echo takes one object of arguments",
@@ -115,7 +115,7 @@ func TestBatch(t *testing.T) {
 	if err := json.Unmarshal(out, &got); err != nil || len(got) != 9 {
 		t.Fatalf("%s %v", out, err)
 	}
-	if got[0]["ok"].(map[string]any)["i"] != 0.0 || got[1]["error"] != "it failed: bad id" || !strings.Contains(got[2]["error"].(string), "action tool") {
+	if got[0]["ok"].(map[string]any)["i"] != 0.0 || got[1]["error"] != "it failed: bad id" || !strings.Contains(got[2]["error"].(string), "not available") {
 		t.Errorf("batch: %s", out)
 	}
 	if calls.Load() != 8 || peak.Load() > 4 || peak.Load() < 2 {

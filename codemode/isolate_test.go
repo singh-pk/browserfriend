@@ -103,7 +103,7 @@ func TestIsolatedBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal(out, &got); err != nil || len(got) != 9 || got[1]["error"] != "it failed: bad id" || !strings.Contains(got[2]["error"].(string), "action tool") {
+	if err := json.Unmarshal(out, &got); err != nil || len(got) != 9 || got[1]["error"] != "it failed: bad id" || !strings.Contains(got[2]["error"].(string), "not available") {
 		t.Fatalf("%s %v", out, err)
 	}
 	if calls.Load() != 8 || peak.Load() > 4 || peak.Load() < 2 {
@@ -127,7 +127,7 @@ func TestIsolatedSurvives(t *testing.T) {
 		deep + "return a":                          "over the 1 KB limit",
 		deep + "return rf.echo({a})":               "echo: arguments cannot be turned into JSON: objects or arrays nest more than 1000 deep",
 		"return rf.echo({s: 'x'.repeat(5e6)})":     "echo: arguments are over 4 MB",
-		`return "x".repeat(1 << 30).length`:        "the program crashed: fatal error: the program used more than 512 MB of memory",
+		`return "x".repeat(1 << 30).length`:        "the program crashed", // over the memory limit, or the race detector's allocator gives up first
 		"function f(n) { return f(n + 1) }; f(0)":  "RangeError: calls nest more than 5000 deep",
 		"const a = []; a[0] = a; return a":         "the returned value cannot be turned into JSON",
 		"rf.echo({}); rf.echo({}); return x.y.z()": "ReferenceError",
@@ -183,7 +183,7 @@ func TestIsolatedWorkerGoneWrong(t *testing.T) {
 		}
 	}
 	out, err := Isolated(context.Background(), env, lim, `return 1`, worker(t, "worker-rogue"))
-	if err != nil || !strings.Contains(string(out), "action tool") || calls.Load() != 0 {
+	if err != nil || !strings.Contains(string(out), "not available") || calls.Load() != 0 {
 		t.Errorf("rogue worker: %s %v, %d calls ran", out, err, calls.Load())
 	}
 	if _, err := Isolated(context.Background(), env, lim, `return 1`, Command("/nonexistent/server", testVersion)); err == nil || !strings.Contains(err.Error(), "could not start") {
