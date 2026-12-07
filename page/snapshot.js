@@ -110,19 +110,23 @@
 
   function valueOf(el) {
     if (el.tagName === 'SELECT') return el.selectedOptions[0]?.text;
-    if (el.isContentEditable) return el.innerText;
-    // Whether a password is filled in, never the password.
-    if (el.type === 'password' && el.value) return '***';
-    return el.value;
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+      // Whether a password is filled in, never the password.
+      return el.type === 'password' && el.value ? '***' : el.value;
+    }
+    // An editable element or an ARIA widget: the value it states, else its text.
+    return el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || el.innerText;
   }
 
   function stateOf(el) {
-    const states = [];
-    if (el.checked || el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true') {
-      states.push('checked');
-    }
-    if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('disabled');
+    const checked = el.getAttribute('aria-checked');
+    const pressed = el.getAttribute('aria-pressed');
     const expanded = el.getAttribute('aria-expanded');
+    const states = [];
+    if (el.checked || checked === 'true' || el.getAttribute('aria-selected') === 'true') states.push('checked');
+    if (el.indeterminate || checked === 'mixed' || pressed === 'mixed') states.push('mixed');
+    if (pressed === 'true') states.push('pressed');
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('disabled');
     if (expanded) states.push(expanded === 'true' ? 'expanded' : 'collapsed');
     return states.join(' ');
   }

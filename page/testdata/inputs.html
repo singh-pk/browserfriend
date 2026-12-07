@@ -24,6 +24,10 @@ line two</textarea> <textarea aria-label="Blank notes"></textarea></p>
 <div role="textbox" aria-label="Role textbox">typed</div>
 <div role="searchbox">searchbox text</div>
 <div role="slider" aria-label="Role slider">5</div>
+<div role="slider" aria-label="Now slider" aria-valuenow="30"></div>
+<div role="spinbutton" aria-label="Text spin" aria-valuenow="2" aria-valuetext="Tuesday">Tue</div>
+<p><input type="checkbox" id="indeterminate" aria-label="Indeterminate box"></p>
+<script>document.getElementById('indeterminate').indeterminate = true;</script>
 <p><input type="text" aria-label="Long" value="This value is a very long string that goes on and on past one hundred characters so it must be cut short somewhere"></p>
 <p><input type="text" aria-label="Quotes" value='say "hi" \ back'></p>
 <p><input type="text" aria-label="Disabled field" value="fixed" disabled></p>
