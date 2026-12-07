@@ -75,9 +75,27 @@ Input tokens per task (browserfriend / Playwright / DevTools):
 
 Where browserfriend loses or is closest:
 
-- **Time:** it is 1–3 seconds slower per task, because it clicks and types at a person's pace (`timing.pace: 0` turns that off).
+- **Time:** at the default pace it is 1–3 seconds slower per task, because it clicks and types like a person. See the pace 0 run below.
 - **feed:** infinite scroll is its most expensive task. The agent scrolls and reads in several steps, and the result is still 2.7× fewer tokens than Playwright.
 - **table:** 2.4× fewer tokens than Playwright, its smallest margin.
+
+**Pace 0** (`go run ./bench/agent -runs 3 -pace 0`, all three servers again, side by side). Seconds per task, median of 3:
+
+| Task | browserfriend | Playwright | DevTools |
+|---|---:|---:|---:|
+| list | 7.6 | 7.8 | 7.3 |
+| form | 9.8 | 8.1 | 8.6 |
+| search | 6.6 | 7.4 | 6.9 |
+| table | 5.9 | 7.8 | 7.7 |
+| article | 4.0 | 4.1 | 5.2 |
+| compare | 6.4 | 8.7 | 10.6 |
+| docs | 8.4 | 12.5 | 10.9 |
+| cart | 10.1 | 9.9 | 7.9 |
+| inject | 7.6 | 8.9 | 8.9 |
+| feed | 52.6 | 53.6 | 42.2 |
+| **all, median / mean** | **7.7 / 12.1** | 8.6 / 13.2 | 8.2 / 11.8 |
+
+All three scored 30/30, and browserfriend used 11.6k input tokens per task against 52.8k and 73.4k. With no pauses it is on par overall and faster where reading dominates, because it needs fewer turns. It is slower on forms, because after each action it waits until the page has gone 500 ms without changes. At pace 0 its input timing no longer looks like a person's.
 
 Pass 1 also compared tool shapes, 10 tasks × 1 run each:
 
