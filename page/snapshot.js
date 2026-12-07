@@ -27,8 +27,9 @@
   // Controls that hold a value, shown after their name.
   const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'slider', 'spinbutton']);
 
-  // Inputs whose value is their caption.
+  // Buttons whose value is their caption, and the caption an input shows when it has no value.
   const CAPTIONED_INPUTS = new Set(['submit', 'button', 'reset']);
+  const DEFAULT_CAPTIONS = { submit: 'Submit', reset: 'Reset' };
 
   // Controls a label can wrap.
   const LABELLED_TAGS = new Set(['SELECT', 'INPUT', 'TEXTAREA', 'BUTTON']);
@@ -94,8 +95,15 @@
       || clean(el.querySelector('[title]')?.title)
       || clean(el.placeholder)
       || clean(el.title)
-      || (CAPTIONED_INPUTS.has(el.type) ? clean(el.value) : '');
+      || caption(el);
     return name.slice(0, MAX_NAME);
+  }
+
+  // The words a button input shows: its value, else the browser's own caption; an image shows its alt.
+  function caption(el) {
+    if (el.tagName === 'INPUT' && el.type === 'image') return clean(el.alt);
+    if (!CAPTIONED_INPUTS.has(el.type)) return '';
+    return clean(el.value) || (el.tagName === 'INPUT' && DEFAULT_CAPTIONS[el.type]) || '';
   }
 
   function valueOf(el) {
