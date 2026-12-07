@@ -20,8 +20,6 @@ Two
 leading and trailing pipes
 after a comment
 pre keeps no spaces
-##
-###
 == full true: url http://test/text.html, title "Text", captcha false, more false
 # Main title
 ## Second
@@ -48,4 +46,6 @@ Heading
 ## inside a paragraph
 splits it
 Inline heading: ### inline h3 stays on the line
+## Block inside a heading
+#### [Link heading](e1 /h4)
 Last words.

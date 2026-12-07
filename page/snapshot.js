@@ -148,7 +148,17 @@
   const lines = [];
   let current = [];
 
+  // A heading's '#' mark waits for the heading's first words, so a heading with nothing to show (out
+  // of view, or empty) leaves no stray mark.
+  let headingMark = '';
+
   function add(part) {
+    if (headingMark && (typeof part !== 'string' || part.trim())) {
+      const mark = headingMark;
+      headingMark = '';
+      add(mark);
+    }
+
     const last = current.length - 1;
     if (typeof part === 'string' && typeof current[last] === 'string') current[last] += part;
     else current.push(part);
@@ -207,7 +217,7 @@
     if (display === 'table-cell') add(' | ');
 
     const heading = HEADING.exec(el.tagName);
-    if (heading) add('#'.repeat(Number(heading[1])) + ' ');
+    if (heading) headingMark = '#'.repeat(Number(heading[1])) + ' ';
 
     // A control is one part, named from its text; anything else is read for its children.
     const role = visible && roleOf(el);
@@ -218,6 +228,7 @@
       for (const child of el.childNodes) walk(child, visible);
     }
 
+    if (heading) headingMark = '';
     if (isBlock) endLine();
   }
 
