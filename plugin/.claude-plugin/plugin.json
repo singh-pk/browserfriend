@@ -1,6 +1,6 @@
 {
   "name": "browserfriend",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Lets AI agents use a real Chrome the way a person does, in few tokens: one tool that runs short programs, human-paced input, and a guard against prompt injection.",
   "author": {
     "name": "singh-pk"
