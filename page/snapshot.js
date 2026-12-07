@@ -75,24 +75,26 @@
     return clean(texts.join(' '));
   }
 
-  // A label's own words. A label can wrap its control, and the control's text is not the label's: a
-  // wrapped select would add all its options to the name.
-  function labelText(label) {
-    if (!label) return '';
-    const words = [...label.childNodes]
-      .filter(node => !(node.nodeType === Node.ELEMENT_NODE && LABELLED_TAGS.has(node.tagName)))
-      .map(node => node.textContent);
-    return clean(words.join(' '));
+  // A label's own words. A label can wrap its control, at any depth, and the control's text is not the
+  // label's: a wrapped select would add all its options to the name.
+  function labelText(node) {
+    if (!node) return '';
+    if (node.nodeType === Node.TEXT_NODE) return node.data;
+    if (LABELLED_TAGS.has(node.tagName)) return ' ';
+    return [...node.childNodes].map(labelText).join('');
   }
 
-  // The first of these that is not empty.
-  function accessibleName(el) {
+  // The first of these that is not empty. A control that holds a value shows the value as its content
+  // (a select its options, an editable box its text), so its content is not its name.
+  function accessibleName(el, role) {
+    const namedByContent = !VALUE_ROLES.has(role);
     const name = clean(el.getAttribute('aria-label'))
       || textOfIds(el.getAttribute('aria-labelledby'))
-      || labelText(el.labels?.[0])
-      || clean(el.innerText)
-      || clean(el.querySelector('img[alt]')?.alt)
-      || clean(el.querySelector('[title]')?.title)
+      || clean(labelText(el.labels?.[0]))
+      || namedByContent && (
+        clean(el.innerText)
+        || clean(el.querySelector('img[alt]')?.alt)
+        || clean(el.querySelector('[title]')?.title))
       || clean(el.placeholder)
       || clean(el.title)
       || caption(el);
@@ -137,7 +139,7 @@
   }
 
   function control(el, role) {
-    const c = { ref: PG.ref(el), role, name: accessibleName(el) };
+    const c = { ref: PG.ref(el), role, name: accessibleName(el, role) };
 
     if (VALUE_ROLES.has(role)) {
       const value = clean(valueOf(el));
