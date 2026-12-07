@@ -2,6 +2,7 @@ package page
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net/http"
@@ -14,6 +15,28 @@ import (
 	"github.com/singh-pk/browserfriend/browser/browsertest"
 	"github.com/singh-pk/browserfriend/cdp"
 )
+
+// A snapshot as snapshot.js returns it reads as lines of text with each control in brackets: links
+// without their role, and their target only when asked for.
+func TestSnapshotText(t *testing.T) {
+	t.Parallel()
+	var s Snapshot
+	err := json.Unmarshal([]byte(`{"lines": [
+		["Go ", {"ref": "e1", "role": "link", "name": "About", "href": "/about"}, " now"],
+		[{"ref": "e2", "role": "textbox", "name": "Name", "value": "say \"hi\"", "state": "disabled"}],
+		[{"ref": "e3", "role": "link", "name": "Bare"}]
+	]}`), &s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Go [About](e1) now\n[textbox: Name = \"say \\\"hi\\\"\" (disabled)](e2)\n[Bare](e3)\n"
+	if got := s.Text(false); got != want {
+		t.Errorf("Text(false) =\n%s\nwant\n%s", got, want)
+	}
+	if got := s.Text(true); !strings.HasPrefix(got, "Go [About](e1 /about) now\n") || !strings.HasSuffix(got, "[Bare](e3)\n") {
+		t.Errorf("Text(true) =\n%s", got)
+	}
+}
 
 var update = flag.Bool("update", false, "rewrite testdata/*.golden from what the snapshot reads now")
 
