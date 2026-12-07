@@ -535,12 +535,18 @@ func TestEvalErrors(t *testing.T) {
 		evals++
 		switch mode {
 		case "exception":
-			return reply{result: map[string]any{"result": map[string]any{"type": "object"},
-				"exceptionDetails": map[string]any{"exceptionId": 1, "text": "Uncaught", "lineNumber": 0, "columnNumber": 0,
-					"exception": map[string]any{"type": "object", "description": "ReferenceError: x is not defined"}}}}, true
+			return reply{result: map[string]any{
+				"result": map[string]any{"type": "object"},
+				"exceptionDetails": map[string]any{
+					"exceptionId": 1, "text": "Uncaught", "lineNumber": 0, "columnNumber": 0,
+					"exception": map[string]any{"type": "object", "description": "ReferenceError: x is not defined"},
+				},
+			}}, true
 		case "exception-text":
-			return reply{result: map[string]any{"result": map[string]any{"type": "object"},
-				"exceptionDetails": map[string]any{"exceptionId": 1, "text": "Uncaught SyntaxError", "lineNumber": 0, "columnNumber": 0}}}, true
+			return reply{result: map[string]any{
+				"result":           map[string]any{"type": "object"},
+				"exceptionDetails": map[string]any{"exceptionId": 1, "text": "Uncaught SyntaxError", "lineNumber": 0, "columnNumber": 0},
+			}}, true
 		case "stale-once":
 			if evals == 1 {
 				return reply{err: "Cannot find context with specified id"}, true

@@ -7,8 +7,10 @@ import (
 	"syscall"
 )
 
-const detachedProcess = 0x00000008
-const createNewProcessGroup = 0x00000200
+const (
+	detachedProcess       = 0x00000008
+	createNewProcessGroup = 0x00000200
+)
 
 // detach starts the browser detached from this process's console so it outlives it.
 func detach(cmd *exec.Cmd) {

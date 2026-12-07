@@ -16,9 +16,11 @@ import (
 func TestLaunchArgsHaveNoAutomationFlags(t *testing.T) {
 	t.Parallel()
 	args := LaunchArgs(Config{Port: 9333, ProfileDir: "/tmp/a-profile"})
-	banned := []string{"--enable-automation", "--headless", "--disable-blink-features", "--remote-allow-origins",
+	banned := []string{
+		"--enable-automation", "--headless", "--disable-blink-features", "--remote-allow-origins",
 		"--disable-extensions", "--disable-popup-blocking", "--disable-default-apps", "--test-type", "--use-mock-keychain", "--password-store=basic",
-		"--no-sandbox", "--disable-web-security", "--auto-open-devtools-for-tabs", "--remote-debugging-pipe"}
+		"--no-sandbox", "--disable-web-security", "--auto-open-devtools-for-tabs", "--remote-debugging-pipe",
+	}
 	for _, a := range args {
 		for _, b := range banned {
 			if strings.HasPrefix(a, b) {
