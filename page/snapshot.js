@@ -84,20 +84,20 @@
     return [...node.childNodes].map(labelText).join('');
   }
 
-  // The first of these that is not empty. A control that holds a value shows the value as its content
+  // The first of these that is not empty, in the order browsers name controls. A control that holds a value shows the value as its content
   // (a select its options, an editable box its text), so its content is not its name.
   function accessibleName(el, role) {
     const namedByContent = !VALUE_ROLES.has(role);
     const name = clean(el.getAttribute('aria-label'))
       || textOfIds(el.getAttribute('aria-labelledby'))
       || clean(labelText(el.labels?.[0]))
+      || caption(el)
       || namedByContent && (
         clean(el.innerText)
         || clean(el.querySelector('img[alt]')?.alt)
         || clean(el.querySelector('[title]')?.title))
       || clean(el.placeholder)
-      || clean(el.title)
-      || caption(el);
+      || clean(el.title);
     return name.slice(0, MAX_NAME);
   }
 

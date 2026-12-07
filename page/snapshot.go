@@ -72,7 +72,10 @@ func (s Snapshot) Text(links bool) string {
 			}
 			label := c.Name
 			if c.Role != "link" {
-				label = c.Role + ": " + label
+				label = c.Role
+				if c.Name != "" {
+					label += ": " + c.Name
+				}
 			}
 			if c.Value != "" {
 				label += " = " + strconv.Quote(c.Value)
