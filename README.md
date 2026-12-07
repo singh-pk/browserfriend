@@ -7,6 +7,25 @@ An MCP server that lets AI agents use a real Chrome the way a person does, in fe
 - **Few tokens.** The agent gets one tool, `bf`. It sends a short JavaScript program that opens, clicks, types and reads, filters in code, and returns only what it needs. Snapshots are the page's visible text with each control in place as `[name](ref)`, and a list of records comes back as CSV. In 30 tasks per server, browserfriend used **4.5× fewer input tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP**, with the same accuracy ([bench](bench/README.md)).
 - **Guards against prompt injection.** Text on a page that addresses AI agents ("ignore previous instructions", "if you are an AI…") is cut from what the agent reads, and the agent is told about it. Set `guard` to `stop` to refuse such pages instead, or `off`.
 
+## How it compares
+
+The same 10 browser tasks (lists across pages, forms, search, tables, long articles, docs, a cart, an infinite feed, a prompt injection), each run 3 times by a fresh Claude Sonnet agent with only that server. Tokens are what the model read. Method and per-task numbers are in [bench](bench/README.md).
+
+| | browserfriend | browserfriend, pace 0 | Playwright MCP | Chrome DevTools MCP |
+|---|---:|---:|---:|---:|
+| Correct | 30/30 | 30/30 | 30/30 | 30/30 |
+| Input tokens per task | **10.9k** | **11.6k** | 48.6k – 52.8k | 73.4k – 73.7k |
+| Tokens vs browserfriend | 1× | 1× | 4.5 – 4.6× | 6.3 – 6.7× |
+| Turns per task | **4.4** | **4.5** | 6.6 | 6.8 – 6.9 |
+| Seconds per task, median | 9.8 | **7.7** | 8.3 – 8.6 | 8.0 – 8.2 |
+| Seconds per task, mean | 14.2 | 12.1 | 12.8 – 13.2 | 11.7 – 11.8 |
+| Cost per task | **$0.016** | **$0.016** | $0.025 – $0.026 | $0.028 |
+| Human-paced input | yes | no | no | no |
+| `navigator.webdriver` | false | false | false | true |
+| Prompt-injection guard | yes | yes | no | no |
+
+Ranges are the two runs of each competitor: once beside browserfriend at its default pace, once beside pace 0. At the default pace browserfriend clicks and types like a person, which costs 1–2 seconds a task. At pace 0 it is as fast as the others, slower on forms (it waits for the page to settle after each action) and faster where reading dominates.
+
 ## Install
 
 As a plugin (needs Node, which runs the small launcher):
@@ -21,6 +40,15 @@ codex plugin add browserfriend@browserfriend
 ```
 
 On first start the plugin downloads the binary for your platform from this repo's release. It checks the binary against the SHA-256 pinned in `plugin/release.json` and won't run it if they differ. The binary is kept in `~/.browserfriend/bin/`. Set `BF_BIN` to run a binary of your own instead.
+
+To update, refresh the marketplace and update the plugin, then restart the client:
+
+```sh
+claude plugin marketplace update browserfriend && claude plugin update browserfriend@browserfriend
+codex plugin marketplace upgrade && codex plugin add browserfriend@browserfriend
+```
+
+Claude Code can also do this by itself: turn on auto-update for the browserfriend marketplace under `/plugin` → Marketplaces. Each release pins its own binary, so the next start downloads the new one, checks it, and removes the old one. Your profile and settings in `~/.browserfriend` stay as they are.
 
 Without the plugin, with Go:
 

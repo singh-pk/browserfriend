@@ -17,7 +17,8 @@ import (
 )
 
 // A client starts the plugin's launch.js (../../plugin): it downloads the pinned binary once, checks its hash, and the server
-// answers over stdio. A binary whose hash differs is never run or kept.
+// answers over stdio. An update downloads the new version and removes the old one. A binary whose
+// hash differs is never run or kept.
 func TestLaunch(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -73,7 +74,15 @@ func TestLaunch(t *testing.T) {
 	if n := gets.Load(); n != 1 {
 		t.Errorf("downloads: %d, want 1", n)
 	}
-	if _, err := launch("v9.9.8", "tampered"); err == nil || gets.Load() != 2 {
+	cs, err := launch("v9.10.0", "good") // an update
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs.Close()
+	if bins, _ := os.ReadDir(filepath.Join(dir, "home", ".browserfriend", "bin")); len(bins) != 1 || bins[0].Name() != "v9.10.0" || gets.Load() != 2 {
+		t.Errorf("after the update: %v, %d downloads", bins, gets.Load())
+	}
+	if _, err := launch("v9.9.8", "tampered"); err == nil || gets.Load() != 3 {
 		t.Fatalf("a tampered binary ran (or was never fetched): %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "home", ".browserfriend", "bin", "v9.9.8")); !os.IsNotExist(err) {

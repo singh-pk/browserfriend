@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Starts browserfriend over stdio. The binary is BF_BIN if set; otherwise the release this plugin
 // pins (release.json: its URL and each platform's SHA-256), downloaded once into
-// ~/.browserfriend/bin/<version>/ and checked against the pinned hash before it ever runs.
+// ~/.browserfriend/bin/<version>/ and checked against the pinned hash before it ever runs. Once a
+// new version is in place, older ones are removed (one still running is left for the next update).
 // Arguments are passed on; stdout belongs to MCP, so every message goes to stderr.
 'use strict';
 
@@ -36,6 +37,14 @@ async function binary() {
   const tmp = `${exe}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, data, { mode: 0o755 });
   fs.renameSync(tmp, exe);
+  const bin = path.dirname(path.dirname(exe));
+  for (const old of fs.readdirSync(bin)) {
+    if (old !== rel.version) {
+      try {
+        fs.rmSync(path.join(bin, old), { recursive: true });
+      } catch {}
+    }
+  }
   return exe;
 }
 
