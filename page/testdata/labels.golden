@@ -1,0 +1,36 @@
+== full false: url http://test/labels.html, title "Labels", captcha false, more false
+First name [textbox: First name](e1)
+Wrapped [checkbox: Wrapped label](e2) label
+Country [combobox: Country = "Japan"](e3)
+Nested [combobox: Nested Inner option select = "Inner option"](e4) select
+Note [textbox: Note = "note body"](e5)
+Go [button: Go](e6)
+Label with markup[textbox: Label with markup](e7)
+OneTwo[textbox: One](e8)
+Billing address [textbox: Billing address](e9)
+[textbox: Labelledby missing](e10)
+Label loses[textbox: Aria wins](e11)
+[textbox: Blank aria label](e12)
+[textbox: Placeholder only](e13)
+[textbox: Title only input](e14)
+[textbox: Placeholder beats title](e15)
+[textbox: Hidden label](e16)
+[textbox: This aria label is a very long name that goes on and on past one hundred characters so it must be cu](e17)
+== full true: url http://test/labels.html, title "Labels", captcha false, more false
+First name [textbox: First name](e1)
+Wrapped [checkbox: Wrapped label](e2) label
+Country [combobox: Country = "Japan"](e3)
+Nested [combobox: Nested Inner option select = "Inner option"](e4) select
+Note [textbox: Note = "note body"](e5)
+Go [button: Go](e6)
+Label with markup[textbox: Label with markup](e7)
+OneTwo[textbox: One](e8)
+Billing address [textbox: Billing address](e9)
+[textbox: Labelledby missing](e10)
+Label loses[textbox: Aria wins](e11)
+[textbox: Blank aria label](e12)
+[textbox: Placeholder only](e13)
+[textbox: Title only input](e14)
+[textbox: Placeholder beats title](e15)
+[textbox: Hidden label](e16)
+[textbox: This aria label is a very long name that goes on and on past one hundred characters so it must be cu](e17)

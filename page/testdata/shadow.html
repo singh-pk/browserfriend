@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<title>Shadow</title>
+<p>Before the host</p>
+<x-card><span>light child</span></x-card>
+<p>After the host</p>
+<script>
+customElements.define('x-card', class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML = '<p>shadow text</p><button>Shadow button</button><slot></slot><p>shadow tail</p>';
+  }
+});
+</script>

@@ -1,0 +1,20 @@
+== full false: url http://test/table.html, title "Table", captcha false, more false
+Prices
+Plan | Price | Buy
+Free | $0 | [Choose](e1)
+Pro plus | | [button: Choose](e2)
+empty first | last
+block in a cell
+after a block
+css cell a | css cell b
+After the table
+== full true: url http://test/table.html, title "Table", captcha false, more false
+Prices
+Plan | Price | Buy
+Free | $0 | [Choose](e1 /buy?plan=free)
+Pro plus | | [button: Choose](e2)
+empty first | last
+block in a cell
+after a block
+css cell a | css cell b
+After the table

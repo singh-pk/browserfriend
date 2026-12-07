@@ -1,0 +1,4 @@
+== full false: url http://test/challenge.html, title "Just a moment...", captcha true, more false
+Checking your browser before accessing the site.
+== full true: url http://test/challenge.html, title "Just a moment...", captcha true, more false
+Checking your browser before accessing the site.

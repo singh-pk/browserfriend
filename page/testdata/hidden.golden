@@ -1,0 +1,13 @@
+== full false: url http://test/hidden.html, title "Hidden", captcha false, more false
+Visible start
+Before after
+tiny but overflow visible
+aria hidden text
+Visible end
+== full true: url http://test/hidden.html, title "Hidden", captcha false, more false
+Visible start
+Before after
+tiny but overflow visible
+aria hidden text
+offscreen left text
+Visible end

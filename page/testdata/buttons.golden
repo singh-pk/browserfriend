@@ -1,0 +1,48 @@
+== full false: url http://test/buttons.html, title "Buttons", captcha false, more false
+[button: Save](e1) [button: Disabled (disabled)](e2) [button: Aria disabled (disabled)](e3)
+[button: Open menu (expanded)](e4) [button: Closed menu (collapsed)](e5)
+[button: from-value](e6) [button: button-value](e7) [button: Close](e8)
+[button: Send](e9) [button: Reset form](e10) [button: Plain button](e11) [button: ](e12)
+[button: ](e13)
+[button: More details](e14)
+[button: Open details](e15)
+Shown details text
+[button: Div button](e16)
+[tab: Tab one (checked)](e17)
+[tab: Tab two](e18)
+[switch: Wifi (checked)](e19)
+[menuitem: Menu item](e20)
+[menuitemcheckbox: Check item (checked)](e21)
+[menuitemradio: Radio item](e22)
+[treeitem: Tree item (collapsed)](e23)
+[option: Role option](e24)
+[checkbox: Mixed box](e25)
+[radio: Role radio (checked)](e26)
+Role heading is not a control
+Upper-case role
+[clickable: Onclick div](e27)
+[clickable: Focusable span](e28) Unfocusable span [button: Nested button text](e29) [button: Icon alt](e30) [button: Title only button](e31)
+== full true: url http://test/buttons.html, title "Buttons", captcha false, more false
+[button: Save](e1) [button: Disabled (disabled)](e2) [button: Aria disabled (disabled)](e3)
+[button: Open menu (expanded)](e4) [button: Closed menu (collapsed)](e5)
+[button: from-value](e6) [button: button-value](e7) [button: Close](e8)
+[button: Send](e9) [button: Reset form](e10) [button: Plain button](e11) [button: ](e12)
+[button: ](e13)
+[button: More details](e14)
+[button: Open details](e15)
+Shown details text
+[button: Div button](e16)
+[tab: Tab one (checked)](e17)
+[tab: Tab two](e18)
+[switch: Wifi (checked)](e19)
+[menuitem: Menu item](e20)
+[menuitemcheckbox: Check item (checked)](e21)
+[menuitemradio: Radio item](e22)
+[treeitem: Tree item (collapsed)](e23)
+[option: Role option](e24)
+[checkbox: Mixed box](e25)
+[radio: Role radio (checked)](e26)
+Role heading is not a control
+Upper-case role
+[clickable: Onclick div](e27)
+[clickable: Focusable span](e28) Unfocusable span [button: Nested button text](e29) [button: Icon alt](e30) [button: Title only button](e31)

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<title>Labels</title>
+<p><label for="first">First name</label> <input id="first"></p>
+<p><label>Wrapped <input type="checkbox"> label</label></p>
+<p><label>Country <select><option>France</option><option selected>Japan</option></select></label></p>
+<p><label>Nested <span><select><option>Inner option</option></select></span> select</label></p>
+<p><label>Note <textarea>note body</textarea></label></p>
+<p><label>Go <button>Button inside label</button></label></p>
+<p><label for="two">Label <b>with</b>   markup</label><input id="two"></p>
+<p><label for="multi">One</label><label for="multi">Two</label><input id="multi"></p>
+<p><span id="a1">Billing</span> <span id="a2">address</span> <input aria-labelledby="a1 a2  missing"></p>
+<p><input aria-labelledby="nothing-here" placeholder="Labelledby missing"></p>
+<p><label for="both">Label loses</label><input id="both" aria-label="Aria wins"></p>
+<p><input aria-label="   " placeholder="Blank aria label"></p>
+<p><input placeholder="Placeholder only"></p>
+<p><input title="Title only input"></p>
+<p><input placeholder="Placeholder beats title" title="title"></p>
+<p><label for="hiddenlabel" style="display:none">Hidden label</label><input id="hiddenlabel"></p>
+<p><input aria-label="This aria label is a very long name that goes on and on past one hundred characters so it must be cut"></p>

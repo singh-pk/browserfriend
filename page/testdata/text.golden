@@ -1,0 +1,51 @@
+== full false: url http://test/text.html, title "Text", captcha false, more true
+# Main title
+## Second
+### Third
+#### Fourth
+##### Fifth
+###### Sixth
+A paragraph with bold, italic and inline text over several source lines.
+Line one
+line two
+line four
+Block
+nested block
+after
+inline-blockinline-flex
+First item
+Second anchor without href item
+One
+Two
+leading and trailing pipes
+after a comment
+pre keeps no spaces
+##
+###
+== full true: url http://test/text.html, title "Text", captcha false, more false
+# Main title
+## Second
+### Third
+#### Fourth
+##### Fifth
+###### Sixth
+A paragraph with bold, italic and inline text over several source lines.
+Line one
+line two
+line four
+Block
+nested block
+after
+inline-blockinline-flex
+First item
+Second anchor without href item
+One
+Two
+leading and trailing pipes
+after a comment
+pre keeps no spaces
+Heading
+## inside a paragraph
+splits it
+Inline heading: ### inline h3 stays on the line
+Last words.

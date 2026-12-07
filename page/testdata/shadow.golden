@@ -1,0 +1,14 @@
+== full false: url http://test/shadow.html, title "Shadow", captcha false, more false
+Before the host
+shadow text
+[button: Shadow button](e1)
+shadow tail
+light child
+After the host
+== full true: url http://test/shadow.html, title "Shadow", captcha false, more false
+Before the host
+shadow text
+[button: Shadow button](e1)
+shadow tail
+light child
+After the host
