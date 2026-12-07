@@ -1,0 +1,6 @@
+== full false: url http://test/captcha.html, title "Sign in", captcha true, more false
+Prove you are human
+[button: Continue](e1)
+== full true: url http://test/captcha.html, title "Sign in", captcha true, more false
+Prove you are human
+[button: Continue](e1)

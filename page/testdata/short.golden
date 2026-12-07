@@ -1,0 +1,4 @@
+== full false: url http://test/short.html, title "Short", captcha false, more false
+Everything fits.
+== full true: url http://test/short.html, title "Short", captcha false, more false
+Everything fits.

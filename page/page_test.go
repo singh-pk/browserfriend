@@ -5,8 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/singh-pk/browserfriend/browser/browsertest"
 )
 
 // fakeTab is a scripted Tab. Eval works out which helper a script calls (PG.<fn> from js()) and
@@ -229,6 +233,40 @@ func TestClickRef(t *testing.T) {
 			t.Errorf("a cancelled scroll: %v", err)
 		}
 	})
+}
+
+// ClickRef in a real Chrome: a link below the fold is wheeled into view and clicked, and a ref whose
+// element is gone is not. Run with BF_CDP_TEST=1.
+func TestClickRefInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<div style="height:2500px"></div>
+<a id="r" href="#" onclick="document.title='clicked:'+this.textContent;return false">second</a>`)
+	}))
+	defer srv.Close()
+	ctx, tab := chromeTab(t)
+	if err := tab.Navigate(ctx, srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	var ref string
+	if err := tab.Eval(ctx, "(() => { "+lib+"return PG.ref(document.getElementById('r')); })()", &ref); err != nil {
+		t.Fatal(err)
+	}
+	d := Driver{T: tab}
+	if ok, err := d.ClickRef(ctx, ref); err != nil || !ok {
+		t.Fatalf("ClickRef = %v, %v", ok, err)
+	}
+	var title string
+	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "clicked:second" {
+		t.Fatalf("title = %q, %v (the link below the fold was not clicked)", title, err)
+	}
+	if err := tab.Eval(ctx, "document.getElementById('r').remove()", nil); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := d.ClickRef(ctx, ref); err != nil || ok {
+		t.Fatalf("ClickRef on a removed element = %v, %v", ok, err)
+	}
 }
 
 func TestFrac(t *testing.T) {

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<title>Inputs</title>
+<p>Text <input type="text" aria-label="Name" value="Ada   Lovelace"></p>
+<p>Empty <input type="text" aria-label="Empty"></p>
+<p>Password <input type="password" aria-label="Password" value="secret"> <input type="password" aria-label="No password"></p>
+<p><input type="email" aria-label="Email" value="a@b.co"> <input type="number" aria-label="Count" value="42"> <input type="tel" aria-label="Phone"></p>
+<p><input type="search" aria-label="Search" value="query"> <input type="url" aria-label="Site"></p>
+<p><input type="range" aria-label="Volume" min="0" max="10" value="7"> <input type="file" aria-label="Upload"></p>
+<p><input type="date" aria-label="Date" value="2026-01-02"> <input type="color" aria-label="Colour" value="#ff0000"></p>
+<p>Hidden<input type="hidden" value="secret-hidden">input</p>
+<p><input type="checkbox" aria-label="Checked box" checked> <input type="checkbox" aria-label="Unchecked box"> <input type="checkbox" aria-label="Disabled box" disabled checked></p>
+<p><input type="radio" name="r" aria-label="Radio A"> <input type="radio" name="r" aria-label="Radio B" checked></p>
+<p><textarea aria-label="Notes">Line one
+line two</textarea> <textarea aria-label="Blank notes"></textarea></p>
+<p><select aria-label="Size"><option>Small</option><option selected>Medium</option><option>Large</option></select></p>
+<p><select><option>Unnamed select first</option><option>second</option></select></p>
+<p><select aria-label="Multi" multiple><option selected>M1</option><option selected>M2</option></select></p>
+<p><select aria-label="No options"></select></p>
+<p><textarea>Unlabelled textarea text</textarea> <select><option title="Option title">titled option</option></select></p>
+<div contenteditable="true">Editable <b>region</b> text</div>
+<div contenteditable="true" aria-label="Empty editable"></div>
+<div role="combobox" aria-label="Role combo" aria-expanded="false">combo text</div>
+<div role="spinbutton" aria-label="Spin">3</div>
+<div role="textbox" aria-label="Role textbox">typed</div>
+<div role="searchbox">searchbox text</div>
+<div role="slider" aria-label="Role slider">5</div>
+<div role="slider" aria-label="Now slider" aria-valuenow="30"></div>
+<div role="spinbutton" aria-label="Text spin" aria-valuenow="2" aria-valuetext="Tuesday">Tue</div>
+<p><input type="checkbox" id="indeterminate" aria-label="Indeterminate box"></p>
+<script>document.getElementById('indeterminate').indeterminate = true;</script>
+<p><input type="text" aria-label="Long" value="This value is a very long string that goes on and on past one hundred characters so it must be cut short somewhere"></p>
+<p><input type="text" aria-label="Quotes" value='say "hi" \ back'></p>
+<p><input type="text" aria-label="Disabled field" value="fixed" disabled></p>
+<script>document.querySelector('[aria-label=Empty]').value = 'typed by script';</script>

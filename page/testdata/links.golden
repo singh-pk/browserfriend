@@ -1,0 +1,28 @@
+== full false: url http://test/links.html, title "Links", captcha false, more false
+Go [About us](e1) or [search](e2) or [elsewhere](e3).
+[Fragment](e4) [Empty href](e5) [Script link](e6)
+No href anchor named anchor
+[Logo image](e7)
+[Child title](e8)
+[Aria named link](e9)
+[Own title](e10)
+[Role link span](e11)
+[This link has a very long name that goes on and on past one hundred characters so it must be cut sho](e12)
+[long href](e13)
+[Multi part link](e14)
+[](e15)
+[Block inside link](e16)
+== full true: url http://test/links.html, title "Links", captcha false, more false
+Go [About us](e1 /about) or [search](e2 /search?q=a+b) or [elsewhere](e3 https://example.com/x?y=1).
+[Fragment](e4 /links.html) [Empty href](e5 /links.html) [Script link](e6 javascript:void(0))
+No href anchor named anchor
+[Logo image](e7 /img)
+[Child title](e8 /titled)
+[Aria named link](e9 /labelled)
+[Own title](e10 /own-title)
+[Role link span](e11)
+[This link has a very long name that goes on and on past one hundred characters so it must be cut sho](e12 /long)
+[long href](e13 https://example.com/a/very/long/path/that/keeps/going/and/going/and/going/past/one/hundred/and/twenty/characters/of/url/)
+[Multi part link](e14 /multi)
+[](e15 /blocky)
+[Block inside link](e16 /blocky)

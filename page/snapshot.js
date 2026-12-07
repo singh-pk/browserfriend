@@ -1,80 +1,259 @@
 // The page snapshot, run in the isolated world: the page's visible text in reading order, as lines of
 // strings and controls ({ref, role, name, value, state, href}). Hidden content (display, visibility,
 // opacity, zero-size clipped boxes such as sr-only text) never appears. Refs stay the same for an
-// element as long as the document lives (PG.ref).
+// element as long as the document lives (PG.ref). scope is 'view' (only what is in the viewport) or
+// 'full'.
 (scope => {
-  const ref = PG.ref;
-  const clean = s => (s || '').replace(/\s+/g, ' ').trim();
-  const W = innerWidth, H = innerHeight;
-  const inView = r => r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;
-  const ROLES = /^(button|link|checkbox|radio|tab|menuitem|menuitemcheckbox|menuitemradio|option|switch|textbox|searchbox|combobox|slider|spinbutton|treeitem)$/;
-  const INPUT = { checkbox: 'checkbox', radio: 'radio', submit: 'button', button: 'button', reset: 'button', image: 'button', range: 'slider', file: 'file', search: 'searchbox' };
-  const role = el => {
-    const r = el.getAttribute('role');
-    if (r && ROLES.test(r)) return r;
+  const viewOnly = scope === 'view';
+  const viewWidth = innerWidth;
+  const viewHeight = innerHeight;
+
+  const MAX_NAME = 100;
+  const MAX_VALUE = 100;
+  const MAX_HREF = 120;
+
+  // Roles that make any element a control.
+  const CONTROL_ROLES = new Set([
+    'button', 'link', 'checkbox', 'radio', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
+    'option', 'switch', 'textbox', 'searchbox', 'combobox', 'slider', 'spinbutton', 'treeitem',
+  ]);
+
+  // The role of an <input> by its type; any other type is a textbox.
+  const INPUT_ROLES = {
+    checkbox: 'checkbox', radio: 'radio', submit: 'button', button: 'button', reset: 'button',
+    image: 'button', range: 'slider', file: 'file', search: 'searchbox',
+  };
+
+  // Controls that hold a value, shown after their name.
+  const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'slider', 'spinbutton']);
+
+  // Buttons whose value is their caption, and the caption an input shows when it has no value.
+  const CAPTIONED_INPUTS = new Set(['submit', 'button', 'reset']);
+  const DEFAULT_CAPTIONS = { submit: 'Submit', reset: 'Reset' };
+
+  // Controls a label can wrap.
+  const LABELLED_TAGS = new Set(['SELECT', 'INPUT', 'TEXTAREA', 'BUTTON']);
+
+  // Elements whose text is not on the page: code, frames (another document), svg, and select options
+  // (the select shows its value).
+  const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'IFRAME', 'svg', 'OPTION']);
+
+  const HEADING = /^H([1-6])$/;
+
+  // Frames that hold a captcha; "captcha" covers reCAPTCHA and hCaptcha.
+  const CAPTCHA_FRAMES = 'iframe[src*="captcha"], iframe[src*="challenges.cloudflare"], iframe[src*="arkoselabs"]';
+
+  // Cloudflare's "checking your browser" page.
+  const CHALLENGE_TITLE = /^Just a moment/;
+
+  const clean = text => (text || '').replace(/\s+/g, ' ').trim();
+
+  const inView = box => box.bottom > 0 && box.top < viewHeight && box.right > 0 && box.left < viewWidth;
+
+  function roleOf(el) {
+    const role = el.getAttribute('role');
+    if (role && CONTROL_ROLES.has(role)) return role;
+
     switch (el.tagName) {
       case 'A': return el.hasAttribute('href') ? 'link' : null;
       case 'BUTTON': case 'SUMMARY': return 'button';
       case 'SELECT': return 'combobox';
       case 'TEXTAREA': return 'textbox';
-      case 'INPUT': return el.type === 'hidden' ? null : INPUT[el.type] || 'textbox';
+      case 'INPUT': return el.type === 'hidden' ? null : INPUT_ROLES[el.type] || 'textbox';
     }
+
+    // Only the outermost editable element: what is inside it is its value.
     if (el.isContentEditable && !el.parentElement?.isContentEditable) return 'textbox';
+
+    // Anything else that takes a click or the keyboard focus.
     return el.hasAttribute('onclick') || el.getAttribute('tabindex') === '0' ? 'clickable' : null;
-  };
-  const byIds = ids => clean((ids || '').split(/\s+/).map(id => id && document.getElementById(id)?.innerText).join(' '));
-  // A label's own words, without the text of the control it wraps (a select's options).
-  const labelText = l => clean(l && [...l.childNodes].filter(n => !(n.nodeType === 1 && /^(SELECT|INPUT|TEXTAREA|BUTTON)$/.test(n.tagName))).map(n => n.textContent).join(' '));
-  const name = el => (clean(el.getAttribute('aria-label')) || byIds(el.getAttribute('aria-labelledby')) || labelText(el.labels?.[0])
-    || clean(el.innerText) || clean(el.querySelector('img[alt]')?.alt) || clean(el.querySelector('[title]')?.title) || clean(el.placeholder) || clean(el.title)
-    || (/^(submit|button|reset)$/.test(el.type) ? clean(el.value) : '')).slice(0, 100);
-  const short = u => { try { const x = new URL(u); return (x.origin === location.origin ? x.pathname + x.search : x.href).slice(0, 120); } catch { return ''; } };
-  const control = (el, r) => {
-    const c = { ref: ref(el), role: r, name: name(el) };
-    if (/^(textbox|searchbox|combobox|slider|spinbutton)$/.test(r)) {
-      let v = el.tagName === 'SELECT' ? el.selectedOptions[0]?.text : el.isContentEditable ? el.innerText : el.value;
-      if (el.type === 'password' && v) v = '***';
-      if (v = clean(v)) c.value = v.slice(0, 100);
+  }
+
+  // The text of the elements an aria-labelledby lists.
+  function textOfIds(ids) {
+    const texts = (ids || '').split(/\s+/).map(id => id && document.getElementById(id)?.innerText);
+    return clean(texts.join(' '));
+  }
+
+  // A label's own words. A label can wrap its control, at any depth, and the control's text is not the
+  // label's: a wrapped select would add all its options to the name.
+  function labelText(node) {
+    if (!node) return '';
+    if (node.nodeType === Node.TEXT_NODE) return node.data;
+    if (LABELLED_TAGS.has(node.tagName)) return ' ';
+    return [...node.childNodes].map(labelText).join('');
+  }
+
+  // The first of these that is not empty. A control that holds a value shows the value as its content
+  // (a select its options, an editable box its text), so its content is not its name.
+  function accessibleName(el, role) {
+    const namedByContent = !VALUE_ROLES.has(role);
+    const name = clean(el.getAttribute('aria-label'))
+      || textOfIds(el.getAttribute('aria-labelledby'))
+      || clean(labelText(el.labels?.[0]))
+      || namedByContent && (
+        clean(el.innerText)
+        || clean(el.querySelector('img[alt]')?.alt)
+        || clean(el.querySelector('[title]')?.title))
+      || clean(el.placeholder)
+      || clean(el.title)
+      || caption(el);
+    return name.slice(0, MAX_NAME);
+  }
+
+  // The words a button input shows: its value, else the browser's own caption; an image shows its alt.
+  function caption(el) {
+    if (el.tagName === 'INPUT' && el.type === 'image') return clean(el.alt);
+    if (!CAPTIONED_INPUTS.has(el.type)) return '';
+    return clean(el.value) || (el.tagName === 'INPUT' && DEFAULT_CAPTIONS[el.type]) || '';
+  }
+
+  function valueOf(el) {
+    if (el.tagName === 'SELECT') return el.selectedOptions[0]?.text;
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+      // Whether a password is filled in, never the password.
+      return el.type === 'password' && el.value ? '***' : el.value;
     }
-    const st = [];
-    if (el.checked || el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true') st.push('checked');
-    if (el.disabled || el.getAttribute('aria-disabled') === 'true') st.push('disabled');
-    const ex = el.getAttribute('aria-expanded'); if (ex) st.push(ex === 'true' ? 'expanded' : 'collapsed');
-    if (st.length) c.state = st.join(' ');
-    if (r === 'link') c.href = short(el.href);
+    // An editable element or an ARIA widget: the value it states, else its text.
+    return el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || el.innerText;
+  }
+
+  function stateOf(el) {
+    const checked = el.getAttribute('aria-checked');
+    const pressed = el.getAttribute('aria-pressed');
+    const expanded = el.getAttribute('aria-expanded');
+    const states = [];
+    if (el.checked || checked === 'true' || el.getAttribute('aria-selected') === 'true') states.push('checked');
+    if (el.indeterminate || checked === 'mixed' || pressed === 'mixed') states.push('mixed');
+    if (pressed === 'true') states.push('pressed');
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('disabled');
+    if (expanded) states.push(expanded === 'true' ? 'expanded' : 'collapsed');
+    return states.join(' ');
+  }
+
+  // A link's target: the path on this site, else the whole URL.
+  function shortHref(url) {
+    try {
+      const target = new URL(url);
+      const shown = target.origin === location.origin ? target.pathname + target.search : target.href;
+      return shown.slice(0, MAX_HREF);
+    } catch {
+      return '';
+    }
+  }
+
+  function control(el, role) {
+    const c = { ref: PG.ref(el), role, name: accessibleName(el, role) };
+
+    if (VALUE_ROLES.has(role)) {
+      const value = clean(valueOf(el));
+      if (value) c.value = value.slice(0, MAX_VALUE);
+    }
+
+    const state = stateOf(el);
+    if (state) c.state = state;
+
+    if (role === 'link') c.href = shortHref(el.href);
     return c;
-  };
-  const lines = []; let cur = [];
-  const put = x => { if (typeof x === 'string' && typeof cur[cur.length - 1] === 'string') cur[cur.length - 1] += x; else cur.push(x); };
-  const flush = () => {
-    const l = cur.map(x => typeof x === 'string' ? x.replace(/\s+/g, ' ') : x);
-    if (typeof l[0] === 'string') l[0] = l[0].replace(/^[\s|]+/, '');
-    if (typeof l[l.length - 1] === 'string') l[l.length - 1] = l[l.length - 1].replace(/[\s|]+$/, '');
-    const kept = l.filter(x => x !== '');
-    if (kept.length && !(kept.length === 1 && typeof kept[0] === 'string' && /^[\s|]*$/.test(kept[0]))) lines.push(kept);
-    cur = [];
-  };
-  const SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|HEAD|IFRAME|svg|OPTION)$/;
-  const walk = n => {
-    if (n.nodeType === 3) {
-      if (scope === 'view') { const rg = document.createRange(); rg.selectNodeContents(n); if (!inView(rg.getBoundingClientRect())) return; }
-      put(n.data); return;
+  }
+
+  // The snapshot is built a line at a time: current holds the parts (strings and controls) of the line
+  // being read, and endLine moves it to lines.
+  const lines = [];
+  let current = [];
+
+  // A heading's '#' mark waits for the heading's first words, so a heading with nothing to show (out
+  // of view, or empty) leaves no stray mark.
+  let headingMark = '';
+
+  function add(part) {
+    if (headingMark && (typeof part !== 'string' || part.trim())) {
+      const mark = headingMark;
+      headingMark = '';
+      add(mark);
     }
-    if (n.nodeType !== 1 || SKIP.test(n.tagName)) return;
-    const el = n;
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
-    const cs = getComputedStyle(el), rect = el.getBoundingClientRect();
-    if (rect.width <= 1 && rect.height <= 1 && cs.overflow !== 'visible') return;
-    const d = cs.display, block = !d.startsWith('inline') && d !== 'contents' && d !== 'table-cell';
-    if (block || el.tagName === 'BR') flush();
-    if (d === 'table-cell') put(' | ');
-    const h = /^H([1-6])$/.exec(el.tagName); if (h) put('#'.repeat(+h[1]) + ' ');
-    const r = role(el);
-    if (r) { if (scope !== 'view' || inView(rect)) put(control(el, r)); }
-    else { for (const c of el.shadowRoot?.childNodes || []) walk(c); for (const c of el.childNodes) walk(c); }
-    if (block) flush();
+
+    const last = current.length - 1;
+    if (typeof part === 'string' && typeof current[last] === 'string') current[last] += part;
+    else current.push(part);
+  }
+
+  function endLine() {
+    const parts = current.map(part => typeof part === 'string' ? part.replace(/\s+/g, ' ') : part);
+    current = [];
+
+    // A line neither starts nor ends with spaces or a table cell's separator.
+    if (typeof parts[0] === 'string') parts[0] = parts[0].replace(/^[\s|]+/, '');
+    const last = parts.length - 1;
+    if (typeof parts[last] === 'string') parts[last] = parts[last].replace(/[\s|]+$/, '');
+
+    const kept = parts.filter(part => part !== '');
+    if (kept.length) lines.push(kept);
+  }
+
+  function walkText(node) {
+    if (viewOnly) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if (!inView(range.getBoundingClientRect())) return;
+    }
+    add(node.data);
+  }
+
+  // shown is whether the parent's visibility lets its own text show. Visibility is not like display or
+  // opacity: a child of a visibility:hidden element can set it back to visible, so it is checked per
+  // node rather than ending the walk.
+  function walk(node, shown) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (shown) walkText(node);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE || SKIPPED_TAGS.has(node.tagName)) return;
+
+    const el = node;
+    const style = getComputedStyle(el);
+    const visible = style.visibility === 'visible';
+    const box = el.getBoundingClientRect();
+
+    // display:contents draws no box of its own, only its children's, so only they can be checked.
+    if (style.display !== 'contents') {
+      if (!el.checkVisibility({ opacityProperty: true })) return;
+
+      // Screen-reader-only text is drawn in a box of a pixel or less with the overflow clipped: a
+      // person never sees it, so the model does not read it.
+      if (box.width <= 1 && box.height <= 1 && style.overflow !== 'visible') return;
+    }
+
+    // A block starts and ends a line; inline boxes and table cells continue the line they are on.
+    const display = style.display;
+    const isBlock = !display.startsWith('inline') && display !== 'contents' && display !== 'table-cell';
+    if (isBlock || el.tagName === 'BR') endLine();
+    if (display === 'table-cell') add(' | ');
+
+    const heading = HEADING.exec(el.tagName);
+    if (heading) headingMark = '#'.repeat(Number(heading[1])) + ' ';
+
+    // A control is one part, named from its text; anything else is read for its children.
+    const role = visible && roleOf(el);
+    if (role) {
+      if (!viewOnly || inView(box)) add(control(el, role));
+    } else {
+      for (const child of el.shadowRoot?.childNodes || []) walk(child, visible);
+      for (const child of el.childNodes) walk(child, visible);
+    }
+
+    if (heading) headingMark = '';
+    if (isBlock) endLine();
+  }
+
+  walk(document.body, true);
+  endLine();
+
+  return {
+    url: location.href,
+    title: document.title,
+    lines,
+    captcha: !!document.querySelector(CAPTCHA_FRAMES) || CHALLENGE_TITLE.test(document.title),
+    more: viewOnly && scrollY + viewHeight < document.documentElement.scrollHeight - 4,
   };
-  walk(document.body); flush();
-  const captcha = document.querySelector('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"],iframe[src*="arkoselabs"],iframe[src*="captcha"]') || /^Just a moment/.test(document.title);
-  return { url: location.href, title: document.title, lines, captcha: !!captcha, more: scope === 'view' && scrollY + innerHeight < document.documentElement.scrollHeight - 4 };
 })

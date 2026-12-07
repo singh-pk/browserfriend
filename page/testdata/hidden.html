@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<title>Hidden</title>
+<style>
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.tiny-visible { width:1px; height:1px; overflow:visible; white-space:nowrap; }
+.zero { width:0; height:0; overflow:hidden; }
+</style>
+<p>Visible start</p>
+<p style="display:none">display none text</p>
+<p hidden>hidden attribute text</p>
+<p style="visibility:hidden">visibility hidden text</p>
+<p style="visibility:hidden">hidden parent <span style="visibility:visible">visible child</span></p>
+<p style="opacity:0">opacity zero text</p>
+<p>Before <span class="sr-only">screen reader only</span>after</p>
+<div class="tiny-visible">tiny but overflow visible</div>
+<p><br></p>
+<div class="zero">zero size hidden</div>
+<p aria-hidden="true">aria hidden text</p>
+<p style="position:absolute; left:-9999px">offscreen left text</p>
+<p><button style="display:none">Hidden button</button><button class="sr-only">SR button</button><button style="visibility:hidden">Invisible button</button></p>
+<div style="display:contents">contents text <span>inline child</span><span style="display:none">contents hidden child</span><span class="sr-only">contents sr-only child</span><p>contents block child</p><button>Contents button</button></div>
+<div style="display:none"><div style="display:contents">contents inside display none</div></div>
+<div style="visibility:hidden">hidden block <a href="/x">hidden link</a> <button style="visibility:visible">Visible button in hidden</button> <div style="visibility:visible">visible block in hidden</div></div>
+<div style="opacity:0">opacity zero <span style="opacity:1">cannot come back</span></div>
+<p>Visible end</p>

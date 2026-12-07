@@ -1,0 +1,8 @@
+== full false: url http://test/fold.html, title "Fold", captcha false, more true
+Top text [top link](e1)
+== full true: url http://test/fold.html, title "Fold", captcha false, more false
+Top text [top link](e1 /top)
+Near the fold [button: Fold button](e2)
+Below the fold [below link](e3 /below) [textbox: Below input = "v"](e4)
+off to the right
+## Far heading

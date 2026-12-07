@@ -1,0 +1,25 @@
+== full false: url http://test/hidden.html, title "Hidden", captcha false, more false
+Visible start
+visible child
+Before after
+tiny but overflow visible
+aria hidden text
+contents text inline child
+contents block child
+[button: Contents button](e1)
+[button: Visible button in hidden](e2)
+visible block in hidden
+Visible end
+== full true: url http://test/hidden.html, title "Hidden", captcha false, more false
+Visible start
+visible child
+Before after
+tiny but overflow visible
+aria hidden text
+offscreen left text
+contents text inline child
+contents block child
+[button: Contents button](e1)
+[button: Visible button in hidden](e2)
+visible block in hidden
+Visible end
