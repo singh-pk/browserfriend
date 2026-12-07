@@ -1,0 +1,43 @@
+{
+  "name": "deviceandbrowserinfo-behaviour",
+  "url": "https://deviceandbrowserinfo.com/are_you_a_bot_interactions",
+  "verdict": "human",
+  "summary": "all 26 checks pass",
+  "checks": {
+    "checked": 26,
+    "hasAutomationFrameworkStackTrace": false,
+    "hasBotUserAgent": false,
+    "hasCDPMouseLeak": false,
+    "hasHeadlessChromeDefaultScreenResolution": false,
+    "hasHighHardwareConcurrency": false,
+    "hasInconsistentChromeObject": false,
+    "hasInconsistentClientHints": false,
+    "hasInconsistentGPUFeatures": false,
+    "hasInconsistentTimingResolution": false,
+    "hasInconsistentWebGLShaderLang": false,
+    "hasInconsistentWorkerValues": false,
+    "hasSuspiciousWeakSignals": false,
+    "hasWebdriverInFrameTrue": false,
+    "hasWebdriverTrue": false,
+    "isAutomatedWithCDP": false,
+    "isAutomatedWithCDPInWebWorker": false,
+    "isBot": false,
+    "isHeadlessChrome": false,
+    "isIframeOverridden": false,
+    "isNightmare": false,
+    "isPhantom": false,
+    "isPlaywright": false,
+    "isSeleniumChromeDefault": false,
+    "isSequentum": false,
+    "isWebGLInconsistent": false,
+    "superHumanSpeed": false,
+    "suspiciousClientSideBehavior": false
+  },
+  "notes": [
+    "The site's demo login form, filled with bf.type and bf.click at the default pace: an email, a throwaway password, Login."
+  ],
+  "browser": "158.0.8127.108",
+  "browserfriend": "v0.1.0-dirty",
+  "when": "2026-12-08T03:52:05+05:30",
+  "seconds": 24.4
+}

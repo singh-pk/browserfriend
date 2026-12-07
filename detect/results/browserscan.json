@@ -1,0 +1,31 @@
+{
+  "name": "browserscan",
+  "url": "https://www.browserscan.net/bot-detection",
+  "verdict": "human",
+  "summary": "all 17 checks pass",
+  "checks": {
+    "Awesomium": "Normal",
+    "Born": "Normal",
+    "CDP": "Normal",
+    "Cef": "Normal",
+    "CefSharp": "Normal",
+    "Coaches": "Normal",
+    "Dev Tool": "Normal",
+    "FMiner": "Normal",
+    "Headless Chrome": "Normal",
+    "NightmareJS": "Normal",
+    "PhantomJS": "Normal",
+    "Phantomas": "Normal",
+    "Rhino": "Normal",
+    "Selenium": "Normal",
+    "WebDriver": "Normal",
+    "WebDriver Advance": "Normal",
+    "Webdriverio": "Normal",
+    "checked": 17,
+    "overall": "Normal"
+  },
+  "browser": "158.0.8127.108",
+  "browserfriend": "v0.1.0-dirty",
+  "when": "2026-12-08T03:51:35+05:30",
+  "seconds": 15.2
+}

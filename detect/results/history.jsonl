@@ -1,0 +1,9 @@
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"rebrowser","summary":"all 20 checks pass","verdict":"human","when":"2026-12-08T03:50:51+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"sannysoft","summary":"all 24 checks pass","verdict":"human","when":"2026-12-08T03:51:05+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"creepjs","summary":"headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome)","verdict":"human","when":"2026-12-08T03:51:19+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"browserscan","summary":"all 17 checks pass","verdict":"human","when":"2026-12-08T03:51:35+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"deviceandbrowserinfo","summary":"all 22 checks pass","verdict":"human","when":"2026-12-08T03:51:50+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"deviceandbrowserinfo-behaviour","summary":"all 26 checks pass","verdict":"human","when":"2026-12-08T03:52:05+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-08T03:52:29+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"incolumitas","summary":"35 of 36 checks pass; the other 1: a known false alarm on every Chrome (fpscanner.WEBDRIVER)","verdict":"human","when":"2026-12-08T03:52:41+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.0-dirty","name":"pixelscan","summary":"\"You're Definitely a Human\"; all 97 checks pass","verdict":"human","when":"2026-12-08T03:53:05+05:30"}

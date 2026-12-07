@@ -1,0 +1,36 @@
+{
+  "name": "rebrowser",
+  "url": "https://bot-detector.rebrowser.net/",
+  "verdict": "human",
+  "summary": "all 20 checks pass",
+  "checks": {
+    "bypassCsp": "pass",
+    "cdpBindingGlobals": "pass",
+    "checked": 20,
+    "documentInterception": "pass",
+    "dummyFn": "not triggered",
+    "exposeFunctionLeak": "not triggered",
+    "headless": "pass",
+    "ipcFloodingProtection": "pass",
+    "mainWorldExecution": "not triggered",
+    "mobileEmulation": "pass",
+    "nativeTampering": "pass",
+    "navigatorWebdriver": "pass",
+    "platformMismatch": "pass",
+    "popupBlocking": "pass",
+    "pwInitScripts": "pass",
+    "runtimeEnableLeak": "pass",
+    "sourceUrlLeak": "not triggered",
+    "storagePartitioning": "pass",
+    "useragent": "pass",
+    "viewport": "pass",
+    "workerConsistency": "pass"
+  },
+  "notes": [
+    "Not triggered (⚪) is the safe result for the trap tests (dummyFn, sourceUrlLeak, mainWorldExecution, exposeFunctionLeak): they fire only when automation calls into the page's own JavaScript. The run touches them from browserfriend's isolated world first; they must stay ⚪."
+  ],
+  "browser": "158.0.8127.108",
+  "browserfriend": "v0.1.0-dirty",
+  "when": "2026-12-08T03:50:51+05:30",
+  "seconds": 14.3
+}

@@ -1,0 +1,18 @@
+{
+  "name": "creepjs",
+  "url": "https://abrahamjuliot.github.io/creepjs/",
+  "verdict": "human",
+  "summary": "headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome)",
+  "checks": {
+    "headless_pct": 0,
+    "like_headless_pct": 25,
+    "stealth_pct": 0
+  },
+  "notes": [
+    "\"like headless\" counts weak hints that normal desktop Chrome also shows; the verdict uses headless and stealth."
+  ],
+  "browser": "158.0.8127.108",
+  "browserfriend": "v0.1.0-dirty",
+  "when": "2026-12-08T03:51:19+05:30",
+  "seconds": 16.5
+}

@@ -20,6 +20,10 @@ done
 go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 '''
 
+[tasks.detect]
+description = "bot-detection sites in a visible Chrome; results to detect/results and SECURITY.md"
+run = "go run ./detect"
+
 [tasks.check]
 description = "everything CI runs, plus the race detector and real Chrome"
 depends = ["lint", "test"]

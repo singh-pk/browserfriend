@@ -1,0 +1,32 @@
+{
+  "name": "fingerprint-botd",
+  "url": "https://fingerprintjs.github.io/BotD/main/",
+  "verdict": "human",
+  "summary": "all 18 checks pass",
+  "checks": {
+    "bot": false,
+    "checked": 18,
+    "detectAppVersion": false,
+    "detectDistinctiveProperties": false,
+    "detectDocumentAttributes": false,
+    "detectErrorTrace": false,
+    "detectEvalLengthInconsistency": false,
+    "detectFunctionBind": false,
+    "detectLanguagesLengthInconsistency": false,
+    "detectMimeTypesConsistent": false,
+    "detectNotificationPermissions": false,
+    "detectPluginsArray": false,
+    "detectPluginsLengthInconsistency": false,
+    "detectProcess": false,
+    "detectProductSub": false,
+    "detectUserAgent": false,
+    "detectWebDriver": false,
+    "detectWebGL": false,
+    "detectWindowExternal": false,
+    "detectWindowSize": false
+  },
+  "browser": "158.0.8127.108",
+  "browserfriend": "v0.1.0-dirty",
+  "when": "2026-12-08T03:52:29+05:30",
+  "seconds": 12.3
+}
