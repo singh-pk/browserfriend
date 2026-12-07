@@ -30,7 +30,7 @@
     "Not triggered (⚪) is the safe result for the trap tests (dummyFn, sourceUrlLeak, mainWorldExecution, exposeFunctionLeak): they fire only when automation calls into the page's own JavaScript. The run touches them from browserfriend's isolated world first; they must stay ⚪."
   ],
   "browser": "158.0.8127.108",
-  "browserfriend": "v0.1.0-dirty",
-  "when": "2026-12-08T03:50:51+05:30",
+  "browserfriend": "v0.1.0-26-g6bf943d",
+  "when": "2026-12-08T05:02:40+05:30",
   "seconds": 14.3
 }
