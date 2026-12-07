@@ -18,4 +18,8 @@
 <p aria-hidden="true">aria hidden text</p>
 <p style="position:absolute; left:-9999px">offscreen left text</p>
 <p><button style="display:none">Hidden button</button><button class="sr-only">SR button</button><button style="visibility:hidden">Invisible button</button></p>
+<div style="display:contents">contents text <span>inline child</span><span style="display:none">contents hidden child</span><span class="sr-only">contents sr-only child</span><p>contents block child</p><button>Contents button</button></div>
+<div style="display:none"><div style="display:contents">contents inside display none</div></div>
+<div style="visibility:hidden">hidden block <a href="/x">hidden link</a> <button style="visibility:visible">Visible button in hidden</button> <div style="visibility:visible">visible block in hidden</div></div>
+<div style="opacity:0">opacity zero <span style="opacity:1">cannot come back</span></div>
 <p>Visible end</p>

@@ -12,7 +12,7 @@ line four
 Block
 nested block
 after
-inline-blockinline-flex
+contents stays inline inline-blockinline-flex
 First item
 Second anchor without href item
 One
@@ -36,7 +36,7 @@ line four
 Block
 nested block
 after
-inline-blockinline-flex
+contents stays inline inline-blockinline-flex
 First item
 Second anchor without href item
 One

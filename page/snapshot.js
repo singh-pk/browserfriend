@@ -176,21 +176,29 @@
     add(node.data);
   }
 
-  function walk(node) {
+  // shown is whether the parent's visibility lets its own text show. Visibility is not like display or
+  // opacity: a child of a visibility:hidden element can set it back to visible, so it is checked per
+  // node rather than ending the walk.
+  function walk(node, shown) {
     if (node.nodeType === Node.TEXT_NODE) {
-      walkText(node);
+      if (shown) walkText(node);
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE || SKIPPED_TAGS.has(node.tagName)) return;
 
     const el = node;
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
-
-    // Screen-reader-only text is drawn in a box of a pixel or less with the overflow clipped: a person
-    // never sees it, so the model does not read it.
     const style = getComputedStyle(el);
+    const visible = style.visibility === 'visible';
     const box = el.getBoundingClientRect();
-    if (box.width <= 1 && box.height <= 1 && style.overflow !== 'visible') return;
+
+    // display:contents draws no box of its own, only its children's, so only they can be checked.
+    if (style.display !== 'contents') {
+      if (!el.checkVisibility({ opacityProperty: true })) return;
+
+      // Screen-reader-only text is drawn in a box of a pixel or less with the overflow clipped: a
+      // person never sees it, so the model does not read it.
+      if (box.width <= 1 && box.height <= 1 && style.overflow !== 'visible') return;
+    }
 
     // A block starts and ends a line; inline boxes and table cells continue the line they are on.
     const display = style.display;
@@ -202,18 +210,18 @@
     if (heading) add('#'.repeat(Number(heading[1])) + ' ');
 
     // A control is one part, named from its text; anything else is read for its children.
-    const role = roleOf(el);
+    const role = visible && roleOf(el);
     if (role) {
       if (!viewOnly || inView(box)) add(control(el, role));
     } else {
-      for (const child of el.shadowRoot?.childNodes || []) walk(child);
-      for (const child of el.childNodes) walk(child);
+      for (const child of el.shadowRoot?.childNodes || []) walk(child, visible);
+      for (const child of el.childNodes) walk(child, visible);
     }
 
     if (isBlock) endLine();
   }
 
-  walk(document.body);
+  walk(document.body, true);
   endLine();
 
   return {
