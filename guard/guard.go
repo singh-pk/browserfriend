@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/singh-pk/browserfriend/textutil"
 )
 
 // Finding is one rule hit.
@@ -73,7 +71,7 @@ func (rep *Report) match(s string, rules []Rule) [][2]int {
 	fz := fold(s)
 	if len(fz.disguised) > 0 {
 		rep.add(Finding{Rule: "lookalike_letters", Severity: warn, Category: catHidden,
-			Snippet: plural(len(fz.disguised), "word") + " written with lookalike letters: " + textutil.Shorten(strings.Join(fz.disguised[:min(3, len(fz.disguised))], ", "), 80)})
+			Snippet: plural(len(fz.disguised), "word") + " written with lookalike letters: " + shorten(strings.Join(fz.disguised[:min(3, len(fz.disguised))], ", "), 80)})
 	}
 	var cut [][2]int
 	for _, r := range rules {
@@ -128,7 +126,7 @@ func snippet(s string, a, b int) string {
 			hi = b + i
 		}
 	}
-	return textutil.Squash(s[lo:hi])
+	return squash(s[lo:hi])
 }
 
 func prevRune(s string, i int) int {

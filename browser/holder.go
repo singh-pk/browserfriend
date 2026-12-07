@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/singh-pk/browserfriend/chromeproc"
+	"github.com/singh-pk/browserfriend/internal/proc"
 )
 
 // holderState is what holds a session's profile.
@@ -54,7 +54,7 @@ func lockTargetPID(target string) (int, bool) {
 // ownsProfile reports whether a process's arguments start a browser on the profile in dir, and not on
 // one whose path only begins the same ("acct" is not "acct 2").
 func ownsProfile(args []string, dir string) bool {
-	return chromeproc.HasArg(args, "--user-data-dir="+dir)
+	return proc.HasArg(args, "--user-data-dir="+dir)
 }
 
 // isHelper reports whether a Chrome process's arguments start a helper (renderer, GPU, utility...)
@@ -92,7 +92,7 @@ func waitFor(d time.Duration, cond func() bool) bool {
 // holder says which process holds the profile in dir. The pid in Chrome's lock counts as ours only when
 // that process is alive and was started with this profile, so a pid the system has since given to
 // another program is never taken for the browser.
-func holder(dir string) (int, holderState) { return holderWith(dir, chromeproc.Args) }
+func holder(dir string) (int, holderState) { return holderWith(dir, proc.Args) }
 
 // holderWith is holder with the process lookup given (tests make it fail).
 func holderWith(dir string, processArgs func(int) ([]string, bool, error)) (int, holderState) {

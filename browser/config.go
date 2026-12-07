@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/singh-pk/browserfriend/fileutil"
+	"github.com/singh-pk/browserfriend/internal/safefile"
 )
 
 // Config is one session's browser: where its profile and launch record live, its port, which browser
@@ -112,7 +112,7 @@ func (c Config) ensureDir(dir string) error {
 	if c.EnsureDir != nil {
 		return c.EnsureDir(dir, 0o700)
 	}
-	return fileutil.MkdirAll(dir, 0o700)
+	return safefile.MkdirAll(dir, 0o700)
 }
 
 // writeFile writes data to file atomically (a crash mid-write never leaves half a file), through a
@@ -121,7 +121,7 @@ func (c Config) writeFile(file string, data []byte, perm os.FileMode) error {
 	if err := c.ensureDir(filepath.Dir(file)); err != nil {
 		return err
 	}
-	return fileutil.WriteAtomic(file, data, perm)
+	return safefile.Write(file, data, perm)
 }
 
 // exists reports whether path exists.

@@ -1,4 +1,4 @@
-package mcpsurface
+package mcptool
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 
 // Help is the named function's full help: how to call it with every parameter, its description, and
 // the parameters' own descriptions. An unknown name's error names the closest ones.
-func (s *Surface) Help(name string) (string, error) {
+func (s *Tool) Help(name string) (string, error) {
 	t := s.lookup(name)
 	if t == nil {
 		return "", s.unknown(name)
@@ -17,7 +17,7 @@ func (s *Surface) Help(name string) (string, error) {
 	return s.help(t), nil
 }
 
-func (s *Surface) help(t *tool) string {
+func (s *Tool) help(t *function) string {
 	var b strings.Builder
 	b.WriteString(s.usage(t, signature(t.Schema, true)) + "\n" + t.Desc)
 	if notes := paramNotes(t.Schema, ""); len(notes) > 0 {
@@ -27,19 +27,19 @@ func (s *Surface) help(t *tool) string {
 }
 
 // usage is how the model writes a call to t: <global>.<name>({...}).
-func (s *Surface) usage(t *tool, args string) string {
+func (s *Tool) usage(t *function, args string) string {
 	return s.cfg.Global + "." + t.Name + "(" + args + ")"
 }
 
 // line is t's catalog line: its compact signature and summary.
-func line(t *tool) string {
+func line(t *function) string {
 	return t.Name + "(" + signature(t.Schema, false) + ") — " + t.Summary
 }
 
 // unknown is the error for a name that is no function, with the closest names.
-func (s *Surface) unknown(name string) error {
+func (s *Tool) unknown(name string) error {
 	var all []string
-	for n := range s.tools {
+	for n := range s.funcs {
 		all = append(all, n)
 	}
 	near := closest(s.short(name), all, 5)

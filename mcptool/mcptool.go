@@ -1,8 +1,8 @@
-// Package mcpsurface is one MCP tool over many functions: it runs a model's short JavaScript program
+// Package mcptool is one MCP tool over many functions: it runs a model's short JavaScript program
 // (through codemode) that calls the functions as <Global>.<name>({...}). Each function is registered
 // with its catalog line, description and input schema; calls are checked against the schema, and no
 // handler can crash the server.
-package mcpsurface
+package mcptool
 
 import (
 	"context"
@@ -17,21 +17,20 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/codemode"
-	"github.com/singh-pk/browserfriend/textutil"
 )
 
 // S is a JSON Schema fragment.
 type S = map[string]any
 
-// Tool is one function as the model sees it.
-type Tool struct {
+// Func is one function as the model sees it.
+type Func struct {
 	Name    string // e.g. snapshot: lowercase letters, digits and _
 	Summary string // one line for the catalog
 	Desc    string // the full description, in its help
 	Schema  S      // the input schema: an object
 }
 
-// Config sets up the surface.
+// Config sets up the tool.
 type Config struct {
 	Global  string          // the tool's name and the programs' global, e.g. bf (required)
 	Intro   string          // opens the tool's description; the catalog of the functions follows
@@ -42,26 +41,26 @@ type Config struct {
 	Events func() []any
 }
 
-type tool struct {
-	Tool
+type function struct {
+	Func
 	valid *jsonschema.Resolved
 	run   func(ctx context.Context, args json.RawMessage) *mcp.CallToolResult
 }
 
-// Surface is the registered functions and the tool over them.
-type Surface struct {
+// Tool is the registered functions and the tool over them.
+type Tool struct {
 	cfg   Config
-	tools map[string]*tool
+	funcs map[string]*function
 }
 
-// New is an empty surface for cfg. Global (a function-like name), Example, Limits and Worker are
+// New is an empty tool for cfg. Global (a function-like name), Example, Limits and Worker are
 // required.
-func New(cfg Config) *Surface {
+func New(cfg Config) *Tool {
 	l := cfg.Limits
 	if !validName(cfg.Global) || cfg.Example == "" || l.Time <= 0 || l.Calls <= 0 || l.Result <= 0 || l.Parallel <= 0 || cfg.Worker.Start == nil {
-		panic("mcpsurface.New: Global, Example, Limits and Worker are required")
+		panic("mcptool.New: Global, Example, Limits and Worker are required")
 	}
-	return &Surface{cfg: cfg, tools: map[string]*tool{}}
+	return &Tool{cfg: cfg, funcs: map[string]*function{}}
 }
 
 // failure is an error whose message is shown as it is.
@@ -73,16 +72,27 @@ func (f failure) Error() string { return string(f) }
 func Shown(msg string) error { return failure(msg) }
 
 // ok is data as compact JSON (every byte is read by the model), or a string as its own text.
-func (s *Surface) ok(data any) *mcp.CallToolResult {
+func (s *Tool) ok(data any) *mcp.CallToolResult {
 	text, isString := data.(string)
 	if !isString {
-		text = string(textutil.Marshal(data, ""))
+		text = compactJSON(data)
 	}
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}
 }
 
-func (s *Surface) fail(msg string) *mcp.CallToolResult {
+func (s *Tool) fail(msg string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: msg}}, IsError: true}
+}
+
+// compactJSON is v as compact JSON, without the HTML escaping JSON.stringify doesn't do either.
+func compactJSON(v any) string {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		panic(err)
+	}
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 // Text is a result's first text.
@@ -96,12 +106,12 @@ func Text(res *mcp.CallToolResult) string {
 }
 
 // Add registers a function. Its arguments decode into In; a handler's panic fails the call.
-func Add[In any](s *Surface, t Tool, fn func(ctx context.Context, in In) (any, error)) {
+func Add[In any](s *Tool, t Func, fn func(ctx context.Context, in In) (any, error)) {
 	if !validName(t.Name) {
-		panic(fmt.Sprintf("mcpsurface.Add: %q is not a function name (lowercase letters, digits and _)", t.Name))
+		panic(fmt.Sprintf("mcptool.Add: %q is not a function name (lowercase letters, digits and _)", t.Name))
 	}
-	if _, dup := s.tools[t.Name]; dup {
-		panic(fmt.Sprintf("mcpsurface.Add: %s registered twice", t.Name))
+	if _, dup := s.funcs[t.Name]; dup {
+		panic(fmt.Sprintf("mcptool.Add: %s registered twice", t.Name))
 	}
 	run := func(ctx context.Context, in In) (res *mcp.CallToolResult) {
 		defer func() {
@@ -115,7 +125,7 @@ func Add[In any](s *Surface, t Tool, fn func(ctx context.Context, in In) (any, e
 		}
 		return s.ok(data)
 	}
-	s.tools[t.Name] = &tool{Tool: t, valid: resolve(t.Name, t.Schema), run: func(ctx context.Context, args json.RawMessage) *mcp.CallToolResult {
+	s.funcs[t.Name] = &function{Func: t, valid: resolve(t.Name, t.Schema), run: func(ctx context.Context, args json.RawMessage) *mcp.CallToolResult {
 		var in In
 		if len(args) > 0 && string(args) != "null" {
 			if err := json.Unmarshal(args, &in); err != nil {
@@ -136,17 +146,17 @@ func errText(err error) string {
 }
 
 // lookup is the registered function the model names (with the global before it or not), or nil.
-func (s *Surface) lookup(name string) *tool {
-	return s.tools[s.short(name)]
+func (s *Tool) lookup(name string) *function {
+	return s.funcs[s.short(name)]
 }
 
-func (s *Surface) short(name string) string { return strings.TrimPrefix(name, s.cfg.Global+".") }
+func (s *Tool) short(name string) string { return strings.TrimPrefix(name, s.cfg.Global+".") }
 
 // names are the registered functions, sorted.
-func (s *Surface) names() []string { return slices.Sorted(maps.Keys(s.tools)) }
+func (s *Tool) names() []string { return slices.Sorted(maps.Keys(s.funcs)) }
 
 // call runs the function the model names on args, checked against its schema first.
-func (s *Surface) call(ctx context.Context, name string, args json.RawMessage) *mcp.CallToolResult {
+func (s *Tool) call(ctx context.Context, name string, args json.RawMessage) *mcp.CallToolResult {
 	t := s.lookup(name)
 	if t == nil {
 		return s.fail(s.unknown(name).Error())
@@ -159,12 +169,12 @@ func (s *Surface) call(ctx context.Context, name string, args json.RawMessage) *
 }
 
 // withEvents adds the finished background work not yet announced to a result.
-func (s *Surface) withEvents(res *mcp.CallToolResult) *mcp.CallToolResult {
+func (s *Tool) withEvents(res *mcp.CallToolResult) *mcp.CallToolResult {
 	if s.cfg.Events == nil {
 		return res
 	}
 	if ev := s.cfg.Events(); len(ev) > 0 {
-		res.Content = append(res.Content, &mcp.TextContent{Text: string(textutil.Marshal(map[string]any{"events": ev}, ""))})
+		res.Content = append(res.Content, &mcp.TextContent{Text: compactJSON(map[string]any{"events": ev})})
 	}
 	return res
 }

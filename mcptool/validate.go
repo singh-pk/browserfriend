@@ -1,4 +1,4 @@
-package mcpsurface
+package mcptool
 
 import (
 	"encoding/json"
@@ -29,7 +29,7 @@ func resolve(name string, schema S) *jsonschema.Resolved {
 // check validates args against the function's input schema (required fields, types, enums, ranges)
 // and fills in its defaults, as the MCP SDK does for a tool called directly. A failure carries the
 // function's help, so the next call can be right.
-func (t *tool) check(args json.RawMessage, s *Surface) (json.RawMessage, error) {
+func (t *function) check(args json.RawMessage, s *Tool) (json.RawMessage, error) {
 	v := map[string]any{}
 	if len(args) > 0 && string(args) != "null" {
 		if err := json.Unmarshal(args, &v); err != nil {
@@ -46,7 +46,7 @@ func (t *tool) check(args json.RawMessage, s *Surface) (json.RawMessage, error) 
 	return json.Marshal(inst)
 }
 
-func (t *tool) invalid(s *Surface, why string) error {
+func (t *function) invalid(s *Tool, why string) error {
 	why = strings.ReplaceAll(why, "validating root: ", "")
 	why = strings.ReplaceAll(why, "validating /properties/", "")
 	return failure(fmt.Sprintf("%s: invalid arguments: %s\n\n%s", t.Name, why, s.help(t)))

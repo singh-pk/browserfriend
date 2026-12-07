@@ -15,7 +15,7 @@ import (
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
-	"github.com/singh-pk/browserfriend/chromeproc/chrometest"
+	"github.com/singh-pk/browserfriend/internal/proc/proctest"
 )
 
 // Require skips the test unless BF_CDP_TEST=1: it drives a real Chrome.
@@ -55,7 +55,7 @@ func Throwaway(t testing.TB) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := chrometest.Start(t, cmd, dir); err != nil {
+	if err := proctest.Start(t, cmd, dir); err != nil {
 		t.Fatal(err)
 	}
 	ws, ok := <-browser.ReadDevToolsURL(stderr)

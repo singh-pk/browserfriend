@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/singh-pk/browserfriend/chromeproc"
+	"github.com/singh-pk/browserfriend/internal/proc"
 )
 
 // quietConfig is a test config on a port where nothing answers.
@@ -65,7 +65,7 @@ func waiting(t *testing.T, setup string, args ...string) *exec.Cmd {
 // alive reports whether pid runs (a zombie counts as gone).
 func alive(t *testing.T, pid int) bool {
 	t.Helper()
-	_, a, err := chromeproc.Args(pid)
+	_, a, err := proc.Args(pid)
 	if err != nil {
 		t.Skip("no process table:", err)
 	}

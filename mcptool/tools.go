@@ -1,4 +1,4 @@
-package mcpsurface
+package mcptool
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 
 // Register adds the tool to m, with the catalog of the functions in its description. Register after
 // every function is added.
-func (s *Surface) Register(m *mcp.Server) {
+func (s *Tool) Register(m *mcp.Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: s.cfg.Global, Description: s.describe(),
 		InputSchema: S{"type": "object", "required": []string{"code"}, "properties": S{
 			"code": S{"type": "string", "minLength": 1, "description": "JavaScript: a function body that returns the result, e.g. " + s.cfg.Example},
@@ -27,11 +27,11 @@ func (s *Surface) Register(m *mcp.Server) {
 }
 
 // describe is the tool's description: the intro, then one catalog line per function.
-func (s *Surface) describe() string {
+func (s *Tool) describe() string {
 	var b strings.Builder
 	b.WriteString(s.cfg.Intro)
 	for _, n := range s.names() {
-		b.WriteString(line(s.tools[n]) + "\n")
+		b.WriteString(line(s.funcs[n]) + "\n")
 	}
 	return strings.TrimSpace(b.String())
 }
@@ -42,7 +42,7 @@ type codeIn struct {
 
 // env is what a program reaches: the functions, their help, and calls that check their arguments
 // first.
-func (s *Surface) env() codemode.Env {
+func (s *Tool) env() codemode.Env {
 	return codemode.Env{
 		Global: s.cfg.Global,
 		Names:  s.names(),
@@ -69,7 +69,7 @@ func (s *Surface) env() codemode.Env {
 }
 
 // RunProgram runs one program and returns its result.
-func (s *Surface) RunProgram(ctx context.Context, code string) (res *mcp.CallToolResult) {
+func (s *Tool) RunProgram(ctx context.Context, code string) (res *mcp.CallToolResult) {
 	defer func() {
 		if r := recover(); r != nil {
 			res = s.fail(fmt.Sprintf("Error: %v", r))

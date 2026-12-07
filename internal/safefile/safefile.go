@@ -1,7 +1,6 @@
-// Package fileutil holds the file operations several packages share: an atomic write and making a
-// folder only at an absolute path. It depends on nothing but the standard library, so any package can
-// use it.
-package fileutil
+// Package safefile writes files so that a crash never leaves one half-written, and makes folders only
+// at absolute paths.
+package safefile
 
 import (
 	"crypto/rand"
@@ -25,13 +24,13 @@ func MkdirAll(dir string, perm os.FileMode) error {
 	return os.MkdirAll(dir, perm)
 }
 
-// WriteAtomic writes data to file through a temporary file of its own in the same folder, then
+// Write writes data to file through a temporary file of its own in the same folder, then
 // renames it into place, so a crash mid-write never leaves half a file and two writers never mix their
 // contents. The folder must exist. A new file gets perm less the person's umask, as os.WriteFile gives
 // it; a file that exists keeps its mode, narrowed to perm (a private write never leaves it readable
 // by others, and a public one never opens a file the person made private). A link is written through:
 // the file it points to is replaced, and the link stays.
-func WriteAtomic(file string, data []byte, perm os.FileMode) error {
+func Write(file string, data []byte, perm os.FileMode) error {
 	if real, err := filepath.EvalSymlinks(file); err == nil {
 		file = real
 	}

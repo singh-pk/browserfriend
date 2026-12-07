@@ -1,6 +1,6 @@
 //go:build !windows
 
-package chrometest
+package proctest
 
 import (
 	"os/exec"

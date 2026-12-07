@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/singh-pk/browserfriend/clock"
 	"github.com/singh-pk/browserfriend/humanize"
+	"github.com/singh-pk/browserfriend/internal/clock"
 )
 
 // Timing is the pace of a browser's input. Every field is a setting; DefaultTiming is a person's pace.

@@ -1,4 +1,4 @@
-package fileutil
+package safefile
 
 import (
 	"os"
@@ -30,7 +30,7 @@ func TestMkdirAll(t *testing.T) {
 
 // The file replaces an older one whole, a private write narrows its mode, a public one keeps it, and
 // no temporary file is left behind.
-func TestWriteAtomic(t *testing.T) {
+func TestWrite(t *testing.T) {
 	t.Parallel()
 	f := filepath.Join(t.TempDir(), "x.json")
 	if err := os.WriteFile(f, []byte("older and longer"), 0o644); err != nil {
@@ -42,38 +42,38 @@ func TestWriteAtomic(t *testing.T) {
 			t.Errorf("mode %v %s, want %v", fi.Mode().Perm(), when, want)
 		}
 	}
-	if err := WriteAtomic(f, []byte("new"), 0o644); err != nil {
+	if err := Write(f, []byte("new"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	mode(0o644, "after a public write")
-	if err := WriteAtomic(f, []byte("new"), 0o600); err != nil {
+	if err := Write(f, []byte("new"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(f); string(b) != "new" {
 		t.Errorf("file = %q", b)
 	}
 	mode(0o600, "after a private write")
-	if err := WriteAtomic(f, []byte("public"), 0o644); err != nil {
+	if err := Write(f, []byte("public"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	mode(0o600, "after a public write to a private file")
 	if m, _ := filepath.Glob(f + ".*.tmp"); len(m) != 0 {
 		t.Errorf("temporary files left: %v", m)
 	}
-	if err := WriteAtomic(filepath.Join(t.TempDir(), "missing", "x"), nil, 0o600); err == nil {
+	if err := Write(filepath.Join(t.TempDir(), "missing", "x"), nil, 0o600); err == nil {
 		t.Error("wrote into a missing folder")
 	}
 }
 
 // A new file's mode is perm less the umask (here at least 022, the usual one), as os.WriteFile's is.
-func TestWriteAtomicNewFileUmask(t *testing.T) {
+func TestWriteNewFileUmask(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	want, atomic := filepath.Join(dir, "want"), filepath.Join(dir, "atomic")
 	if err := os.WriteFile(want, nil, 0o666); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteAtomic(atomic, nil, 0o666); err != nil {
+	if err := Write(atomic, nil, 0o666); err != nil {
 		t.Fatal(err)
 	}
 	w, _ := os.Stat(want)
@@ -84,7 +84,7 @@ func TestWriteAtomicNewFileUmask(t *testing.T) {
 }
 
 // Writing a link replaces the file it points to and keeps the link.
-func TestWriteAtomicThroughLink(t *testing.T) {
+func TestWriteThroughLink(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks need privileges on Windows")
@@ -97,7 +97,7 @@ func TestWriteAtomicThroughLink(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteAtomic(link, []byte("new"), 0o644); err != nil {
+	if err := Write(link, []byte("new"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
@@ -109,14 +109,14 @@ func TestWriteAtomicThroughLink(t *testing.T) {
 }
 
 // Writers of one file at once never mix their contents or trip over each other's temporary file.
-func TestWriteAtomicConcurrently(t *testing.T) {
+func TestWriteConcurrently(t *testing.T) {
 	t.Parallel()
 	f := filepath.Join(t.TempDir(), "x")
 	contents := []string{strings.Repeat("a", 1<<20), strings.Repeat("b", 1<<10)}
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Go(func() {
-			if err := WriteAtomic(f, []byte(contents[i%2]), 0o644); err != nil {
+			if err := Write(f, []byte(contents[i%2]), 0o644); err != nil {
 				t.Error(err)
 			}
 		})

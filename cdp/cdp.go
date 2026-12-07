@@ -17,11 +17,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/singh-pk/browserfriend/textutil"
 
 	"github.com/chromedp/cdproto"
 	"github.com/chromedp/cdproto/cdp/jsonv2"
@@ -62,7 +61,11 @@ func Connect(ctx context.Context, wsURL string, tabs *Tabs) (*Browser, error) {
 	}
 	if os.Getenv("BF_CDP_LOG") != "" { // protocol log on stderr, for debugging
 		conn.SetDebugf(func(format string, args ...any) {
-			fmt.Fprintln(os.Stderr, time.Now().Format("15:04:05.000"), textutil.Shorten(fmt.Sprintf(format, args...), 300))
+			line := fmt.Sprintf(format, args...)
+			if len(line) > 300 {
+				line = strings.ToValidUTF8(line[:300], "") + "…"
+			}
+			fmt.Fprintln(os.Stderr, time.Now().Format("15:04:05.000"), line)
 		})
 	}
 	b := &Browser{conn: conn, pending: map[int64]chan *cdproto.Message{}, tabs: map[target.SessionID]*Tab{}, closed: make(chan struct{}), opened: tabs, ws: wsURL}

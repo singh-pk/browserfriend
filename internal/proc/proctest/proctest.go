@@ -1,15 +1,15 @@
-// Package chrometest starts a test's own Chrome so that its cleanup leaves nothing behind: the browser
+// Package proctest starts a test's own Chrome so that its cleanup leaves nothing behind: the browser
 // runs in a process group of its own, the whole group is killed when the test ends, and the cleanup
 // waits until no process still uses the profile folder, so the test's temporary folder can be removed.
-// It is imported only by tests and depends only on chromeproc (cdp's own tests use it).
-package chrometest
+// It is imported only by tests and depends only on proc (cdp's own tests use it).
+package proctest
 
 import (
 	"os/exec"
 	"testing"
 	"time"
 
-	"github.com/singh-pk/browserfriend/chromeproc"
+	"github.com/singh-pk/browserfriend/internal/proc"
 )
 
 // Start starts cmd, a Chrome on the profile folder dir, in a process group of its own and ends it, with
@@ -34,7 +34,7 @@ func Gone(t testing.TB, dir string) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		left := chromeproc.On(dir)
+		left := proc.On(dir)
 		if len(left) == 0 {
 			return
 		}

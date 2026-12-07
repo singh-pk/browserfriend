@@ -8,18 +8,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/singh-pk/browserfriend/chromeproc"
+	"github.com/singh-pk/browserfriend/internal/proc"
 )
 
 // exited reports whether the browser process pid (0: unknown) has ended, and every helper on the profile
 // folder dir with it.
 func exited(pid int, dir string) bool {
 	if pid > 0 {
-		if _, alive, err := chromeproc.Args(pid); err != nil || alive {
+		if _, alive, err := proc.Args(pid); err != nil || alive {
 			return false
 		}
 	}
-	return len(chromeproc.On(dir)) == 0
+	return len(proc.On(dir)) == 0
 }
 
 // stopProcess ends a browser that holds the profile but does not answer: politely first (Chrome closes
@@ -33,7 +33,7 @@ func stopProcess(c Config, pid int) error {
 	dir := c.ProfileDir
 	// browserGone: the process has ended, or its pid now belongs to a process on another profile.
 	browserGone := func() bool {
-		args, alive, err := chromeproc.Args(pid)
+		args, alive, err := proc.Args(pid)
 		return err == nil && (!alive || !ownsProfile(args, dir))
 	}
 	syscall.Kill(pid, syscall.SIGTERM)
@@ -74,11 +74,11 @@ func killHelpers(dir string) {
 }
 
 // helpersOn lists the helper processes (renderers, GPU, utilities: started with --type=) of a browser
-// on exactly the profile in dir (chromeproc.On also lists processes on folders inside it).
+// on exactly the profile in dir (proc.On also lists processes on folders inside it).
 func helpersOn(dir string) []int {
 	var pids []int
-	for _, p := range chromeproc.On(dir) {
-		if args, alive, err := chromeproc.Args(p); err == nil && alive && isHelper(args) && ownsProfile(args, dir) {
+	for _, p := range proc.On(dir) {
+		if args, alive, err := proc.Args(p); err == nil && alive && isHelper(args) && ownsProfile(args, dir) {
 			pids = append(pids, p)
 		}
 	}
@@ -87,8 +87,8 @@ func helpersOn(dir string) []int {
 
 // browserOn reports whether a browser process (not a helper) runs on exactly the profile in dir.
 func browserOn(dir string) bool {
-	for _, p := range chromeproc.On(dir) {
-		if args, alive, err := chromeproc.Args(p); err == nil && alive && !isHelper(args) && ownsProfile(args, dir) {
+	for _, p := range proc.On(dir) {
+		if args, alive, err := proc.Args(p); err == nil && alive && !isHelper(args) && ownsProfile(args, dir) {
 			return true
 		}
 	}

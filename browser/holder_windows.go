@@ -13,6 +13,6 @@ func stopProcess(c Config, _ int) error {
 	return errors.New(c.title() + " does not answer: quit it and try again")
 }
 
-// endHelpers has nothing to do on Windows: chromeproc.On lists nothing there, and the lockfile is held
+// endHelpers has nothing to do on Windows: proc.On lists nothing there, and the lockfile is held
 // until every helper has ended.
 func endHelpers(Config) error { return nil }

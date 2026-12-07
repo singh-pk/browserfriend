@@ -1,7 +1,7 @@
-// Package chromeproc finds the processes of a Chrome running on a profile folder: the browser and every
+// Package proc finds the processes of a Chrome running on a profile folder: the browser and every
 // helper it started (renderers, GPU, network), which all carry the profile folder on their command line.
 // A profile folder is free to remove only once all of them have ended.
-package chromeproc
+package proc
 
 import (
 	"errors"

@@ -1,4 +1,4 @@
-package chromeproc
+package proc
 
 import (
 	"os/exec"

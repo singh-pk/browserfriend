@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 
 	"github.com/singh-pk/browserfriend/cdp"
-	"github.com/singh-pk/browserfriend/fileutil"
 	"github.com/singh-pk/browserfriend/humanize"
+	"github.com/singh-pk/browserfriend/internal/safefile"
 )
 
 // Settings are everything a person or an agent can change. Defaults holds them all; the settings file
@@ -105,5 +105,5 @@ func savePort(home string, port int) error {
 	br["port"] = port
 	m["browser"] = br
 	b, _ := json.MarshalIndent(m, "", "  ")
-	return fileutil.WriteAtomic(file, append(b, '\n'), 0o600)
+	return safefile.Write(file, append(b, '\n'), 0o600)
 }

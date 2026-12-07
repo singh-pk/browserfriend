@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/singh-pk/browserfriend/chromeproc/chrometest"
+	"github.com/singh-pk/browserfriend/internal/proc/proctest"
 )
 
 // findChrome finds a Chrome to test against: $BF_CHROME, else the usual install places.
@@ -51,7 +51,7 @@ func headless(t *testing.T) *Browser {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := chrometest.Start(t, cmd, dir); err != nil {
+	if err := proctest.Start(t, cmd, dir); err != nil {
 		t.Fatal(err)
 	}
 	ready := make(chan string, 1)

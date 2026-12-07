@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/singh-pk/browserfriend/clock"
+	"github.com/singh-pk/browserfriend/internal/clock"
 )
 
 // Close shuts the session's browser and waits until it has exited: its port closed, its profile lock

@@ -12,7 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/codemode"
-	"github.com/singh-pk/browserfriend/server"
+	"github.com/singh-pk/browserfriend/internal/server"
 )
 
 // version is set at release (-ldflags "-X main.version=v1.2.3").

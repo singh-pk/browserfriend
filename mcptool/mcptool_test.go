@@ -1,4 +1,4 @@
-package mcpsurface
+package mcptool
 
 import (
 	"context"
@@ -34,7 +34,7 @@ var testWorker = func() codemode.Worker {
 
 // fixture is a surface "ex" with a few functions, and the events it reports.
 type fixture struct {
-	s      *Surface
+	s      *Tool
 	cs     *mcp.ClientSession
 	mu     sync.Mutex
 	events []any
@@ -54,13 +54,13 @@ func newFixture(t *testing.T) *fixture {
 		Worker: testWorker,
 		Events: func() []any { f.mu.Lock(); defer f.mu.Unlock(); ev := f.events; f.events = nil; return ev },
 	})
-	Add(f.s, Tool{Name: "status", Summary: "how things are", Desc: "The status.", Schema: S{"type": "object", "properties": S{}}},
+	Add(f.s, Func{Name: "status", Summary: "how things are", Desc: "The status.", Schema: S{"type": "object", "properties": S{}}},
 		func(context.Context, struct{}) (any, error) { return map[string]any{"ok": true}, nil })
-	Add(f.s, Tool{Name: "note", Summary: "repeat a note", Desc: "Repeats text.", Schema: S{"type": "object", "required": []string{"text"}, "properties": S{
+	Add(f.s, Func{Name: "note", Summary: "repeat a note", Desc: "Repeats text.", Schema: S{"type": "object", "required": []string{"text"}, "properties": S{
 		"text":  S{"type": "string", "description": "What to repeat."},
 		"times": S{"type": "integer", "minimum": 1, "default": 1},
 	}}}, func(_ context.Context, in noteIn) (any, error) { return strings.Repeat(in.Text, in.Times), nil })
-	Add(f.s, Tool{Name: "fails", Summary: "fails", Desc: "Fails.", Schema: S{"type": "object", "properties": S{"how": S{"type": "string", "enum": []string{"said", "plain", "panic"}}}}},
+	Add(f.s, Func{Name: "fails", Summary: "fails", Desc: "Fails.", Schema: S{"type": "object", "properties": S{"how": S{"type": "string", "enum": []string{"said", "plain", "panic"}}}}},
 		func(_ context.Context, in struct {
 			How string `json:"how"`
 		}) (any, error) {
@@ -72,7 +72,7 @@ func newFixture(t *testing.T) *fixture {
 			}
 			return nil, errors.New("plain")
 		})
-	Add(f.s, Tool{Name: "page_click", Summary: "click an element", Desc: "Clicks.", Schema: S{"type": "object", "required": []string{"ref"}, "properties": S{
+	Add(f.s, Func{Name: "page_click", Summary: "click an element", Desc: "Clicks.", Schema: S{"type": "object", "required": []string{"ref"}, "properties": S{
 		"ref": S{"type": "string"}, "opts": S{"type": "object", "properties": S{"double": S{"type": "boolean", "description": "Twice."}}},
 	}}}, func(_ context.Context, in struct {
 		Ref  string `json:"ref"`
@@ -201,7 +201,7 @@ func TestArgumentsCheckedAndRefusals(t *testing.T) {
 	if res := f.s.call(t.Context(), "note", json.RawMessage(`[1]`)); !res.IsError || !strings.Contains(Text(res), "one JSON object") {
 		t.Errorf("not an object: %s", Text(res))
 	}
-	if res := f.s.tools["note"].run(t.Context(), json.RawMessage(`{"text": 3}`)); !res.IsError || !strings.HasPrefix(Text(res), "arguments for note: ") {
+	if res := f.s.funcs["note"].run(t.Context(), json.RawMessage(`{"text": 3}`)); !res.IsError || !strings.HasPrefix(Text(res), "arguments for note: ") {
 		t.Errorf("undecodable: %s", Text(res))
 	}
 	if h, err := f.s.Help("ex.note"); err != nil || !strings.HasPrefix(h, "ex.note({text, times?: int})\nRepeats text.") {
@@ -254,11 +254,11 @@ func TestMisuse(t *testing.T) {
 	s := New(ok)
 	none := func(context.Context, struct{}) (any, error) { return nil, nil }
 	for _, bad := range []string{"", "ex.a", "A", "1a", "a-b"} {
-		panics("Add "+bad, func() { Add(s, Tool{Name: bad, Schema: S{"type": "object"}}, none) })
+		panics("Add "+bad, func() { Add(s, Func{Name: bad, Schema: S{"type": "object"}}, none) })
 	}
-	Add(s, Tool{Name: "a", Schema: S{"type": "object"}}, none)
-	panics("Add twice", func() { Add(s, Tool{Name: "a", Schema: S{"type": "object"}}, none) })
-	panics("a bad schema", func() { Add(s, Tool{Name: "b", Schema: S{"type": 3}}, none) })
+	Add(s, Func{Name: "a", Schema: S{"type": "object"}}, none)
+	panics("Add twice", func() { Add(s, Func{Name: "a", Schema: S{"type": "object"}}, none) })
+	panics("a bad schema", func() { Add(s, Func{Name: "b", Schema: S{"type": 3}}, none) })
 	if res := s.call(t.Context(), "a", nil); res.IsError || Text(res) != "null" {
 		t.Errorf("no hooks: %s", Text(res))
 	}
@@ -292,5 +292,12 @@ func TestSignature(t *testing.T) {
 	}
 	if signature(S{"type": "object"}, true) != "" {
 		t.Error("no properties")
+	}
+}
+
+func TestCompactJSON(t *testing.T) {
+	t.Parallel()
+	if got := compactJSON(map[string]string{"a": "<b>&"}); got != `{"a":"<b>&"}` {
+		t.Errorf("compactJSON = %s", got)
 	}
 }

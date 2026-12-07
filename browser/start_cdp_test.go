@@ -20,8 +20,8 @@ import (
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/browser/browsertest"
-	"github.com/singh-pk/browserfriend/chromeproc"
-	"github.com/singh-pk/browserfriend/chromeproc/chrometest"
+	"github.com/singh-pk/browserfriend/internal/proc"
+	"github.com/singh-pk/browserfriend/internal/proc/proctest"
 )
 
 // session is the settings of one test browser session: the port it keeps (SavePort writes
@@ -66,7 +66,7 @@ func testSession(t *testing.T, port int) (*session, string) {
 		if pid := lockPID(dir); pid > 0 && strings.Contains(psArgs(pid), dir) { // still there: the test's own browser
 			syscall.Kill(pid, syscall.SIGKILL)
 		}
-		chrometest.Gone(t, dir) // after a kill, the helpers end a moment later
+		proctest.Gone(t, dir) // after a kill, the helpers end a moment later
 	})
 	return s, dir
 }
@@ -216,7 +216,7 @@ func TestHeadlessLeavesNothing(t *testing.T) {
 	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
 		t.Errorf("left behind: %v", entries)
 	}
-	if pids := chromeproc.On(profileDir); len(pids) > 0 {
+	if pids := proc.On(profileDir); len(pids) > 0 {
 		t.Errorf("processes left running: %v", pids)
 	}
 }
