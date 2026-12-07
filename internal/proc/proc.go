@@ -6,21 +6,17 @@ package proc
 import (
 	"errors"
 	"os"
-	"os/exec"
-	"regexp"
-	"runtime"
-	"strconv"
 	"strings"
 )
 
-// ErrNoLookup: this system gives no process's arguments (Windows, where Chrome's lockfile tells instead).
+// ErrNoLookup: this system gives no process's arguments (neither macOS, Linux nor Windows).
 var ErrNoLookup = errors.New("no process lookup on this system")
 
 // On lists the live processes with an argument that names the profile folder dir (zombies excluded),
-// or nil on Windows, where Chrome's lockfile tells instead. A folder whose path only begins the same
+// or nil on a system with no process lookup. A folder whose path only begins the same
 // ("chrome-profile 2", "chrome-profile-2") is another profile.
 func On(dir string) []int {
-	if runtime.GOOS == "windows" || dir == "" {
+	if dir == "" {
 		return nil
 	}
 	var pids []int
@@ -42,39 +38,18 @@ func On(dir string) []int {
 	return pids
 }
 
-// candidates are the processes whose command line holds dir anywhere: a quick first pass that On then
-// checks argument by argument.
-func candidates(dir string) []int {
-	if runtime.GOOS == "linux" {
-		entries, _ := os.ReadDir("/proc")
-		var pids []int
-		for _, e := range entries {
-			if pid, err := strconv.Atoi(e.Name()); err == nil {
-				pids = append(pids, pid)
-			}
-		}
-		return pids
-	}
-	out, _ := exec.Command("/usr/bin/pgrep", "-f", regexp.QuoteMeta(dir)).Output()
-	var pids []int
-	for _, f := range strings.Fields(string(out)) {
-		if pid, err := strconv.Atoi(f); err == nil {
-			pids = append(pids, pid)
-		}
-	}
-	return pids
-}
-
 // names reports whether a command-line argument names dir itself, or a path inside it: the whole
-// argument, or the whole value of a --flag=value argument, is dir or starts with dir and a slash. A
-// longer path that starts with dir ("acct 2") or ends with it ("/other/p/acct") is another folder.
+// argument, or the whole value of a --flag=value argument, is dir or starts with dir and a path
+// separator (on Windows a backslash or a slash). A longer path that starts with dir ("acct 2") or ends
+// with it ("/other/p/acct") is another folder.
 func names(arg, dir string) bool {
 	if strings.HasPrefix(arg, "--") {
 		if _, v, ok := strings.Cut(arg, "="); ok {
 			arg = v
 		}
 	}
-	return arg == dir || strings.HasPrefix(arg, strings.TrimSuffix(dir, "/")+"/")
+	inside, ok := strings.CutPrefix(arg, strings.TrimSuffix(dir, string(os.PathSeparator)))
+	return ok && (inside == "" || os.IsPathSeparator(inside[0]))
 }
 
 // HasArg reports whether args holds flag as a whole argument ("--user-data-dir=/p" is not

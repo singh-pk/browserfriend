@@ -29,3 +29,15 @@ func Args(pid int) (args []string, alive bool, err error) {
 	}
 	return strings.Split(strings.TrimSuffix(string(b), "\x00"), "\x00"), true, nil
 }
+
+// candidates are every process: On checks each one's arguments.
+func candidates(string) []int {
+	entries, _ := os.ReadDir("/proc")
+	var pids []int
+	for _, e := range entries {
+		if pid, err := strconv.Atoi(e.Name()); err == nil {
+			pids = append(pids, pid)
+		}
+	}
+	return pids
+}

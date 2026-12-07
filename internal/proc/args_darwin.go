@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -32,6 +33,19 @@ var system = darwin{
 	},
 	procargs: func(pid int) ([]byte, error) { return unix.SysctlRaw("kern.procargs2", pid) },
 	uid:      os.Getuid(),
+}
+
+// candidates are the processes whose command line holds dir anywhere: a quick first pass that On then
+// checks argument by argument.
+func candidates(dir string) []int {
+	out, _ := exec.Command("/usr/bin/pgrep", "-f", regexp.QuoteMeta(dir)).Output()
+	var pids []int
+	for _, f := range strings.Fields(string(out)) {
+		if pid, err := strconv.Atoi(f); err == nil {
+			pids = append(pids, pid)
+		}
+	}
+	return pids
 }
 
 func (d darwin) args(pid int) ([]string, bool, error) {
