@@ -69,8 +69,10 @@ func TestRunProgram(t *testing.T) {
 // A worker that cannot even be made fails the program, not the server.
 func TestRunProgramRecovers(t *testing.T) {
 	t.Parallel()
-	tool := New(Config{Global: "ex", Example: "return 1", Limits: codemode.Limits{Time: time.Second, Calls: 1, Result: 10, Parallel: 1},
-		Worker: codemode.Worker{Start: func() *exec.Cmd { return nil }}})
+	tool := New(Config{
+		Global: "ex", Example: "return 1", Limits: codemode.Limits{Time: time.Second, Calls: 1, Result: 10, Parallel: 1},
+		Worker: codemode.Worker{Start: func() *exec.Cmd { return nil }},
+	})
 	if res := tool.RunProgram(t.Context(), "return 1"); !res.IsError || !strings.HasPrefix(Text(res), "Error: ") {
 		t.Errorf("RunProgram = %s", Text(res))
 	}

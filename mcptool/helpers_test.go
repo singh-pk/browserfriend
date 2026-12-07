@@ -64,7 +64,8 @@ func newFixture(t *testing.T) *fixture {
 	Add(f.tool, Func{Name: "fails", Summary: "fails", Desc: "Fails.", Schema: S{"type": "object", "properties": S{"how": S{"type": "string", "enum": []string{"said", "plain", "panic"}}}}},
 		func(_ context.Context, in struct {
 			How string `json:"how"`
-		}) (any, error) {
+		},
+		) (any, error) {
 			switch in.How {
 			case "said":
 				return nil, Shown("said plainly")
@@ -80,7 +81,8 @@ func newFixture(t *testing.T) *fixture {
 		Opts struct {
 			Double bool `json:"double"`
 		} `json:"opts"`
-	}) (any, error) {
+	},
+	) (any, error) {
 		return "clicked " + in.Ref, nil
 	})
 

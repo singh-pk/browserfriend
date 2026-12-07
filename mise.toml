@@ -10,14 +10,18 @@ description = "tests that drive a real headless Chrome"
 run = "BF_CDP_TEST=1 go test -count=1 ./..."
 
 [tasks.lint]
-description = "tidy go.mod, formatting, unused code, staticcheck: each must print nothing"
+description = "tidy go.mod, gofumpt formatting, unused code, staticcheck on every OS: each must print nothing"
 run = '''
 set -e
-for c in "go mod tidy -diff" "gofmt -l ." "go run golang.org/x/tools/cmd/deadcode@v0.38.0 -test ./..."; do
-  out=$($c 2>&1) || { echo "$out"; exit 1; }
-  [ -z "$out" ] || { echo "$c:"; echo "$out"; exit 1; }
-done
-go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+bin=$(mktemp -d)
+GOBIN=$bin go install mvdan.cc/gofumpt@v0.12.0
+GOBIN=$bin go install golang.org/x/tools/cmd/deadcode@v0.38.0
+GOBIN=$bin go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+quiet() { out=$("$@" 2>&1) || { echo "$out"; exit 1; }; [ -z "$out" ] || { echo "$1:"; echo "$out"; exit 1; }; }
+quiet go mod tidy -diff
+quiet $bin/gofumpt -l $(git ls-files '*.go')
+quiet $bin/deadcode -test ./...
+for os in darwin linux windows; do GOOS=$os $bin/staticcheck ./...; done
 '''
 
 [tasks.detect]

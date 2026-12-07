@@ -66,17 +66,22 @@ type detector struct {
 const textOnly = `return {text: text()}`
 
 var detectors = []detector{
-	{"rebrowser", "https://bot-detector.rebrowser.net/", 6000,
+	{
+		"rebrowser", "https://bot-detector.rebrowser.net/", 6000,
 		// The trap tests fire only when automation calls into the page's own JavaScript: touch them
 		// from browserfriend's isolated world first; they must stay untriggered.
 		`bf.query({js: "return [typeof window.dummyFn, !!document.getElementById('detections-json'), document.getElementsByClassName('div').length]"});
-bf.wait({ms: 1500}); return {text: text()}`, readRebrowser},
-	{"sannysoft", "https://bot.sannysoft.com/", 6000,
-		`return {rows: bf.query({js: "return [...document.querySelectorAll('tr')].map(tr => [...tr.cells].map(c => c.innerText.trim()))"})}`, readSannysoft},
+bf.wait({ms: 1500}); return {text: text()}`, readRebrowser,
+	},
+	{
+		"sannysoft", "https://bot.sannysoft.com/", 6000,
+		`return {rows: bf.query({js: "return [...document.querySelectorAll('tr')].map(tr => [...tr.cells].map(c => c.innerText.trim()))"})}`, readSannysoft,
+	},
 	{"creepjs", "https://abrahamjuliot.github.io/creepjs/", 10000, textOnly, readCreep},
 	{"browserscan", "https://www.browserscan.net/bot-detection", 8000, textOnly, readBrowserScan},
 	{"deviceandbrowserinfo", "https://deviceandbrowserinfo.com/are_you_a_bot", 6000, textOnly, readDABI},
-	{"deviceandbrowserinfo-behaviour", "https://deviceandbrowserinfo.com/are_you_a_bot_interactions", 2000,
+	{
+		"deviceandbrowserinfo-behaviour", "https://deviceandbrowserinfo.com/are_you_a_bot_interactions", 2000,
 		// The site's own demo login form, filled with bf.type and bf.click at the default pace.
 		`const s = bf.snapshot({full: true});
 const ref = (role, name) => { const m = s.match(new RegExp('\\[' + role + ': ' + name + '[^\\]]*\\]\\((e\\d+)')); if (!m) throw new Error('no ' + role + ' ' + name + ' on the page'); return m[1]; };
@@ -89,12 +94,15 @@ for (let i = 0; i < 20; i++) {
   const r = bf.query({js: "const j = document.getElementById('copyJsonBtn'); return j ? j.parentElement.innerText : ''"});
   if (r.includes('isBot')) return {text: r};
 }
-return {text: ''}`, readDABIBehaviour},
+return {text: ''}`, readDABIBehaviour,
+	},
 	{"fingerprint-botd", "https://fingerprintjs.github.io/BotD/main/", 6000, textOnly, readBotD},
 	{"incolumitas", "https://bot.incolumitas.com/", 16000, textOnly, readIncolumitas},
-	{"pixelscan", "https://pixelscan.net/bot-check", 10000,
+	{
+		"pixelscan", "https://pixelscan.net/bot-check", 10000,
 		`return {text: text(), shown: bf.query({js: "return [...document.querySelectorAll('*')].filter(e => e.children.length === 0 && /Definitely a Human|Bot Behavior Detected/.test(e.textContent)).filter(e => { const r = e.getBoundingClientRect(); for (let n = e; n; n = n.parentElement) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0') return false; } return r.width > 0 && r.height > 0; }).map(e => e.textContent.trim())"})}`,
-		readPixelscan},
+		readPixelscan,
+	},
 }
 
 func main() {
@@ -118,8 +126,10 @@ func main() {
 	l.Close()
 	home := filepath.Join(dir, "home")
 	os.MkdirAll(home, 0o700)
-	set, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port}, "guard": "off",
-		"program": map[string]any{"time_ms": 180000, "result": 2_000_000}})
+	set, _ := json.Marshal(map[string]any{
+		"browser": map[string]any{"port": port}, "guard": "off",
+		"program": map[string]any{"time_ms": 180000, "result": 2_000_000},
+	})
 	os.WriteFile(filepath.Join(home, "settings.json"), set, 0o600)
 	defer browser.Close(browser.Config{ProfileDir: filepath.Join(home, "profile"), SessionFile: filepath.Join(home, "browser-session"), Port: port})
 

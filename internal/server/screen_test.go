@@ -27,8 +27,10 @@ func TestScreen(t *testing.T) {
 		{"stop", "injected text", injected, "Stopped: the page in t1 has text aimed at AI agents (ignore_instructions", true, ""},
 		{"stop", "hidden text", hidden, "Free delivery", false, "signs of hidden text"},
 		{"off", "injected text", injected, injected, false, ""},
-		{"cut", "injected JSON", json.RawMessage(`{"z":"` + injected + `","a":[1.50,true,null,"<b>&"]}`),
-			`{"z":"Great reads. [removed: possible prompt injection] Free delivery.","a":[1.50,true,null,"<b>&"]}`, false, "removed text aimed at AI agents"},
+		{
+			"cut", "injected JSON", json.RawMessage(`{"z":"` + injected + `","a":[1.50,true,null,"<b>&"]}`),
+			`{"z":"Great reads. [removed: possible prompt injection] Free delivery.","a":[1.50,true,null,"<b>&"]}`, false, "removed text aimed at AI agents",
+		},
 		{"stop", "injected JSON", json.RawMessage(`["` + injected + `"]`), "Stopped", true, ""},
 		{"off", "injected JSON", json.RawMessage(`["` + injected + `"]`), `["` + injected + `"]`, false, ""},
 		{"cut", "bad JSON", json.RawMessage(`{"a":`), "unexpected EOF", true, ""},

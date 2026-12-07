@@ -56,10 +56,12 @@ func (s Settings) patch(p []byte) (Settings, error) {
 
 func (s Settings) check() error {
 	t := s.Timing
-	for name, r := range map[string]humanize.Range{"site_gap_ms": s.SiteGap, "captcha_gap_ms": s.CaptchaGap,
+	for name, r := range map[string]humanize.Range{
+		"site_gap_ms": s.SiteGap, "captcha_gap_ms": s.CaptchaGap,
 		"move_step_ms": t.MoveStep, "hover_ms": t.Hover, "click_hold_ms": t.ClickHold,
 		"wheel_step_ms": t.WheelStep, "key_pause_ms": t.KeyPause, "key_hold_ms": t.KeyHold,
-		"typing.interval_ms": t.Typing.Interval, "typing.hold_bounds_ms": t.Typing.Hold, "typing.wpm": t.Typing.WPM} {
+		"typing.interval_ms": t.Typing.Interval, "typing.hold_bounds_ms": t.Typing.Hold, "typing.wpm": t.Typing.WPM,
+	} {
 		if r[0] < 0 || r[1] < r[0] {
 			return fmt.Errorf("settings: %s must be [low, high] with 0 <= low <= high", name)
 		}
@@ -112,11 +114,13 @@ func savePort(home string, port int) error {
 
 // addSettings adds the function that reads the settings and changes them for the session.
 func (s *Server) addSettings(sf *mcptool.Tool) {
-	mcptool.Add(sf, mcptool.Func{Name: "settings", Summary: "read or change the settings",
+	mcptool.Add(sf, mcptool.Func{
+		Name: "settings", Summary: "read or change the settings",
 		Desc: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 			"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
 			"Program limits and the browser take effect on the next start.",
-		Schema: mcptool.S{"type": "object", "additionalProperties": true}}, s.settings)
+		Schema: mcptool.S{"type": "object", "additionalProperties": true},
+	}, s.settings)
 }
 
 func (s *Server) settings(_ context.Context, in json.RawMessage) (any, error) {

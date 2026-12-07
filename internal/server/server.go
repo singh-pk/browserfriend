@@ -71,8 +71,10 @@ func New(opt Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{opt: opt, reg: cdp.NewTabs(nil), set: set, ids: map[string]string{}, att: map[string]*cdp.Tab{},
-		next: map[string]time.Time{}, seen: map[string]bool{}}, nil
+	return &Server{
+		opt: opt, reg: cdp.NewTabs(nil), set: set, ids: map[string]string{}, att: map[string]*cdp.Tab{},
+		next: map[string]time.Time{}, seen: map[string]bool{},
+	}, nil
 }
 
 // Register adds browserfriend's tool, with every function, to m.
@@ -135,14 +137,16 @@ func (s *Server) config() browser.Config {
 	s.mu.Lock()
 	b := s.set.Browser
 	s.mu.Unlock()
-	return browser.Config{Name: "the browserfriend browser", ProfileDir: filepath.Join(s.opt.Home, "profile"),
+	return browser.Config{
+		Name: "the browserfriend browser", ProfileDir: filepath.Join(s.opt.Home, "profile"),
 		SessionFile: filepath.Join(s.opt.Home, "browser-session"), Port: b.Port, Browser: b.Kind, Executable: b.Executable,
 		SavePort: func(port int) error {
 			s.mu.Lock()
 			s.set.Browser.Port = port
 			s.mu.Unlock()
 			return savePort(s.opt.Home, port)
-		}}
+		},
+	}
 }
 
 // browser is the connection to the server's browser, starting the browser when it is not running.

@@ -26,7 +26,8 @@ func TestDescription(t *testing.T) {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
 	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{
-		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings"].map(n => bf.help(n)).join("\n\n")`}})
+		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings"].map(n => bf.help(n)).join("\n\n")`,
+	}})
 	if err != nil || res.IsError {
 		t.Fatalf("help: %v %v", res, err)
 	}
