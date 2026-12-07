@@ -2,17 +2,20 @@
 
 package browser
 
-import "errors"
+import (
+	"errors"
+	"os"
+)
 
-// exited is true on Windows: Chrome's lockfile is held until the browser and its helpers
-// have ended.
-func exited(int, string) bool { return true }
-
-// stopProcess is never called on Windows (holder never reports ourHolder there).
+// stopProcess is never called on Windows (holder never reports ourHolder there: Chrome keeps no
+// SingletonLock naming its process).
 func stopProcess(c Config, _ int) error {
 	return errors.New(c.title() + " does not answer: quit it and try again")
 }
 
-// endHelpers has nothing to do on Windows: proc.On lists nothing there, and the lockfile is held
-// until every helper has ended.
-func endHelpers(Config) error { return nil }
+// kill ends the process pid at once.
+func kill(pid int) {
+	if p, err := os.FindProcess(pid); err == nil {
+		p.Kill()
+	}
+}

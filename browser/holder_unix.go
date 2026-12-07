@@ -11,17 +11,6 @@ import (
 	"github.com/singh-pk/browserfriend/internal/proc"
 )
 
-// exited reports whether the browser process pid (0: unknown) has ended, and every helper on the profile
-// folder dir with it.
-func exited(pid int, dir string) bool {
-	if pid > 0 {
-		if _, alive, err := proc.Args(pid); err != nil || alive {
-			return false
-		}
-	}
-	return len(proc.On(dir)) == 0
-}
-
 // stopProcess ends a browser that holds the profile but does not answer: politely first (Chrome closes
 // cleanly on SIGTERM; SIGCONT wakes one that was stopped, and a hung one can take seconds), then for
 // good, then any of its helpers still on the profile (they can outlive a killed browser). It returns
@@ -39,7 +28,7 @@ func stopProcess(c Config, pid int) error {
 	syscall.Kill(pid, syscall.SIGTERM)
 	syscall.Kill(pid, syscall.SIGCONT)
 	if !waitFor(10*time.Second, browserGone) {
-		syscall.Kill(pid, syscall.SIGKILL)
+		kill(pid)
 		if !waitFor(3*time.Second, browserGone) {
 			return errors.New(c.title() + " does not answer and would not close: quit it and try again")
 		}
@@ -50,47 +39,5 @@ func stopProcess(c Config, pid int) error {
 	return endHelpers(c)
 }
 
-// endHelpers ends the helpers a browser that is gone left on the profile. While a browser process is
-// on the profile (one starting, before it takes the lock, with its first helpers) nothing is ended.
-func endHelpers(c Config) error {
-	dir := c.ProfileDir
-	if len(helpersOn(dir)) == 0 || browserOn(dir) {
-		return nil
-	}
-	killHelpers(dir)
-	if waitFor(5*time.Second, func() bool { return len(helpersOn(dir)) == 0 }) {
-		return nil
-	}
-	return errors.New(c.title() + " left processes on its profile that would not end: restart the computer if it will not start")
-}
-
-// killHelpers ends the helpers on the profile in dir.
-func killHelpers(dir string) {
-	for _, p := range helpersOn(dir) {
-		if stoppable(p) {
-			syscall.Kill(p, syscall.SIGKILL)
-		}
-	}
-}
-
-// helpersOn lists the helper processes (renderers, GPU, utilities: started with --type=) of a browser
-// on exactly the profile in dir (proc.On also lists processes on folders inside it).
-func helpersOn(dir string) []int {
-	var pids []int
-	for _, p := range proc.On(dir) {
-		if args, alive, err := proc.Args(p); err == nil && alive && isHelper(args) && ownsProfile(args, dir) {
-			pids = append(pids, p)
-		}
-	}
-	return pids
-}
-
-// browserOn reports whether a browser process (not a helper) runs on exactly the profile in dir.
-func browserOn(dir string) bool {
-	for _, p := range proc.On(dir) {
-		if args, alive, err := proc.Args(p); err == nil && alive && !isHelper(args) && ownsProfile(args, dir) {
-			return true
-		}
-	}
-	return false
-}
+// kill ends the process pid at once.
+func kill(pid int) { syscall.Kill(pid, syscall.SIGKILL) }
