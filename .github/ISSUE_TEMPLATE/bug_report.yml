@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Include the agent's program if there was one.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How to reproduce
+      description: The smallest steps or page that shows it. Leave out personal data, sign-ins and IP addresses.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      description: The browserfriend version (the plugin's version, or `serverInfo.version` from the MCP handshake).
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Client, OS and browser
+      description: e.g. Claude Code 2.1 on macOS 26, Chrome 158
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Logs
+      description: stderr from the server. `BF_CDP_LOG=1` adds the DevTools protocol traffic.
+      render: text

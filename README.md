@@ -1,5 +1,10 @@
 # browserfriend
 
+[![test](https://github.com/singh-pk/browserfriend/actions/workflows/test.yml/badge.svg)](https://github.com/singh-pk/browserfriend/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/singh-pk/browserfriend)](https://github.com/singh-pk/browserfriend/releases/latest)
+[![Go Reference](https://pkg.go.dev/badge/github.com/singh-pk/browserfriend.svg)](https://pkg.go.dev/github.com/singh-pk/browserfriend)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 An MCP server that lets AI agents use a real Chrome the way a person does, in few tokens.
 
 - **Its own Chrome, as a normal browser.** It starts your installed Chrome (or Edge, Brave, Chromium) on a separate profile in `~/.browserfriend`, without the flags automation tools add: no "controlled by automated test software" bar, `navigator.webdriver` is false, and it runs headed. It talks to that Chrome over the DevTools protocol on a port bound to 127.0.0.1. It changes no fingerprint and patches nothing. Sign in once in that window and the agent's sessions stay signed in.
@@ -95,8 +100,8 @@ Everything below is optional. Put any part of it in `~/.browserfriend/settings.j
 }
 ```
 
-## Develop
+## Contributing
 
-The project uses [mise](https://mise.jdx.dev). `mise run test` runs the unit tests. `mise run chrome` runs the tests that drive a real headless Chrome. `mise run check` runs everything CI runs, plus the race detector. A release is the `release` workflow: it builds every platform, pins the hashes into the plugin, then tags and publishes.
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the setup, the project layout, how tests are organized, and how a release is made. Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
 
 Licensed under [Apache-2.0](LICENSE).

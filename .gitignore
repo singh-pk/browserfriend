@@ -2,3 +2,4 @@
 /browserfriend
 /bench/out/
 .playwright-mcp/
+.claude/

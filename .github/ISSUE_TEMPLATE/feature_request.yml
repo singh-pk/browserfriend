@@ -1,0 +1,14 @@
+name: Feature request
+description: Something browserfriend should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What you want to do
+      description: The task an agent can't do well today, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Ideas
+      description: How it could work, if you have thoughts. Fewer tokens and fewer turns win.
