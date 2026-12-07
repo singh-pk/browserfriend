@@ -1,0 +1,26 @@
+[tools]
+go = "1.27.2"
+
+[tasks.test]
+description = "vet and unit tests"
+run = ["go vet ./...", "go test ./..."]
+
+[tasks.chrome]
+description = "tests that drive a real headless Chrome"
+run = "BF_CDP_TEST=1 go test -count=1 ./..."
+
+[tasks.lint]
+description = "tidy go.mod, formatting, unused code, staticcheck: each must print nothing"
+run = '''
+set -e
+for c in "go mod tidy -diff" "gofmt -l ." "go run golang.org/x/tools/cmd/deadcode@v0.38.0 -test ./..."; do
+  out=$($c 2>&1) || { echo "$out"; exit 1; }
+  [ -z "$out" ] || { echo "$c:"; echo "$out"; exit 1; }
+done
+go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+'''
+
+[tasks.check]
+description = "everything CI runs, plus the race detector and real Chrome"
+depends = ["lint", "test"]
+run = ["go test -count=1 -race ./...", "BF_CDP_TEST=1 go test -count=1 ./..."]
