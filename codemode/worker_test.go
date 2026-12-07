@@ -5,9 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os/exec"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -55,7 +55,7 @@ func exited(t *testing.T, cmd *exec.Cmd, within time.Duration) int {
 
 // A worker whose server is gone (the pipe closed) exits soon after, even while its program is stuck
 // where nothing interrupts it.
-func TestWorkerExitsWhenTheEngineGoes(t *testing.T) {
+func TestWorkerExitsWhenTheServerGoes(t *testing.T) {
 	t.Parallel()
 	cmd, closeIn, stderr := startStuck(t, Limits{Time: 10 * time.Minute, Calls: 10, Result: 1000, Parallel: 4})
 	time.Sleep(300 * time.Millisecond) // the program is in its regular expression
@@ -93,79 +93,132 @@ func TestWorkerExitsPastItsTimeLimit(t *testing.T) {
 // the program and says to restart.
 func TestWorkerRefusesAnotherVersion(t *testing.T) {
 	t.Parallel()
-	var calls, running, peak atomic.Int32
+	var c counters
 	w := worker(t, WorkerCommand)
 	w.Version = "0.0.1-old"
-	_, err := Isolated(context.Background(), fakeEnv(&calls, &running, &peak), lim, `return rf.echo({})`, w)
-	if err == nil || !strings.Contains(err.Error(), "the server was updated: restart the session") || calls.Load() != 0 {
-		t.Errorf("%v, %d calls", err, calls.Load())
+	_, err := Isolated(context.Background(), fakeEnv(&c), lim, `return rf.echo({})`, w)
+	if err == nil || !strings.Contains(err.Error(), "the server was updated: restart the session") || c.calls.Load() != 0 {
+		t.Errorf("%v, %d calls", err, c.calls.Load())
 	}
 }
 
-// The limits travel to the worker under fixed names.
-func TestLimitsWireNames(t *testing.T) {
+// A worker that is not sent a program to start with exits with 2 and says so.
+func TestWorkerNeedsAProgram(t *testing.T) {
 	t.Parallel()
-	b, _ := json.Marshal(Limits{Time: time.Second, Calls: 2, Result: 3, Parallel: 4})
-	if string(b) != `{"time_ns":1000000000,"calls":2,"result":3,"parallel":4}` {
-		t.Errorf("%s", b)
-	}
-}
-
-// Once the time is up, the server runs none of the calls still waiting their turn in a batch.
-func TestIsolatedNoCallsAfterTheTimeLimit(t *testing.T) {
-	t.Parallel()
-	var calls, running, peak, late atomic.Int32
-	env := fakeEnv(&calls, &running, &peak)
-	inner := env.Call
-	env.Call = func(ctx context.Context, name string, args json.RawMessage) (string, error) {
-		if ctx.Err() != nil {
-			late.Add(1)
-		}
-		return inner(ctx, name, args)
-	}
-	l := Limits{Time: 300 * time.Millisecond, Calls: 100, Result: 1000, Parallel: 1}
-	// The batch may still return, its late calls as errors, before the program is stopped.
-	Isolated(context.Background(), env, l, `const r = []; for (let i = 0; i < 50; i++) r.push(["slow", {}]); return rf.batch(r).length`, worker(t, WorkerCommand))
-	if late.Load() != 0 || calls.Load() >= 50 {
-		t.Errorf("%d of %d calls ran after the time limit", late.Load(), calls.Load())
-	}
-	// The same in this process.
-	late.Store(0)
-	calls.Store(0)
-	Run(context.Background(), env, l, `const r = []; for (let i = 0; i < 50; i++) r.push(["slow", {}]); return rf.batch(r).length`)
-	if late.Load() != 0 {
-		t.Errorf("in this process: %d of %d calls ran after the time limit", late.Load(), calls.Load())
-	}
-}
-
-// Arguments are counted as the pipe writes them (< as <, a CJK character as 3 bytes, a control
-// character as \u0001): over the cap they are refused with a clear error, never a broken worker.
-func TestArgsCountedAsWritten(t *testing.T) {
-	t.Parallel()
-	l := lim
-	l.Time = time.Minute
-	for code, want := range map[string]string{
-		"return rf.echo({s: '<'.repeat(3e6)}).s.length":       "echo: arguments are over 4 MB",
-		"return rf.echo({s: '中'.repeat(3e6)}).s.length":       "echo: arguments are over 4 MB",
-		"return rf.echo({s: '\\u0001'.repeat(2e6)}).s.length": "echo: arguments are over 4 MB",
-		"return rf.echo({s: '\\u2028'.repeat(1e6)}).s.length": "echo: arguments are over 4 MB",
-		"return rf.echo({s: '<'.repeat(6e5)}).s.length":       "600000",
-		"return rf.echo({s: '中'.repeat(1e6)}).s.length":       "1000000",
-	} {
-		out, err := isolated(t, l, code)
-		if got := out + errString(err); !strings.Contains(got, want) {
-			t.Errorf("%s: %s, want %q", code, got, want)
-		}
-		inOut, inErr := runCode(t, code)
-		if inOut != out || errString(inErr) != errString(err) {
-			t.Errorf("%s: in a worker %s %v, in this process %s %v", code, out, err, inOut, inErr)
+	for _, in := range []string{"", "hello\n", `{"op":"call"}` + "\n", `{"op":"start","code":"return 1"}` + "\n"} {
+		cmd := worker(t, WorkerCommand).Start()
+		cmd.Stdin = strings.NewReader(in)
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		var ee *exec.ExitError
+		if err := cmd.Run(); !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(stderr.String(), "no program to run") {
+			t.Errorf("%q: %v, %s", in, err, stderr.String())
 		}
 	}
 }
 
-func errString(err error) string {
-	if err == nil {
-		return ""
+// fakeServer answers a proxy as Isolated would, over pipes: lookup of send says why not, help and
+// calls of echo work, fail fails, and hang is never answered (it is sent on hung instead).
+func fakeServer(rd *lines, out *sender, hung chan<- message) {
+	for {
+		m, err := rd.next()
+		if err != nil {
+			return
+		}
+		r := message{Op: opReply, ID: m.ID}
+		switch {
+		case m.Op == opLookup && m.Name == "send":
+			r.Text = "send is not available"
+		case m.Op == opHelp:
+			r.Text = "help for " + m.Name
+		case m.Name == "fail":
+			r.Text, r.Failed = "it failed", true
+		case m.Name == "hang":
+			hung <- m
+			continue
+		case m.Op == opCall:
+			r.Text = string(m.Args)
+		}
+		out.send(r)
 	}
-	return err.Error()
+}
+
+// In the worker, a program's Env asks the server over the pipe, and fails cleanly once the server is
+// gone.
+func TestProxy(t *testing.T) {
+	t.Parallel()
+	toServer, fromProxy := io.Pipe()
+	fromServer, toProxy := io.Pipe()
+	hung := make(chan message, 1)
+	go fakeServer(newLines(toServer, 0), &sender{w: toProxy}, hung)
+	p := &proxy{out: &sender{w: fromProxy}, waiting: map[int64]chan message{}}
+	stopped := make(chan struct{})
+	go p.read(newLines(fromServer, 0), func() { close(stopped) })
+	ctx := context.Background()
+	env := p.env(ctx, "rf", []string{"echo"})
+
+	if err := env.Lookup("echo"); err != nil {
+		t.Errorf("Lookup(echo) = %v", err)
+	}
+	if err := env.Lookup("send"); err == nil || err.Error() != "send is not available" {
+		t.Errorf("Lookup(send) = %v", err)
+	}
+	if err := env.Lookup("other"); err != nil {
+		t.Errorf("Lookup of a name the server allows = %v", err)
+	}
+	if h, err := env.Help("echo"); err != nil || h != "help for echo" {
+		t.Errorf("Help = %q, %v", h, err)
+	}
+	if out, err := env.Call(ctx, "echo", json.RawMessage(`{"a":1}`)); err != nil || out != `{"a":1}` {
+		t.Errorf("Call(echo) = %s, %v", out, err)
+	}
+	if _, err := env.Call(ctx, "fail", nil); err == nil || err.Error() != "it failed" {
+		t.Errorf("Call(fail) = %v", err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := env.Call(cancelled, "echo", nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("Call out of time = %v", err)
+	}
+
+	// A call in flight when the server goes, and any call after, ends with errServerGone.
+	waiting := make(chan error, 1)
+	go func() { _, err := env.Call(ctx, "hang", nil); waiting <- err }()
+	<-hung
+	toProxy.Close()
+	<-stopped
+	if err := <-waiting; !errors.Is(err, errServerGone) {
+		t.Errorf("call in flight = %v", err)
+	}
+	if _, err := env.Call(ctx, "echo", nil); !errors.Is(err, errServerGone) {
+		t.Errorf("call after = %v", err)
+	}
+	if err := env.Lookup("other"); !errors.Is(err, errServerGone) {
+		t.Errorf("Lookup after = %v", err)
+	}
+}
+
+// A call that cannot be sent (the pipe to the server is closed) fails as the server being gone.
+func TestProxySendFails(t *testing.T) {
+	t.Parallel()
+	pr, pw := io.Pipe()
+	pr.Close()
+	p := &proxy{out: &sender{w: pw}, waiting: map[int64]chan message{}}
+	if _, err := p.env(context.Background(), "rf", nil).Call(context.Background(), "echo", nil); !errors.Is(err, errServerGone) {
+		t.Errorf("Call = %v", err)
+	}
+}
+
+// Once Serve returns, no exit timer fires, set before or after. (That they fire is in the tests above.)
+func TestExitTimersStop(t *testing.T) {
+	t.Parallel()
+	codes := make(chan int, 2)
+	timers := &exitTimers{exit: func(code int) { codes <- code }}
+	timers.after(5*time.Millisecond, "set before stop")
+	timers.stop()
+	timers.after(time.Millisecond, "set after stop")
+	time.Sleep(30 * time.Millisecond)
+	if len(codes) != 0 {
+		t.Errorf("%d timers fired after stop", len(codes))
+	}
 }

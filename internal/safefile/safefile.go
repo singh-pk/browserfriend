@@ -24,23 +24,24 @@ func MkdirAll(dir string, perm os.FileMode) error {
 	return os.MkdirAll(dir, perm)
 }
 
-// Write writes data to file through a temporary file of its own in the same folder, then
-// renames it into place, so a crash mid-write never leaves half a file and two writers never mix their
-// contents. The folder must exist. A new file gets perm less the person's umask, as os.WriteFile gives
-// it; a file that exists keeps its mode, narrowed to perm (a private write never leaves it readable
-// by others, and a public one never opens a file the person made private). A link is written through:
-// the file it points to is replaced, and the link stays.
+// Write writes data to file through a temporary file beside it, renamed into place, so a crash never
+// leaves half a file and two writers never mix their contents. The folder must exist. A new file gets
+// perm less the umask, as with os.WriteFile; an existing one keeps its mode narrowed to perm, so a
+// private write never leaves it readable by others and a public one never opens a private file. A link
+// is written through: its target is replaced and the link stays.
 func Write(file string, data []byte, perm os.FileMode) error {
 	if real, err := filepath.EvalSymlinks(file); err == nil {
 		file = real
 	}
-	f, err := createTemp(file, perm) // made with perm less the umask
+
+	f, err := createTemp(file, perm)
 	if err != nil {
 		return err
 	}
 	tmp := f.Name()
 	_, err = f.Write(data)
 	err = errors.Join(err, f.Close())
+
 	if fi, statErr := os.Stat(file); err == nil && statErr == nil {
 		err = os.Chmod(tmp, fi.Mode().Perm()&perm)
 	}

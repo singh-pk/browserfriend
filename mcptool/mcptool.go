@@ -1,6 +1,6 @@
 // Package mcptool is one MCP tool over many functions: it runs a model's short JavaScript program
-// (through codemode) that calls the functions as <Global>.<name>({...}). Each function is registered
-// with its catalog line, description and input schema; calls are checked against the schema, and no
+// (through codemode) that calls the functions as <Global>.<name>({...}). Each Func is registered with
+// its catalog line, description and input schema; calls are checked against the schema, and no
 // handler can crash the server.
 package mcptool
 
@@ -22,7 +22,7 @@ import (
 // S is a JSON Schema fragment.
 type S = map[string]any
 
-// Func is one function as the model sees it.
+// Func is one function the model can call, as it sees it.
 type Func struct {
 	Name    string // e.g. snapshot: lowercase letters, digits and _
 	Summary string // one line for the catalog
@@ -41,20 +41,21 @@ type Config struct {
 	Events func() []any
 }
 
+// function is a registered Func: its resolved schema and its handler.
 type function struct {
 	Func
 	valid *jsonschema.Resolved
 	run   func(ctx context.Context, args json.RawMessage) *mcp.CallToolResult
 }
 
-// Tool is the registered functions and the tool over them.
+// Tool is the MCP tool over the registered functions.
 type Tool struct {
 	cfg   Config
 	funcs map[string]*function
 }
 
-// New is an empty tool for cfg. Global (a function-like name), Example, Limits and Worker are
-// required.
+// New is a tool for cfg with no functions yet. Global (a function-like name), Example, Limits and
+// Worker are required.
 func New(cfg Config) *Tool {
 	l := cfg.Limits
 	if !validName(cfg.Global) || cfg.Example == "" || l.Time <= 0 || l.Calls <= 0 || l.Result <= 0 || l.Parallel <= 0 || cfg.Worker.Start == nil {
@@ -71,8 +72,8 @@ func (f failure) Error() string { return string(f) }
 // Shown is an error whose message the model reads as it is, with no "Error: " before it.
 func Shown(msg string) error { return failure(msg) }
 
-// ok is data as compact JSON (every byte is read by the model), or a string as its own text.
-func (s *Tool) ok(data any) *mcp.CallToolResult {
+// ok is data as compact JSON (the model reads every byte), or a string as its own text.
+func ok(data any) *mcp.CallToolResult {
 	text, isString := data.(string)
 	if !isString {
 		text = compactJSON(data)
@@ -80,7 +81,7 @@ func (s *Tool) ok(data any) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}
 }
 
-func (s *Tool) fail(msg string) *mcp.CallToolResult {
+func fail(msg string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: msg}}, IsError: true}
 }
 
@@ -106,34 +107,33 @@ func Text(res *mcp.CallToolResult) string {
 }
 
 // Add registers a function. Its arguments decode into In; a handler's panic fails the call.
-func Add[In any](s *Tool, t Func, fn func(ctx context.Context, in In) (any, error)) {
-	if !validName(t.Name) {
-		panic(fmt.Sprintf("mcptool.Add: %q is not a function name (lowercase letters, digits and _)", t.Name))
+func Add[In any](t *Tool, def Func, handle func(ctx context.Context, in In) (any, error)) {
+	if !validName(def.Name) {
+		panic(fmt.Sprintf("mcptool.Add: %q is not a function name (lowercase letters, digits and _)", def.Name))
 	}
-	if _, dup := s.funcs[t.Name]; dup {
-		panic(fmt.Sprintf("mcptool.Add: %s registered twice", t.Name))
+	if _, dup := t.funcs[def.Name]; dup {
+		panic(fmt.Sprintf("mcptool.Add: %s registered twice", def.Name))
 	}
-	run := func(ctx context.Context, in In) (res *mcp.CallToolResult) {
+
+	run := func(ctx context.Context, args json.RawMessage) (res *mcp.CallToolResult) {
 		defer func() {
 			if r := recover(); r != nil {
-				res = s.fail(fmt.Sprintf("Error: %v", r))
+				res = fail(fmt.Sprintf("Error: %v", r))
 			}
 		}()
-		data, err := fn(ctx, in)
-		if err != nil {
-			return s.fail(errText(err))
-		}
-		return s.ok(data)
-	}
-	s.funcs[t.Name] = &function{Func: t, valid: resolve(t.Name, t.Schema), run: func(ctx context.Context, args json.RawMessage) *mcp.CallToolResult {
 		var in In
 		if len(args) > 0 && string(args) != "null" {
 			if err := json.Unmarshal(args, &in); err != nil {
-				return s.fail("arguments for " + t.Name + ": " + err.Error())
+				return fail("arguments for " + def.Name + ": " + err.Error())
 			}
 		}
-		return run(ctx, in)
-	}}
+		data, err := handle(ctx, in)
+		if err != nil {
+			return fail(errText(err))
+		}
+		return ok(data)
+	}
+	t.funcs[def.Name] = &function{Func: def, valid: resolve(def.Name, def.Schema), run: run}
 }
 
 // errText is a handler's error as the model reads it.
@@ -146,34 +146,34 @@ func errText(err error) string {
 }
 
 // lookup is the registered function the model names (with the global before it or not), or nil.
-func (s *Tool) lookup(name string) *function {
-	return s.funcs[s.short(name)]
+func (t *Tool) lookup(name string) *function {
+	return t.funcs[t.short(name)]
 }
 
-func (s *Tool) short(name string) string { return strings.TrimPrefix(name, s.cfg.Global+".") }
+func (t *Tool) short(name string) string { return strings.TrimPrefix(name, t.cfg.Global+".") }
 
 // names are the registered functions, sorted.
-func (s *Tool) names() []string { return slices.Sorted(maps.Keys(s.funcs)) }
+func (t *Tool) names() []string { return slices.Sorted(maps.Keys(t.funcs)) }
 
 // call runs the function the model names on args, checked against its schema first.
-func (s *Tool) call(ctx context.Context, name string, args json.RawMessage) *mcp.CallToolResult {
-	t := s.lookup(name)
-	if t == nil {
-		return s.fail(s.unknown(name).Error())
+func (t *Tool) call(ctx context.Context, name string, args json.RawMessage) *mcp.CallToolResult {
+	f := t.lookup(name)
+	if f == nil {
+		return fail(t.unknown(name).Error())
 	}
-	args, err := t.check(args, s)
+	args, err := t.check(f, args)
 	if err != nil {
-		return s.fail(err.Error())
+		return fail(err.Error())
 	}
-	return t.run(ctx, args)
+	return f.run(ctx, args)
 }
 
 // withEvents adds the finished background work not yet announced to a result.
-func (s *Tool) withEvents(res *mcp.CallToolResult) *mcp.CallToolResult {
-	if s.cfg.Events == nil {
+func (t *Tool) withEvents(res *mcp.CallToolResult) *mcp.CallToolResult {
+	if t.cfg.Events == nil {
 		return res
 	}
-	if ev := s.cfg.Events(); len(ev) > 0 {
+	if ev := t.cfg.Events(); len(ev) > 0 {
 		res.Content = append(res.Content, &mcp.TextContent{Text: compactJSON(map[string]any{"events": ev})})
 	}
 	return res

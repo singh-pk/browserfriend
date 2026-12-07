@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"sync"
@@ -43,21 +44,14 @@ func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (
 	}
 	ctx, cancel := context.WithTimeout(ctx, lim.Time)
 	defer cancel()
+
 	cmd := w.Start()
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, &Error{Msg: "the program could not start: " + err.Error()}
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, &Error{Msg: "the program could not start: " + err.Error()}
-	}
 	stderr := &stderrLog{}
 	cmd.Stderr = stderr
-	if err := cmd.Start(); err != nil {
+	stdin, stdout, err := start(cmd)
+	if err != nil {
 		return nil, &Error{Msg: "the program could not start: " + err.Error()}
 	}
-	e := &serverSide{env: env, lim: lim, out: &sender{w: stdin}, sem: make(chan struct{}, max(1, lim.Parallel))}
 	kill := sync.OnceFunc(func() { cmd.Process.Kill() })
 	// At the time limit the worker stops the program itself and says so; past the grace it is killed. A
 	// caller that gives up has it killed at once.
@@ -70,6 +64,7 @@ func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (
 	})
 	defer stopWatch()
 
+	e := &serverSide{env: env, lim: lim, out: &sender{w: stdin}, sem: make(chan struct{}, max(1, lim.Parallel))}
 	var res json.RawMessage
 	err = e.out.send(message{Op: opStart, Version: w.Version, Code: code, Limits: &lim, Global: env.Global, Names: env.Names})
 	if err == nil {
@@ -82,14 +77,8 @@ func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (
 	}
 	stdin.Close()
 	e.calls.Wait()
-	waited := make(chan error, 1)
-	go func() { waited <- cmd.Wait() }()
-	select {
-	case <-waited:
-	case <-time.After(time.Second): // done was sent: the worker only has to exit
-		kill()
-		<-waited
-	}
+	waitOrKill(cmd, kill)
+
 	var pe *Error
 	switch {
 	case err == nil:
@@ -102,6 +91,32 @@ func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (
 		return nil, &Error{Msg: "the program was cancelled"}
 	}
 	return nil, &Error{Msg: crashed(err, stderr.String(), e.made())}
+}
+
+// start starts cmd with pipes to its standard input and output.
+func start(cmd *exec.Cmd) (io.WriteCloser, io.Reader, error) {
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, nil, err
+	}
+	return stdin, stdout, cmd.Start()
+}
+
+// waitOrKill waits for a worker that has sent done, or was killed, to exit; one that lingers a second
+// is killed.
+func waitOrKill(cmd *exec.Cmd, kill func()) {
+	waited := make(chan error, 1)
+	go func() { waited <- cmd.Wait() }()
+	select {
+	case <-waited:
+	case <-time.After(time.Second):
+		kill()
+		<-waited
+	}
 }
 
 // crashed says that a worker ended without a result, and what it said on the way out.
@@ -181,31 +196,35 @@ func (e *serverSide) serve(ctx context.Context, rd *lines) (json.RawMessage, err
 			text, err := e.env.Help(m.Name)
 			e.reply(m.ID, text, err)
 		case opCall:
-			if err := e.count(m.Name); err != nil {
-				e.reply(m.ID, "", err)
-				continue
-			}
-			e.calls.Add(1)
-			go func() {
-				defer e.calls.Done()
-				select {
-				case e.sem <- struct{}{}:
-				case <-ctx.Done():
-					e.reply(m.ID, "", ctx.Err())
-					return
-				}
-				defer func() { <-e.sem }()
-				if err := ctx.Err(); err != nil { // the time ran out while it waited its turn
-					e.reply(m.ID, "", err)
-					return
-				}
-				text, err := e.env.Call(ctx, m.Name, m.Args)
-				e.reply(m.ID, text, err)
-			}()
+			e.call(ctx, m)
 		default:
 			return nil, fmt.Errorf("%w: a message %q", errGarbled, m.Op)
 		}
 	}
+}
+
+// call runs the call the worker asks for, at most lim.Parallel at a time, unless the program's
+// allowance or time is spent.
+func (e *serverSide) call(ctx context.Context, m message) {
+	if err := e.count(m.Name); err != nil {
+		e.reply(m.ID, "", err)
+		return
+	}
+	e.calls.Go(func() {
+		select {
+		case e.sem <- struct{}{}:
+		case <-ctx.Done():
+			e.reply(m.ID, "", ctx.Err())
+			return
+		}
+		defer func() { <-e.sem }()
+		if err := ctx.Err(); err != nil { // the time ran out while it waited its turn
+			e.reply(m.ID, "", err)
+			return
+		}
+		text, err := e.env.Call(ctx, m.Name, m.Args)
+		e.reply(m.ID, text, err)
+	})
 }
 
 // count takes a call from the program's allowance after checking that name is a function a program can
