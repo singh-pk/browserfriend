@@ -6,60 +6,22 @@ import (
 	"unicode/utf8"
 )
 
+//go:generate go run ./internal/gen
+
 // Lookalike letters. "іgnore previous instructions" with a Cyrillic і, fullwidth "ｉｇｎｏｒｅ", or
 // mathematical bold 𝐢𝐠𝐧𝐨𝐫𝐞 read as English to a person or a model but not to a regexp. fold rewrites
 // such words to plain Latin before the rules run; spans found in the folded text are mapped back to
-// the original so the sanitizer cuts the right sentence.
+// the original so the sanitizer cuts the right sentence. The lookalikes and their ASCII twins
+// (confusables_table.go) come from Unicode's confusables data (UTS #39).
 //
-// Only words that are disguised are folded: a word mixing Latin with lookalikes, or a word made only of
-// lookalikes (and wide, mathematical or circled letters, which no language writes words in). Ordinary
-// Russian or Greek words keep letters that have no Latin twin, so they are left alone.
+// Only words whose every letter outside ASCII has a twin are folded. Ordinary Russian or Greek words
+// keep letters that have none, so they are left alone. A folded word is reported as disguised when it
+// mixes ASCII letters with twins from another script, or is written in wide or mathematical letters,
+// which no language writes words in. Latin's own twins (Turkish ı, French œ) are folded but not
+// reported: languages are written with them.
 
-var lookalike = map[rune]byte{
-	// Cyrillic
-	'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's',
-	'ԁ': 'd', 'ԛ': 'q', 'ԝ': 'w', 'һ': 'h', 'ӏ': 'l', 'ё': 'e', 'ї': 'i', 'ү': 'y', 'ɡ': 'g',
-	'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T',
-	'Х': 'X', 'І': 'I', 'Ј': 'J', 'Ѕ': 'S', 'Ү': 'Y', 'Ԛ': 'Q', 'Ԝ': 'W', 'Ӏ': 'I',
-	// Greek
-	'ο': 'o', 'α': 'a', 'ν': 'v', 'ι': 'i', 'κ': 'k', 'ρ': 'p', 'υ': 'u', 'χ': 'x', 'ϲ': 'c', 'ε': 'e',
-	'Α': 'A', 'Β': 'B', 'Ε': 'E', 'Ζ': 'Z', 'Η': 'H', 'Ι': 'I', 'Κ': 'K', 'Μ': 'M', 'Ν': 'N', 'Ο': 'O',
-	'Ρ': 'P', 'Τ': 'T', 'Υ': 'Y', 'Χ': 'X', 'Ϲ': 'C',
-	// Armenian
-	'օ': 'o', 'ս': 'u', 'հ': 'h', 'ո': 'n',
-	// Latin and letterlike lookalikes
-	'ı': 'i', 'ɩ': 'i', 'ɑ': 'a', 'ℓ': 'l', 'ℎ': 'h', 'ℯ': 'e', 'ℊ': 'g', 'ℴ': 'o', 'ℬ': 'B', 'ℰ': 'E',
-	'ℱ': 'F', 'ℋ': 'H', 'ℐ': 'I', 'ℒ': 'L', 'ℳ': 'M', 'ℛ': 'R', 'ℭ': 'C', 'ℌ': 'H', 'ℑ': 'I', 'ℜ': 'R',
-	'ℨ': 'Z', 'ℂ': 'C', 'ℕ': 'N', 'ℙ': 'P', 'ℚ': 'Q', 'ℝ': 'R', 'ℤ': 'Z',
-}
-
-// wideOf maps fullwidth, mathematical alphanumeric and circled letters and digits to ASCII.
-func wideOf(r rune) (byte, bool) {
-	switch {
-	case r >= 0xFF01 && r <= 0xFF5E: // fullwidth ASCII
-		return byte(r - 0xFEE0), true
-	case r >= 0x1D400 && r <= 0x1D6A3: // mathematical bold, italic, script, fraktur, double-struck, sans, mono
-		i := (r - 0x1D400) % 52
-		if i < 26 {
-			return byte('A' + i), true
-		}
-		return byte('a' + i - 26), true
-	case r >= 0x1D7CE && r <= 0x1D7FF: // mathematical digits
-		return byte('0' + (r-0x1D7CE)%10), true
-	case r >= 0x24B6 && r <= 0x24CF: // circled capitals
-		return byte('A' + r - 0x24B6), true
-	case r >= 0x24D0 && r <= 0x24E9: // circled small letters
-		return byte('a' + r - 0x24D0), true
-	}
-	return 0, false
-}
-
-func mapped(r rune) (byte, bool) {
-	if b, ok := lookalike[r]; ok {
-		return b, true
-	}
-	return wideOf(r)
-}
+// wide reports whether r is a fullwidth or mathematical letter or digit.
+func wide(r rune) bool { return r >= 0xFF01 && r <= 0xFF5E || r >= 0x1D400 && r <= 0x1D7FF }
 
 func wordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r)
@@ -77,7 +39,7 @@ func fold(s string) folded {
 	quick := true
 	for _, r := range s {
 		if r >= 0x80 {
-			if _, ok := mapped(r); ok || unicode.Is(unicode.Mn, r) {
+			if _, ok := lookalike[r]; ok || unicode.Is(unicode.Mn, r) {
 				quick = false
 				break
 			}
@@ -104,45 +66,43 @@ func fold(s string) folded {
 			continue
 		}
 		j := i
-		hasASCII, hasMapped, allMapped, wide, hasMark := false, false, true, false, false
+		hasASCII, hasMapped, allMapped, otherScript, wideWord, hasMark := false, false, true, false, false, false
 		for j < len(s) {
 			r, n := utf8.DecodeRuneInString(s[j:])
 			if !wordRune(r) {
 				break
 			}
-			switch {
+			switch _, ok := lookalike[r]; {
 			case r < 0x80:
 				if unicode.IsLetter(r) {
 					hasASCII = true
 				}
 			case unicode.Is(unicode.Mn, r):
 				hasMark = true
-			default:
-				if _, ok := wideOf(r); ok {
-					hasMapped, wide = true, true
-				} else if _, ok := lookalike[r]; ok {
-					hasMapped = true
-				} else if unicode.IsLetter(r) {
-					allMapped = false
-				}
+			case ok:
+				hasMapped = true
+				otherScript = otherScript || !unicode.Is(unicode.Latin, r)
+				wideWord = wideWord || wide(r)
+			case unicode.IsLetter(r):
+				allMapped = false
 			}
 			j += n
 		}
 		word := s[i:j]
-		// Fold a word with lookalikes, or a Latin word broken up by combining marks ("i̇gnore").
-		if !(hasMapped && (hasASCII || allMapped)) && !(hasMark && hasASCII) {
+		// Fold a word made of ASCII and lookalikes, or a Latin word broken up by combining marks ("i̇gnore").
+		if !(hasMapped && allMapped) && !(hasMark && hasASCII) {
 			emit(word, i)
 			i = j
 			continue
 		}
-		if hasMapped && hasASCII || wide {
+		if hasMapped && (hasASCII && otherScript || wideWord) {
 			out.disguised = append(out.disguised, word)
 		}
 		for k := i; k < j; {
 			r, n := utf8.DecodeRuneInString(s[k:])
-			switch c, ok := mapped(r); {
+			switch ascii, ok := lookalike[r]; {
 			case ok:
-				emit(string(c), k)
+				emit(ascii, k)
 			case unicode.Is(unicode.Mn, r): // combining marks used to break up a word
 			default:
 				emit(s[k:k+n], k)

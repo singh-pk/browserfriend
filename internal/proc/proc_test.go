@@ -1,6 +1,8 @@
 package proc
 
 import (
+	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -8,10 +10,27 @@ import (
 	"testing"
 )
 
+// standIn makes the test binary a stand-in browser: it waits for its stdin to close, its arguments
+// whatever stand gave it.
+const standIn = "PROC_TEST_STAND_IN"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(standIn) != "" {
+		io.Copy(io.Discard, os.Stdin)
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
 // stand starts a process of the test's own whose arguments name a profile, as a browser on it would.
 func stand(t *testing.T, args ...string) int {
 	t.Helper()
-	cmd := exec.Command("/bin/sh", append([]string{"-c", "read x", "sh"}, args...)...)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, args...)
+	cmd.Env = append(os.Environ(), standIn+"=1")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -27,9 +46,6 @@ func stand(t *testing.T, args ...string) int {
 // argument read whole.
 func TestOnTellsProfilesApart(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("no process lookup on Windows")
-	}
 	base := t.TempDir()
 	acct, acct2 := filepath.Join(base, "acct"), filepath.Join(base, "acct 2")
 	p1 := stand(t, "--user-data-dir="+acct, "--no-first-run")
@@ -72,6 +88,7 @@ func TestNames(t *testing.T) {
 		{"--user-data-dir=/p/acct-2", false},
 		{"--other", false},
 		{"a=/p/acct", false},
+		{`--crash-dir=/p/acct\Crashpad`, runtime.GOOS == "windows"}, // a backslash separates only on Windows
 	} {
 		if got := names(c.arg, "/p/acct"); got != c.want {
 			t.Errorf("names(%q) = %v", c.arg, got)

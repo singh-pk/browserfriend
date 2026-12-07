@@ -1,6 +1,8 @@
-//go:build !darwin && !linux
+//go:build !darwin && !linux && !windows
 
 package proc
 
-// Args is not available here (Windows: Chrome's lockfile tells whether a profile is in use).
+// Args is not available here.
 func Args(int) ([]string, bool, error) { return nil, false, ErrNoLookup }
+
+func candidates(string) []int { return nil }
