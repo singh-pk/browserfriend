@@ -1,0 +1,82 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync/atomic"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// A client starts the plugin's launch.js (../../plugin): it downloads the pinned binary once, checks its hash, and the server
+// answers over stdio. A binary whose hash differs is never run or kept.
+func TestLaunch(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "browserfriend")
+	if b, err := exec.Command("go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v %s", err, b)
+	}
+	bin, _ := os.ReadFile(exe)
+	sum := sha256.Sum256(bin)
+	arch := map[string]string{"amd64": "amd64", "arm64": "arm64"}[runtime.GOARCH]
+	platform, ext := runtime.GOOS+"-"+arch, map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
+	var gets atomic.Int32
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gets.Add(1)
+		switch r.URL.Path {
+		case "/good/browserfriend-" + platform + ext:
+			w.Write(bin)
+		case "/tampered/browserfriend-" + platform + ext:
+			w.Write(append([]byte("tampered"), bin...))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer site.Close()
+
+	launch := func(version, from string) (*mcp.ClientSession, error) {
+		plug := t.TempDir()
+		js, _ := os.ReadFile("../../plugin/launch.js")
+		os.WriteFile(filepath.Join(plug, "launch.js"), js, 0o644)
+		rel, _ := json.Marshal(map[string]any{"version": version, "url": site.URL + "/" + from + "/", "sha256": map[string]string{platform: hex.EncodeToString(sum[:])}})
+		os.WriteFile(filepath.Join(plug, "release.json"), rel, 0o644)
+		home := filepath.Join(dir, "home")
+		cmd := exec.Command(node, filepath.Join(plug, "launch.js"), "--home", filepath.Join(home, "bf"))
+		cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "BF_BIN=")
+		cmd.Stderr = t.Output()
+		return mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), &mcp.CommandTransport{Command: cmd}, nil)
+	}
+
+	for i := range 2 { // the second start uses the kept binary
+		cs, err := launch("v9.9.9", "good")
+		if err != nil {
+			t.Fatalf("start %d: %v", i, err)
+		}
+		tools, err := cs.ListTools(t.Context(), nil)
+		if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "bf" {
+			t.Fatalf("tools: %v %v", tools, err)
+		}
+		cs.Close()
+	}
+	if n := gets.Load(); n != 1 {
+		t.Errorf("downloads: %d, want 1", n)
+	}
+	if _, err := launch("v9.9.8", "tampered"); err == nil || gets.Load() != 2 {
+		t.Fatalf("a tampered binary ran (or was never fetched): %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "home", ".browserfriend", "bin", "v9.9.8")); !os.IsNotExist(err) {
+		t.Errorf("a tampered binary was kept: %v", err)
+	}
+}

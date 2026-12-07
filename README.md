@@ -9,11 +9,24 @@ An MCP server that lets AI agents use a real Chrome the way a person does, in fe
 
 ## Install
 
+As a plugin (needs Node, which runs the small launcher):
+
+```sh
+# Claude Code
+/plugin install browserfriend --marketplace singh-pk/browserfriend
+
+# Codex
+codex plugin marketplace add singh-pk/browserfriend
+codex plugin add browserfriend@browserfriend
+```
+
+On first start the plugin downloads the binary for your platform from this repo's release. It checks the binary against the SHA-256 pinned in `plugin/release.json` and won't run it if they differ. The binary is kept in `~/.browserfriend/bin/`. Set `BF_BIN` to run a binary of your own instead.
+
+Without the plugin, with Go:
+
 ```sh
 go install github.com/singh-pk/browserfriend/cmd/browserfriend@latest
-
-claude mcp add browserfriend -- browserfriend   # Claude Code
-codex mcp add browserfriend -- browserfriend    # Codex
+claude mcp add browserfriend -- browserfriend   # or: codex mcp add browserfriend -- browserfriend
 ```
 
 Any MCP client can run `browserfriend` over stdio. `--home DIR` puts the profile and settings somewhere other than `~/.browserfriend`.
@@ -56,6 +69,6 @@ Everything below is optional. Put any part of it in `~/.browserfriend/settings.j
 
 ## Develop
 
-The project uses [mise](https://mise.jdx.dev). `mise run test` runs the unit tests. `mise run chrome` runs the tests that drive a real headless Chrome. `mise run check` runs everything CI runs, plus the race detector.
+The project uses [mise](https://mise.jdx.dev). `mise run test` runs the unit tests. `mise run chrome` runs the tests that drive a real headless Chrome. `mise run check` runs everything CI runs, plus the race detector. A release is the `release` workflow: it builds every platform, pins the hashes into the plugin, then tags and publishes.
 
 Licensed under [Apache-2.0](LICENSE).

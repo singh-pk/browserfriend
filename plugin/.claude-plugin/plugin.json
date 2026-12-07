@@ -1,0 +1,24 @@
+{
+  "name": "browserfriend",
+  "version": "0.0.0",
+  "description": "Lets AI agents use a real Chrome the way a person does, in few tokens: one tool that runs short programs, human-paced input, and a guard against prompt injection.",
+  "author": {
+    "name": "singh-pk"
+  },
+  "homepage": "https://github.com/singh-pk/browserfriend",
+  "repository": "https://github.com/singh-pk/browserfriend",
+  "license": "Apache-2.0",
+  "keywords": [
+    "browser",
+    "chrome",
+    "mcp",
+    "automation",
+    "web"
+  ],
+  "network": {
+    "hosts": [
+      "github.com",
+      "*.githubusercontent.com"
+    ]
+  }
+}

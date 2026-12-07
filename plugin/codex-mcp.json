@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "browserfriend": { "command": "node", "args": ["./launch.js"], "cwd": "." }
+  }
+}

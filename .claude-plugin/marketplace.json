@@ -1,0 +1,14 @@
+{
+  "name": "browserfriend",
+  "owner": {
+    "name": "singh-pk"
+  },
+  "description": "browserfriend: a real Chrome for AI agents, in few tokens.",
+  "plugins": [
+    {
+      "name": "browserfriend",
+      "source": "./plugin",
+      "description": "Lets AI agents use a real Chrome the way a person does, in few tokens: one tool that runs short programs, human-paced input, and a guard against prompt injection."
+    }
+  ]
+}

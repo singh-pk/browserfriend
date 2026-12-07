@@ -46,6 +46,7 @@ func main() {
 	par := flag.Int("parallel", 3, "runs at once")
 	model := flag.String("model", "sonnet", "model")
 	out := flag.String("out", "bench/out/agent", "output folder")
+	pace := flag.Float64("pace", 1, "browserfriend's timing.pace (0: no humanized pauses)")
 	flag.Parse()
 	os.MkdirAll(*out, 0o755)
 	bin, err := filepath.Abs(filepath.Join(*out, "browserfriend"))
@@ -91,7 +92,7 @@ func main() {
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			r := runOne(j.config, j.t, j.run, *model, bin, headless)
+			r := runOne(j.config, j.t, j.run, *model, bin, headless, *pace)
 			b, _ := json.Marshal(r)
 			mu.Lock()
 			f.Write(append(b, '\n'))
@@ -105,7 +106,7 @@ func main() {
 }
 
 // mcpConfig is the MCP configuration for one run, and the tool name prefix its server's tools get.
-func mcpConfig(config, home, bin, headless string) (map[string]any, error) {
+func mcpConfig(config, home, bin, headless string, pace float64) (map[string]any, error) {
 	switch config {
 	case "playwright":
 		return map[string]any{"pw": map[string]any{"command": "npx", "args": []string{"-y", "@playwright/mcp@latest", "--headless", "--isolated", "--executable-path", browser.Find(browser.Config{})}}}, nil
@@ -118,21 +119,21 @@ func mcpConfig(config, home, bin, headless string) (map[string]any, error) {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
-	set, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": headless}})
+	set, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": headless}, "timing": map[string]any{"pace": pace}})
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), set, 0o600); err != nil {
 		return nil, err
 	}
 	return map[string]any{"bf": map[string]any{"command": bin, "args": []string{"--home", home}}}, nil
 }
 
-func runOne(config string, t task, run int, model, bin, headless string) result {
+func runOne(config string, t task, run int, model, bin, headless string, pace float64) result {
 	r := result{Config: config, Task: t.Name, Run: run}
 	st := newSite()
 	srv := httptest.NewServer(st)
 	defer srv.Close()
 	home, _ := os.MkdirTemp("", "bf-agent-")
 	defer os.RemoveAll(home)
-	servers, err := mcpConfig(config, home, bin, headless)
+	servers, err := mcpConfig(config, home, bin, headless, pace)
 	if err != nil {
 		r.Why = err.Error()
 		return r

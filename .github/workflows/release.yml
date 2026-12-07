@@ -1,0 +1,51 @@
+name: release
+# Builds every platform's binary, pins their SHA-256 hashes into the plugin (plugin/release.json, which
+# launch.js checks before running a download), sets the plugin's version, commits and tags that, and
+# publishes the binaries as the tag's release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v, e.g. 0.1.0"
+        required: true
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      V: v${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - name: build
+        run: |
+          set -eu
+          echo "$V" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+          mkdir dist
+          for p in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            os=${p%/*} arch=${p#*/} ext=$([ "$os" = windows ] && echo .exe || true)
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$V" \
+              -o "dist/browserfriend-$os-$arch$ext" ./cmd/browserfriend
+          done
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: pin the release in the plugin
+        run: |
+          set -eu
+          jq -n --arg v "$V" --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$V/" --rawfile sums dist/SHA256SUMS '
+            {version: $v, url: $url, sha256: ($sums | split("\n") | map(select(. != "") | split("  ")
+              | {key: (.[1] | sub("^browserfriend-"; "") | sub("\\.exe$"; "")), value: .[0]}) | from_entries)}' > plugin/release.json
+          for f in plugin/.claude-plugin/plugin.json plugin/.codex-plugin/plugin.json; do
+            jq --arg v "${V#v}" '.version = $v' "$f" > "$f.new" && mv "$f.new" "$f"
+          done
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -am "release $V"
+          git tag "$V"
+          git push origin HEAD "$V"
+      - run: gh release create "$V" dist/* --generate-notes --title "$V"
