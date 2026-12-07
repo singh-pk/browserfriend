@@ -30,6 +30,12 @@ var lib = strings.ReplaceAll(strings.ReplaceAll(`const PG = window.__bfPage || (
     // target hit() checks.
     cssRect(css, nth, match) { const el = [...document.querySelectorAll(css)].filter(COUNTED).filter(e => !match || match(e))[nth];
       if (!el) return null; window.__bfTarget = el; const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, innerWidth, innerHeight]; },
+    // ref: an element's ref, the same for as long as the document lives; el: the element of a ref.
+    ref(el) { const S = window.__bfRefs || (window.__bfRefs = { all: [], ids: new WeakMap() }); let r = S.ids.get(el);
+      if (r === undefined) { r = S.all.push(new WeakRef(el)); S.ids.set(el, r); } return 'e' + r; },
+    el(ref) { const e = window.__bfRefs?.all[+String(ref).slice(1) - 1]?.deref(); return e && e.isConnected ? e : null; },
+    // refRect: the box of the element of a ref, kept as the target hit() checks.
+    refRect(ref) { const el = this.el(ref); if (!el) return null; window.__bfTarget = el; const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, innerWidth, innerHeight]; },
     // hit: whether a click at (x, y) lands on the element cssRect last measured, not on a cookie
     // banner, sticky footer or overlay drawn over it.
     hit(x, y) { const t = window.__bfTarget; if (!t) return true; let d = document, e = d.elementFromPoint(x, y);
@@ -160,6 +166,12 @@ func (d Driver) ClickCSS(ctx context.Context, css string, nth int) (bool, error)
 // the isolated world and is the caller's own code: values in it must be quoted (cdp.JS).
 func (d Driver) ClickWhere(ctx context.Context, css, match string) (bool, error) {
 	return d.click(ctx, css, "(() => { "+lib+"const match = ("+match+"\n); return PG.cssRect("+cdp.JS(css)+", 0, match); })()")
+}
+
+// ClickRef clicks the element a snapshot named ref (e12) like ClickCSS; false when the document no
+// longer has it.
+func (d Driver) ClickRef(ctx context.Context, ref string) (bool, error) {
+	return d.click(ctx, ref, js("refRect", ref))
 }
 
 // click clicks the element rect, a script measuring it, finds.

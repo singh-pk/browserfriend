@@ -491,3 +491,25 @@ func (b *Browser) Tab(ctx context.Context, tabID string) (*Tab, error) {
 	}
 	return tab, nil
 }
+
+// Back goes one step back in the tab's history, as the browser's back button does, and waits for the
+// page to settle. It fails when there is no page to go back to.
+func (t *Tab) Back(ctx context.Context) error {
+	var hist struct {
+		CurrentIndex int `json:"currentIndex"`
+		Entries      []struct {
+			ID int `json:"id"`
+		} `json:"entries"`
+	}
+	if err := t.Call(ctx, "Page.getNavigationHistory", nil, &hist); err != nil {
+		return err
+	}
+	if hist.CurrentIndex < 1 || hist.CurrentIndex >= len(hist.Entries) {
+		return errors.New("there is no page to go back to")
+	}
+	if err := t.Call(ctx, "Page.navigateToHistoryEntry", map[string]any{"entryId": hist.Entries[hist.CurrentIndex-1].ID}, nil); err != nil {
+		return err
+	}
+	t.Settle(ctx, 500*time.Millisecond)
+	return nil
+}

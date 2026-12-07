@@ -2,6 +2,7 @@ package mcpsurface
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,8 +15,8 @@ import (
 	"github.com/singh-pk/browserfriend/codemode"
 )
 
-// Register adds the two tools to m, each with the catalog of its functions in its description. Register
-// after every function is added.
+// Register adds the two tools to m, each with the catalog of its functions in its description (the
+// action tool only when there are actions). Register after every function is added.
 func (s *Surface) Register(m *mcp.Server) {
 	g := s.cfg.Global
 	mcp.AddTool(m, &mcp.Tool{Name: g, Description: s.describe(s.cfg.CodeIntro, Code),
@@ -25,6 +26,9 @@ func (s *Surface) Register(m *mcp.Server) {
 		func(ctx context.Context, _ *mcp.CallToolRequest, in codeIn) (*mcp.CallToolResult, any, error) {
 			return s.withEvents(s.RunProgram(ctx, in.Code)), nil, nil
 		})
+	if len(s.Names(Act)) == 0 {
+		return
+	}
 	mcp.AddTool(m, &mcp.Tool{Name: g + "_act", Description: s.describe(s.cfg.ActIntro, Act),
 		InputSchema: S{"type": "object", "required": []string{"tool"}, "properties": S{
 			"tool": S{"type": "string", "description": "The action's name, e.g. " + s.cfg.ActExample + "."},
@@ -146,5 +150,60 @@ func plain(out json.RawMessage) any {
 	if len(out) > 0 && out[0] == '"' && json.Unmarshal(out, &text) == nil {
 		return text
 	}
+	if t, ok := table(out); ok {
+		return t
+	}
 	return out
+}
+
+// table is out as CSV (a header, then a row each) when it is a list of two or more objects with the
+// same keys and only strings, numbers, booleans or nulls for values: about 40% fewer tokens than JSON.
+func table(out json.RawMessage) (string, bool) {
+	var rows []map[string]any
+	if len(out) == 0 || out[0] != '[' || json.Unmarshal(out, &rows) != nil || len(rows) < 2 {
+		return "", false
+	}
+	keys := orderedKeys(out)
+	var b strings.Builder
+	w := csv.NewWriter(&b)
+	w.Write(keys)
+	for _, r := range rows {
+		if len(r) != len(keys) {
+			return "", false
+		}
+		rec := make([]string, len(keys))
+		for i, k := range keys {
+			v, ok := r[k]
+			if !ok {
+				return "", false
+			}
+			switch x := v.(type) {
+			case nil:
+			case string:
+				rec[i] = x
+			case float64, bool:
+				rec[i] = fmt.Sprint(x)
+			default:
+				return "", false
+			}
+		}
+		w.Write(rec)
+	}
+	w.Flush()
+	return b.String(), true
+}
+
+// orderedKeys are the keys of the first object in the JSON list out, in the order the program wrote them.
+func orderedKeys(out json.RawMessage) []string {
+	d := json.NewDecoder(strings.NewReader(string(out)))
+	d.Token() // [
+	d.Token() // {
+	var keys []string
+	for d.More() {
+		k, _ := d.Token()
+		keys = append(keys, k.(string))
+		var skip json.RawMessage
+		d.Decode(&skip)
+	}
+	return keys
 }
