@@ -11,6 +11,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"syscall"
+	"time"
 )
 
 // MkdirAll makes dir and its parents with perm, refusing a relative path: one would be made in the
@@ -43,12 +46,25 @@ func WriteAtomic(file string, data []byte, perm os.FileMode) error {
 		err = os.Chmod(tmp, fi.Mode().Perm()&perm)
 	}
 	if err == nil {
-		err = os.Rename(tmp, file)
+		err = rename(tmp, file)
 	}
 	if err != nil {
 		os.Remove(tmp)
 	}
 	return err
+}
+
+// rename is os.Rename, tried again for up to half a second on Windows, where replacing a file fails
+// while another writer is replacing it or a reader has it open (access denied, sharing violation).
+func rename(from, to string) error {
+	for wait := time.Millisecond; ; wait *= 2 {
+		err := os.Rename(from, to)
+		if err == nil || runtime.GOOS != "windows" || wait > 256*time.Millisecond ||
+			!errors.Is(err, fs.ErrPermission) && !errors.Is(err, syscall.Errno(32)) { // ERROR_SHARING_VIOLATION
+			return err
+		}
+		time.Sleep(wait)
+	}
 }
 
 // createTemp makes a new file beside file with perm (less the umask, unlike os.CreateTemp's 0600).
