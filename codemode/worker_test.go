@@ -53,7 +53,7 @@ func exited(t *testing.T, cmd *exec.Cmd, within time.Duration) int {
 	}
 }
 
-// A worker whose engine is gone (the pipe closed) exits soon after, even while its program is stuck
+// A worker whose server is gone (the pipe closed) exits soon after, even while its program is stuck
 // where nothing interrupts it.
 func TestWorkerExitsWhenTheEngineGoes(t *testing.T) {
 	t.Parallel()
@@ -67,12 +67,12 @@ func TestWorkerExitsWhenTheEngineGoes(t *testing.T) {
 	if took := time.Since(start); took < grace-100*time.Millisecond {
 		t.Errorf("exited %s after the pipe closed, before the grace (%s)", took, grace)
 	}
-	if !strings.Contains(stderr.String(), "the engine closed the pipe") {
+	if !strings.Contains(stderr.String(), "the server closed the pipe") {
 		t.Errorf("stderr: %s", stderr)
 	}
 }
 
-// A stuck worker exits by itself grace past its time limit, whatever its engine does.
+// A stuck worker exits by itself grace past its time limit, whatever its server does.
 func TestWorkerExitsPastItsTimeLimit(t *testing.T) {
 	t.Parallel()
 	l := Limits{Time: 300 * time.Millisecond, Calls: 10, Result: 1000, Parallel: 4}
@@ -89,7 +89,7 @@ func TestWorkerExitsPastItsTimeLimit(t *testing.T) {
 	}
 }
 
-// A worker binary of another version than the engine (the engine was updated while it serves) refuses
+// A worker binary of another version than the server (the server was updated while it serves) refuses
 // the program and says to restart.
 func TestWorkerRefusesAnotherVersion(t *testing.T) {
 	t.Parallel()
@@ -97,7 +97,7 @@ func TestWorkerRefusesAnotherVersion(t *testing.T) {
 	w := worker(t, WorkerCommand)
 	w.Version = "0.0.1-old"
 	_, err := Isolated(context.Background(), fakeEnv(&calls, &running, &peak), lim, `return rf.echo({})`, w)
-	if err == nil || !strings.Contains(err.Error(), "the engine was updated: restart the session") || calls.Load() != 0 {
+	if err == nil || !strings.Contains(err.Error(), "the server was updated: restart the session") || calls.Load() != 0 {
 		t.Errorf("%v, %d calls", err, calls.Load())
 	}
 }
@@ -111,7 +111,7 @@ func TestLimitsWireNames(t *testing.T) {
 	}
 }
 
-// Once the time is up, the engine runs none of the calls still waiting their turn in a batch.
+// Once the time is up, the server runs none of the calls still waiting their turn in a batch.
 func TestIsolatedNoCallsAfterTheTimeLimit(t *testing.T) {
 	t.Parallel()
 	var calls, running, peak, late atomic.Int32

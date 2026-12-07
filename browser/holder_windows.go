@@ -4,7 +4,7 @@ package browser
 
 import "errors"
 
-// exited is true on Windows: Chrome's lockfile (ProfileInUse) is held until the browser and its helpers
+// exited is true on Windows: Chrome's lockfile is held until the browser and its helpers
 // have ended.
 func exited(int, string) bool { return true }
 

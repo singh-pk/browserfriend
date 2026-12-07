@@ -144,7 +144,7 @@ func TestShowNeverTakesFocus(t *testing.T) {
 	}
 }
 
-// Input to a tab hidden behind another tab is not acknowledged; the engine gives up with ErrHidden
+// Input to a tab hidden behind another tab is not acknowledged; the server gives up with ErrHidden
 // instead of bringing the tab forward.
 func TestInputToHiddenTabFailsWithoutFocus(t *testing.T) {
 	t.Parallel()
@@ -217,30 +217,8 @@ func TestFrontRaisesForThePerson(t *testing.T) {
 	}
 }
 
-// A released tab (a parked form waiting for the person) stays open but no longer keeps the next page
-// out of its window.
-func TestReleaseFreesTheWindow(t *testing.T) {
-	t.Parallel()
-	f, _ := pageWorld(t)
-	b := connect(t, f)
-	parked, err := b.NewPage(ctxT(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.Release(parked.TargetID)
-	if _, err := b.NewPage(ctxT(t)); err != nil {
-		t.Fatal(err)
-	}
-	if p := f.calls("Target.createTarget")[1].Params; p["newWindow"] != nil || p["focus"] != false {
-		t.Errorf("after Release the next page should share the window: %v", p)
-	}
-	if len(f.calls("Target.closeTarget")) != 0 {
-		t.Error("Release closed the tab")
-	}
-}
-
-// Targets lists every target; Pages keeps the page tabs by id with their URLs.
-func TestTargetsAndPages(t *testing.T) {
+// Targets lists every target.
+func TestTargets(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, func(m fakeMsg) (reply, bool) {
 		if m.Method != "Target.getTargets" {
@@ -257,12 +235,8 @@ func TestTargetsAndPages(t *testing.T) {
 	if err != nil || len(ts) != 3 || ts[1] != (Target{ID: "W1", Type: "service_worker", URL: "https://a.example/sw.js"}) {
 		t.Fatalf("Targets = %+v, %v", ts, err)
 	}
-	pages, err := b.Pages(ctxT(t))
-	if err != nil || len(pages) != 2 || pages["P1"] != "https://a.example/" || pages["P2"] != "about:blank" {
-		t.Errorf("Pages = %v, %v", pages, err)
-	}
 	failing := connect(t, newFake(t, func(m fakeMsg) (reply, bool) { return reply{err: "no"}, m.Method == "Target.getTargets" }))
-	if _, err := failing.Pages(ctxT(t)); err == nil {
-		t.Error("Pages hid the browser's error")
+	if _, err := failing.Targets(ctxT(t)); err == nil {
+		t.Error("Targets hid the browser's error")
 	}
 }

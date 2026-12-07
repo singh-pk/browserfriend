@@ -9,13 +9,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/singh-pk/browserfriend/cdp"
 )
 
 // An incomplete Config is refused before anything is probed, launched, closed or written: with no
 // SavePort a move to a free port would be forgotten, and the next call would close the session's own
-// browser as stale; with port 0 every call would. Close, Finish, Owned and CheckOwned need only the
+// browser as stale; with port 0 every call would. Close needs only the
 // profile folder, the session file and the port; the Name is optional everywhere.
 func TestValidate(t *testing.T) {
 	t.Parallel()
@@ -41,45 +39,30 @@ func TestValidate(t *testing.T) {
 		if err := c.Validate(); !errors.Is(err, ErrBadConfig) {
 			t.Errorf("%s: %v", name, err)
 		}
-		if r := Start(c, nil, &cdp.Tabs{}); r.OK || r.Code != "config" {
-			t.Errorf("%s: Start %+v", name, r)
-		}
 		if _, err := Ensure(c); !errors.Is(err, ErrBadConfig) {
 			t.Errorf("%s: Ensure %v", name, err)
 		}
 		if err := Close(c); !errors.Is(err, ErrBadConfig) {
 			t.Errorf("%s: Close %v", name, err)
 		}
-		if err := CheckOwned(c); !errors.Is(err, ErrBadConfig) {
-			t.Errorf("%s: CheckOwned %v", name, err)
-		}
-		if ok, why := Owned(c); ok || !strings.Contains(why, "incomplete session config") {
-			t.Errorf("%s: Owned %v %q", name, ok, why)
-		}
 	}
-	// No SavePort: Start and Ensure refuse (they may move the port); the rest work.
+	// No SavePort: Ensure refuses (it may move the port); Close works.
 	c := good
 	c.SavePort = nil
 	c.Port = closedPort(t)
-	if r := Start(c, nil, &cdp.Tabs{}); r.OK || r.Code != "config" || !strings.Contains(r.Message, "SavePort") {
-		t.Errorf("Start without SavePort: %+v", r)
-	}
-	if _, err := Ensure(c); !errors.Is(err, ErrBadConfig) {
+	if _, err := Ensure(c); !errors.Is(err, ErrBadConfig) || !strings.Contains(err.Error(), "SavePort") {
 		t.Errorf("Ensure without SavePort: %v", err)
 	}
 	if err := Close(c); err != nil {
 		t.Errorf("Close without SavePort: %v", err)
-	}
-	if err := CheckOwned(c); !errors.Is(err, ErrNotOpen) {
-		t.Errorf("CheckOwned without SavePort: %v", err)
 	}
 	// No Name: everything works, and messages say "the browser".
 	c.Name, c.SavePort = "", good.SavePort
 	if err := c.Validate(); err != nil {
 		t.Errorf("no name refused: %v", err)
 	}
-	if err := CheckOwned(c); err == nil || err.Error() != "the browser is not open" {
-		t.Errorf("no name: %v", err)
+	if c.title() != "The browser" {
+		t.Errorf("no name: %q", c.title())
 	}
 	for _, p := range []int{1, 65535} {
 		c := good
@@ -90,27 +73,27 @@ func TestValidate(t *testing.T) {
 	}
 }
 
-// Finish needs no SavePort: it closes the engine's browser with the settings it has.
-func TestFinishWithoutSavePort(t *testing.T) {
+// Close needs no SavePort: it closes the session's browser with the settings it has.
+func TestCloseWithoutSavePort(t *testing.T) {
 	t.Parallel()
 	f := newFakeBrowser(t)
 	c := f.config(tempConfig(t))
-	recordSession(c, f.ws, true)
+	recordSession(c, f.ws)
 	c.SavePort = nil
-	if r := Finish(c, &cdp.Tabs{}, nil, true); !r.BrowserClosed {
-		t.Errorf("finish: %+v", r)
+	if err := Close(c); err != nil || !f.called("Browser.close") {
+		t.Errorf("close: %v", err)
 	}
 }
 
-// Finish with an incomplete Config touches nothing, even a browser the session file names.
-func TestFinishIncompleteConfig(t *testing.T) {
+// Close with an incomplete Config touches nothing, even a browser the session file names.
+func TestCloseIncompleteConfig(t *testing.T) {
 	t.Parallel()
 	f := newFakeBrowser(t)
 	c := f.config(tempConfig(t))
-	recordSession(c, f.ws, true)
+	recordSession(c, f.ws)
 	c.SessionFile = "browser-session"
-	if r := Finish(c, &cdp.Tabs{}, nil, true); r != (FinishResult{}) || len(f.methodsCalled()) != 0 {
-		t.Errorf("finish: %+v, calls %v", r, f.methodsCalled())
+	if err := Close(c); !errors.Is(err, ErrBadConfig) || len(f.methodsCalled()) != 0 {
+		t.Errorf("close: %v, calls %v", err, f.methodsCalled())
 	}
 }
 
@@ -171,8 +154,8 @@ func TestEnsureOneSessionOnTakenPort(t *testing.T) {
 	// Once the other program lets go, a Config naming the old port (the person set it back) is used
 	// as it is: the move is followed only while the old port is taken.
 	l.Close()
-	if r := Start(c, nil, &cdp.Tabs{}); r.AlreadyRunning || r.BrowserURL != URL(c) {
-		t.Errorf("back on the freed port: %+v", r)
+	if back, err := Ensure(c); err != nil || back == ws[0] || !onPort(back, c.Port) {
+		t.Errorf("back on the freed port: %q, %v", back, err)
 	}
 	ran, _ = os.ReadFile(filepath.Join(filepath.Dir(c.Executable), "ran"))
 	if n := strings.Count(string(ran), "x"); n != 2 {
@@ -212,8 +195,8 @@ func TestWriteFileTemporaryName(t *testing.T) {
 	}
 }
 
-// A hung browser's pid is signalled only when it is a real process other than the engine: kill(0) and
-// kill(-1) would reach the engine's group or every process of the person's.
+// A hung browser's pid is signalled only when it is a real process other than this one: kill(0) and
+// kill(-1) would reach this process's group or every process of the person's.
 func TestStoppable(t *testing.T) {
 	t.Parallel()
 	for _, pid := range []int{0, -1, -42, os.Getpid()} {
@@ -226,51 +209,30 @@ func TestStoppable(t *testing.T) {
 	}
 	if runtime.GOOS != "windows" {
 		if err := stopProcess(tempConfig(t), os.Getpid()); err == nil {
-			t.Error("the engine stopped itself")
+			t.Error("the process stopped itself")
 		}
 	}
 }
 
-// CheckOwned's errors are sentinels too, so a product adds its own hint (how to start the browser)
-// without matching the message, which stays the one for the person.
-func TestOwnedSentinels(t *testing.T) {
+// Close refuses a browser on the port that the session never recorded, with a message for the person.
+func TestCloseRefusesAnother(t *testing.T) {
 	t.Parallel()
-	c := tempConfig(t)
-	c.Port = closedPort(t)
-	err := CheckOwned(c)
-	if !errors.Is(err, ErrNotOpen) || errors.Is(err, ErrNotOwned) || err.Error() != "the test browser is not open" {
-		t.Errorf("not open: %v", err)
-	}
 	f := newFakeBrowser(t)
-	c = f.config(tempConfig(t)) // a browser on the port that the session never recorded
-	err = CheckOwned(c)
-	if !errors.Is(err, ErrNotOwned) || errors.Is(err, ErrNotOpen) || !strings.HasPrefix(err.Error(), "the browser on "+URL(c)+" is not the test browser") {
-		t.Errorf("not owned: %v", err)
-	}
-	if err := Close(c); !errors.Is(err, ErrNotOwned) || f.closed.Load() {
+	c := f.config(tempConfig(t))
+	if err := Close(c); err == nil || !strings.HasPrefix(err.Error(), "the browser on "+URL(c)+" is not the test browser") || f.closed.Load() {
 		t.Errorf("close of another browser: %v", err)
 	}
 }
 
-// Only the exact "auto" marker says the engine started the browser for its own work: anything else
-// written there (by hand, or by a newer or older product) leaves the browser the person's.
-func TestReadSessionAutoMarker(t *testing.T) {
+// The session file's first line is the address; older records add a second line, which is ignored.
+func TestReadSession(t *testing.T) {
 	t.Parallel()
 	c := tempConfig(t)
 	ws := "ws://127.0.0.1:9333/devtools/browser/abc"
-	for text, want := range map[string]bool{
-		ws + "\nauto\n":      true,
-		ws + "\nauto":        true,
-		ws + "\n":            false,
-		ws + "\nAuto\n":      false,
-		ws + "\nautomatic\n": false,
-		ws + "\nnot-auto\n":  false,
-		ws + "\nperson\n":    false,
-		"auto\n":             false,
-	} {
+	for text, want := range map[string]string{ws + "\nauto\n": ws, ws + "\n": ws, ws: ws, "": ""} {
 		os.WriteFile(c.SessionFile, []byte(text), 0o600)
-		if _, auto := readSession(c); auto != want {
-			t.Errorf("%q: auto %v, want %v", text, auto, want)
+		if got := readSession(c); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
 		}
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Session is a tab of the engine's own in the browser, on its own connection. It closes when its
+// Session is a tab of the server's own in the browser, on its own connection. It closes when its
 // context ends or Close is called, and closing it closes only this tab.
 type Session struct {
 	Browser *Browser

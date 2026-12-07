@@ -149,7 +149,7 @@ func TestProbePort(t *testing.T) {
 	}
 
 	f := newFakeBrowser(t)
-	recordSession(c, f.ws, false)
+	recordSession(c, f.ws)
 	if s := probePort(f.config(c)); !s.Answers || !s.Owned || DecidePort(s) != Reuse {
 		t.Errorf("own browser: %+v", s)
 	}

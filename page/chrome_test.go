@@ -12,16 +12,14 @@ import (
 	"github.com/singh-pk/browserfriend/cdp"
 )
 
-// ClickCSS in a real Chrome: a hidden match is not counted, and a link below the fold is wheeled into
-// view and clicked. Run with BF_CDP_TEST=1.
-func TestClickCSSInChrome(t *testing.T) {
+// ClickRef in a real Chrome: a link below the fold is wheeled into view and clicked, and a ref whose
+// element is gone is not. Run with BF_CDP_TEST=1.
+func TestClickRefInChrome(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `<div style="height:2500px"></div><a class="r" style="display:none">hidden</a>
-<a class="r" href="#" onclick="document.title='clicked:'+this.textContent;return false">second</a>
-<a class="r" href="#" onclick="document.title='clicked:'+this.textContent;return false">third</a>
-<a class="r" style="visibility:hidden">third</a>`)
+		fmt.Fprint(w, `<div style="height:2500px"></div>
+<a id="r" href="#" onclick="document.title='clicked:'+this.textContent;return false">second</a>`)
 	}))
 	defer srv.Close()
 	ws := browsertest.Throwaway(t)
@@ -40,29 +38,22 @@ func TestClickCSSInChrome(t *testing.T) {
 	if err := tab.Navigate(ctx, srv.URL); err != nil {
 		t.Fatal(err)
 	}
-	d := Driver{T: tab}
-	if ok, err := d.ClickCSS(ctx, "a.r", 2); err != nil || ok {
-		t.Fatalf("only two a.r are visible: got %v, %v", ok, err)
+	var ref string
+	if err := tab.Eval(ctx, "(() => { "+lib+"return PG.ref(document.getElementById('r')); })()", &ref); err != nil {
+		t.Fatal(err)
 	}
-	if ok, err := d.ClickCSS(ctx, "a.r", 0); err != nil || !ok {
-		t.Fatalf("ClickCSS = %v, %v", ok, err)
+	d := Driver{T: tab}
+	if ok, err := d.ClickRef(ctx, ref); err != nil || !ok {
+		t.Fatalf("ClickRef = %v, %v", ok, err)
 	}
 	var title string
 	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "clicked:second" {
 		t.Fatalf("title = %q, %v (the link below the fold was not clicked)", title, err)
 	}
-	if ok, err := d.ClickWhere(ctx, "a.r", "e => e.textContent === 'third' // a trailing comment must not end the script"); err != nil || !ok {
-		t.Fatalf("ClickWhere = %v, %v", ok, err)
+	if err := tab.Eval(ctx, "document.getElementById('r').remove()", nil); err != nil {
+		t.Fatal(err)
 	}
-	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "clicked:third" {
-		t.Fatalf("title = %q, %v (ClickWhere clicked the wrong link)", title, err)
-	}
-	if ok, err := d.ClickWhere(ctx, "a.r", `e => e.style.visibility === 'hidden'`); err != nil || ok {
-		t.Fatalf("ClickWhere found a hidden match: %v, %v", ok, err)
-	}
-	// A caller filtering matches with Visible counts what ClickCSS counts.
-	var n int
-	if err := tab.Eval(ctx, "[...document.querySelectorAll('a.r')].filter("+Visible+").length", &n); err != nil || n != 2 {
-		t.Fatalf("Visible counts %d, %v; want 2", n, err)
+	if ok, err := d.ClickRef(ctx, ref); err != nil || ok {
+		t.Fatalf("ClickRef on a removed element = %v, %v", ok, err)
 	}
 }

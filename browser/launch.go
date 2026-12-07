@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// launch starts the browser detached, so it outlives the engine, without taking the person's focus, and
+// launch starts the browser detached, so it outlives this process, without taking the person's focus, and
 // returns its debugging websocket once Chrome prints it on stderr, instead of polling the port. On
 // failure it returns the message for the person instead.
 func launch(exe string, args []string, wait time.Duration) (ws, failure string) {
@@ -22,8 +22,8 @@ func launch(exe string, args []string, wait time.Duration) (ws, failure string) 
 // appBundle is the macOS app bundle exe belongs to, or "" when it is started directly. macOS makes an
 // app started directly the active one, over whatever the person is doing; an app bundle started by
 // LaunchServices with open -g stays in the background. Elsewhere, and for a program outside a bundle,
-// the browser starts directly; with --no-startup-window it opens no window of its own, and the engine
-// opens its windows without focus.
+// the browser starts directly; with --no-startup-window it opens no window of its own, and its
+// windows are opened without focus.
 func appBundle(goos, exe string) string {
 	if goos != "darwin" {
 		return ""
@@ -34,7 +34,7 @@ func appBundle(goos, exe string) string {
 	return ""
 }
 
-// launchDirect starts exe as a child of the engine, in a session of its own.
+// launchDirect starts exe as a child of this process, in a session of its own.
 func launchDirect(exe string, args []string, wait time.Duration) (ws, failure string) {
 	cmd := exec.Command(exe, args...)
 	detach(cmd)

@@ -1,15 +1,11 @@
-// Package browser runs a product's own browser window for one session: a dedicated, persistent profile
-// with a local debugging port. No "Allow" prompt, no access to the person's everyday tabs. The person
-// signs in to each site once. The engine drives it over the leak-free client in package cdp.
+// Package browser runs a session's own browser window: a dedicated, persistent profile with a local
+// debugging port. No "Allow" prompt, no access to the person's everyday tabs. The person signs in to
+// each site once. It is driven over the leak-free client in package cdp.
 //
-// Each session is described by a Config the product builds from its own settings on every call. Several
-// sessions (each with its own port, profile folder and session file) run side by side in one process.
-// The package keeps no state of its own but a lock per profile folder, so two calls on one session
-// never launch or close its browser at once.
-//
-// Give each session its own *cdp.Tabs registry and pass it to every call for that session (Start,
-// Finish, CheckBrowser, and the product's own connections). A registry shared by sessions does no harm
-// (it keeps each tab with the browser it was opened in), but one per session is the rule.
+// Each session is described by a Config built from settings on every call. Several sessions (each with
+// its own port, profile folder and session file) can run side by side in one process. The package keeps
+// no state of its own but a lock per profile folder, so two calls on one session never launch or close
+// its browser at once.
 package browser
 
 import (
@@ -114,157 +110,83 @@ func IsRunning(c Config) Running {
 // WSURL is the debugging websocket of the browser on the session's port, or "" when none answers.
 func WSURL(c Config) string { return IsRunning(c).ws }
 
-// StartResult is what Start did.
-type StartResult struct {
-	OK             bool   `json:"ok"`
-	AlreadyRunning bool   `json:"already_running,omitempty"`
-	BrowserURL     string `json:"browser_url"`
-	ProfileDir     string `json:"profile_dir"`
-	Message        string `json:"message"`
-	// Code says why it failed, as a short fixed code for usage stats: config, tabs, stale, no_answer,
-	// port, unclean, not_found, profile, launch or session.
-	Code string `json:"-"`
-	ws   string
-}
-
-// newTabPage is what Start opens when it is given no pages, so the person sees the window.
-const newTabPage = "chrome://newtab/"
-
-// Start opens the session's browser for the person on urls (a new tab page when there are none), or
-// opens them in it as tabs when it is already open. A browser the person asked for stays open when the
-// engine's work ends (Finish). The pages open on a connection made with tabs, the session's own
-// registry, so they load through its sandbox.
-func Start(c Config, urls []string, tabs *cdp.Tabs) StartResult {
-	if len(urls) == 0 {
-		urls = []string{newTabPage}
-	}
-	return start(c, urls, tabs, false)
-}
-
-// start makes sure the session's browser runs on its port, deciding by what is on the port
-// (DecidePort), and opens urls in it. auto marks a browser the engine starts only for its own work,
-// which Finish closes again. One call at a time per profile in this process.
-func start(c Config, urls []string, tabs *cdp.Tabs, auto bool) StartResult {
-	res := StartResult{BrowserURL: URL(c), ProfileDir: c.ProfileDir}
+// Ensure makes sure the session's browser runs on its port, deciding by what is on the port
+// (DecidePort), and returns its debugging websocket. One call at a time per profile in this process.
+func Ensure(c Config) (string, error) {
 	if err := c.Validate(); err != nil {
-		res.Message, res.Code = err.Error(), "config"
-		return res
+		return "", err
 	}
 	l := c.lock()
 	defer l.unlock()
+	note := ""    // a port move, said before a later failure
 	for range 3 { // closing a stale browser frees the port or the profile; then decide again
 		st := probePort(c)
 		switch DecidePort(st) {
 		case Reuse:
-			res.OK, res.AlreadyRunning, res.ws = true, true, st.ws
-			res.Message = c.title() + " is already open."
-			if !auto {
-				keepForPerson(c, st.ws)
-			}
-			if len(urls) > 0 {
-				if err := openTabs(st.ws, urls, tabs); err != nil {
-					res.OK, res.Code = false, "tabs"
-					res.Message += " Could not open the pages in it: " + err.Error()
-				} else {
-					res.Message += fmt.Sprintf(" Opened %d page(s) in it as new tabs.", len(urls))
-				}
-			}
-			return res
+			return st.ws, nil
 		case CloseStale:
 			if err := stopProcess(c, st.holderPID); err != nil {
-				res.Message, res.Code = err.Error(), "stale"
-				return res
+				return "", err
 			}
 			continue
 		case Refuse:
-			res.Message, res.Code = c.title()+" is open but does not answer. Quit it and try again.", "no_answer"
-			return res
+			return "", errors.New(c.title() + " is open but does not answer. Quit it and try again.")
 		case MovePort:
 			if Find(c) == "" {
 				break // reported below, before anything is changed
 			}
 			if to, ok := l.movedOff(c.Port); ok {
 				c.Port = to
-				res.BrowserURL = URL(c)
 				continue // decide again on the port the session moved to
 			}
 			old := c.Port
 			if err := moveToFreePort(&c); err != nil {
-				res.Message, res.Code = fmt.Sprintf("Port %d is taken by another program, and moving to another port failed: %v", old, err), "port"
-				return res
+				return "", fmt.Errorf("port %d is taken by another program, and moving to another port failed: %v", old, err)
 			}
 			l.from, l.to = old, c.Port
-			res.Message = fmt.Sprintf("Port %d is taken by another program, so %s now uses port %d (saved in settings). ", old, c.name(), c.Port)
-			res.BrowserURL = URL(c)
+			note = fmt.Sprintf("Port %d is taken by another program, so %s now uses port %d (saved in settings). ", old, c.name(), c.Port)
 		}
-		var again bool
-		if res, again = launchFor(c, urls, tabs, auto, res); !again {
-			return res
+		ws, again, err := launchFor(c)
+		if err != nil {
+			return "", errors.New(note + err.Error())
+		}
+		if !again {
+			return ws, nil
 		}
 	}
-	res.OK, res.Message, res.Code = false, c.title()+" would not start cleanly. Quit it and try again.", "unclean"
-	return res
+	return "", errors.New(c.title() + " would not start cleanly. Quit it and try again.")
 }
 
-// launchFor launches the browser on the session's port and opens urls in it. again reports a browser
-// that came up somewhere other than 127.0.0.1 on the session's port (another browser took the port
-// first, so Chrome listened elsewhere): it is closed, and the port is decided again.
-func launchFor(c Config, urls []string, tabs *cdp.Tabs, auto bool, res StartResult) (_ StartResult, again bool) {
+// launchFor launches the browser on the session's port. again reports a browser that came up somewhere
+// other than 127.0.0.1 on the session's port (another browser took the port first, so Chrome listened
+// elsewhere): it is closed, and the port is decided again.
+func launchFor(c Config) (ws string, again bool, err error) {
 	exe := Find(c)
 	if exe == "" {
-		res.Message, res.Code = fmt.Sprintf("Could not find %s. Set the browser's executable in settings.", c.browserKind()), "not_found"
-		return res, false
+		return "", false, fmt.Errorf("could not find %s: set the browser's executable in settings", c.browserKind())
 	}
-	if err := c.ensureDir(c.ProfileDir); err != nil { // the product may refuse: Chrome would recreate deleted data
-		res.Message, res.Code = res.Message+"Could not prepare the browser profile: "+err.Error(), "profile"
-		return res, false
+	if err := c.ensureDir(c.ProfileDir); err != nil { // EnsureDir may refuse: Chrome would recreate deleted data
+		return "", false, errors.New("Could not prepare the browser profile: " + err.Error())
 	}
 	ws, failure := launch(exe, LaunchArgs(c), 10*time.Second)
 	if failure != "" {
-		res.Message, res.Code = res.Message+failure, "launch"
-		return res, false
+		return "", false, errors.New(failure)
 	}
 	if !onPort(ws, c.Port) {
 		closeBrowser(ws)
-		return res, true
+		return "", true, nil
 	}
-	if err := recordSession(c, ws, auto); err != nil {
+	if err := recordSession(c, ws); err != nil {
 		closeBrowser(ws) // a browser the session cannot recognise would be closed as stale next time
-		res.Message, res.Code = res.Message+"Could not record the browser session: "+err.Error(), "session"
-		return res, false
+		return "", false, errors.New("Could not record the browser session: " + err.Error())
 	}
-	res.OK, res.ws = true, ws
-	res.Message += "Opened " + c.name() + "."
-	if len(urls) > 0 {
-		if err := openTabs(ws, urls, tabs); err != nil {
-			res.Message += " Could not open the pages in it: " + err.Error()
-		}
-	}
-	return res, false
+	return ws, false, nil
 }
 
 // onPort reports whether the debugging websocket ws is on 127.0.0.1 at port.
 func onPort(ws string, port int) bool {
 	u, err := url.Parse(ws)
 	return err == nil && u.Host == net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
-}
-
-// openTabs opens urls as tabs in the browser at ws, the last one in front of its window, without
-// raising the window or taking the person's focus.
-func openTabs(ws string, urls []string, tabs *cdp.Tabs) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	b, err := cdp.Connect(ctx, ws, tabs)
-	if err != nil {
-		return err
-	}
-	defer b.Close()
-	for _, u := range urls {
-		if err := b.ShowPerson(ctx, u); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // control connects to the browser at ws only to control it (close it, ask its process id): it opens no
@@ -298,7 +220,7 @@ func ReadDevToolsURL(r io.ReadCloser) <-chan string {
 // --remote-allow-origins=*, a temporary profile), so pages see an ordinary browser: no "controlled by
 // automated test software" bar and navigator.webdriver false. It hides nothing either: no fingerprint
 // changes and no patched browser. browser_test.go keeps it that way. It opens no window of its own
-// (--no-startup-window): the engine opens its tabs and windows without taking the person's focus.
+// (--no-startup-window): tabs and windows are opened without taking the person's focus.
 func LaunchArgs(c Config) []string {
 	return []string{
 		fmt.Sprintf("--remote-debugging-port=%d", c.Port),
@@ -313,25 +235,4 @@ func LaunchArgs(c Config) []string {
 		"--disable-renderer-backgrounding",
 		"--disable-background-timer-throttling",
 	}
-}
-
-// CheckOwned makes sure the browser answering on the port is the session's own, not the person's
-// everyday Chrome or another session's (see Owned). The error wraps ErrNotOpen or ErrNotOwned (or
-// ErrBadConfig), so a product can add its own hint without matching text.
-func CheckOwned(c Config) error {
-	_, err := owned(c)
-	return err
-}
-
-// Ensure makes sure the session's browser runs (starting it for the engine's own work when it does
-// not, see start) and returns its debugging websocket.
-func Ensure(c Config) (string, error) {
-	if err := c.Validate(); err != nil {
-		return "", err
-	}
-	r := start(c, nil, nil, true) // no pages to open, so no connection for them
-	if !r.OK {
-		return "", errors.New(r.Message)
-	}
-	return r.ws, nil
 }

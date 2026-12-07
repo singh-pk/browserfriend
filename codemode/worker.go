@@ -12,18 +12,18 @@ import (
 	"time"
 )
 
-// WorkerCommand is the engine's hidden command that runs one program: Serve on its standard input and
+// WorkerCommand is the server's hidden command that runs one program: Serve on its standard input and
 // output.
 const WorkerCommand = "codemode-worker"
 
 // Serve is the worker: it caps this process's memory and stack (guard), reads the program from in, runs
-// it with every call asked of the engine over in and out, writes the result, and returns the exit
+// it with every call asked of the server over in and out, writes the result, and returns the exit
 // code. It is the whole of the process: nothing else may write to out. version is this binary's
-// engine version: a program from an engine of another version is refused.
+// server version: a program from a server of another version is refused.
 //
 // A program can be stuck where nothing interrupts it (a regular expression that backtracks without
-// end), so the worker never outlives its engine: exit (os.Exit) ends the process grace after the
-// engine closes the pipe, and grace past the program's time limit in any case.
+// end), so the worker never outlives its server: exit (os.Exit) ends the process grace after the
+// server closes the pipe, and grace past the program's time limit in any case.
 func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int {
 	guard(os.Stderr)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -36,7 +36,7 @@ func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int
 		return 2
 	}
 	if start.Version != version {
-		msg := fmt.Sprintf("the engine was updated: restart the session (this session runs %s, the installed engine is %s)", start.Version, version)
+		msg := fmt.Sprintf("the server was updated: restart the session (this session runs %s, the installed server is %s)", start.Version, version)
 		p.out.send(message{Op: opDone, Text: msg, Failed: true})
 		return 1
 	}
@@ -45,10 +45,10 @@ func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int
 	timers.after(start.Limits.Time+grace, "the program outlived its time limit")
 	go p.read(rd, func() {
 		cancel()
-		timers.after(grace, "the engine closed the pipe")
+		timers.after(grace, "the server closed the pipe")
 	})
 	res, err := Run(ctx, p.env(ctx, start.Global, start.Names), *start.Limits, start.Code)
-	done := message{Op: opDone, Text: string(res)} // a string, so the engine gets the JSON byte for byte
+	done := message{Op: opDone, Text: string(res)} // a string, so the server gets the JSON byte for byte
 	if err != nil {
 		done = message{Op: opDone, Text: err.Error(), Failed: true}
 	}
@@ -94,16 +94,16 @@ func (t *exitTimers) stop() {
 	}
 }
 
-// proxy is a program's Env inside the worker: each call goes to the engine and waits for its reply.
+// proxy is a program's Env inside the worker: each call goes to the server and waits for its reply.
 type proxy struct {
 	out     *sender
 	mu      sync.Mutex
 	next    int64
 	waiting map[int64]chan message
-	gone    bool // the engine closed the pipe: no reply will come
+	gone    bool // the server closed the pipe: no reply will come
 }
 
-// read hands each reply to the call waiting for it, until the engine closes the pipe; then the program
+// read hands each reply to the call waiting for it, until the server closes the pipe; then the program
 // stops.
 func (p *proxy) read(rd *lines, stop context.CancelFunc) {
 	for {
@@ -129,30 +129,30 @@ func (p *proxy) read(rd *lines, stop context.CancelFunc) {
 	}
 }
 
-var errEngineGone = errors.New("the engine stopped answering")
+var errServerGone = errors.New("the server stopped answering")
 
 // ask sends m and waits for its reply's text, or its error.
 func (p *proxy) ask(ctx context.Context, m message) (string, error) {
-	if err := ctx.Err(); err != nil { // out of time: the engine must not start it
+	if err := ctx.Err(); err != nil { // out of time: the server must not start it
 		return "", err
 	}
 	ch := make(chan message, 1)
 	p.mu.Lock()
 	if p.gone {
 		p.mu.Unlock()
-		return "", errEngineGone
+		return "", errServerGone
 	}
 	p.next++
 	m.ID = p.next
 	p.waiting[m.ID] = ch
 	p.mu.Unlock()
 	if err := p.out.send(m); err != nil {
-		return "", errEngineGone
+		return "", errServerGone
 	}
 	select {
 	case r, ok := <-ch:
 		if !ok {
-			return "", errEngineGone
+			return "", errServerGone
 		}
 		if r.Failed {
 			return "", errors.New(r.Text)
@@ -164,7 +164,7 @@ func (p *proxy) ask(ctx context.Context, m message) (string, error) {
 }
 
 // env is the Env a program in the worker reaches: names are the functions it can call; any other name
-// is asked of the engine, which says why it cannot.
+// is asked of the server, which says why it cannot.
 func (p *proxy) env(ctx context.Context, global string, names []string) Env {
 	return Env{
 		Global: global,

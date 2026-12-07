@@ -34,16 +34,9 @@ func call(expr string) (string, []any) {
 	}
 	name, argStr, _ := strings.Cut(expr[i+len(p):], "(")
 	argStr = strings.TrimSuffix(argStr, "); })()")
-	// ClickWhere passes the caller's function as the variable match, defined before the call.
-	match := strings.HasSuffix(argStr, ", match")
-	argStr = strings.TrimSuffix(argStr, ", match")
 	var args []any
 	if err := json.Unmarshal([]byte("["+argStr+"]"), &args); err != nil {
 		panic(fmt.Sprintf("bad args in %q: %v", expr[i:], err))
-	}
-	if match {
-		m := expr[strings.Index(expr, "const match = (")+len("const match = ("):]
-		args = append(args, "match:"+m[:strings.Index(m, "\n); return PG.")])
 	}
 	return name, args
 }
@@ -58,7 +51,7 @@ func (f *fakeTab) Eval(ctx context.Context, expr string, out any) error {
 	switch h := f.h[name]; {
 	case h != nil:
 		v = h(args)
-	case name == "cssRect":
+	case name == "refRect":
 		v = inView
 	case name == "hit":
 		v = true
@@ -115,7 +108,7 @@ func (f *fakeTab) did(entry string) bool {
 	return false
 }
 
-// box makes a cssRect handler that answers each box in turn, then the last one for good.
+// box makes a refRect handler that answers each box in turn, then the last one for good.
 func box(ys ...float64) func([]any) any {
 	return func([]any) any {
 		y := ys[0]
@@ -126,13 +119,13 @@ func box(ys ...float64) func([]any) any {
 	}
 }
 
-func TestClickCSS(t *testing.T) {
+func TestClickRef(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	t.Run("scrolls a far element into view and clicks inside it", func(t *testing.T) {
 		ft := newFake()
-		ft.h["cssRect"] = box(2000, 2000, 1300, 600)
-		ok, err := Driver{T: ft}.ClickCSS(ctx, "a.r", 0)
+		ft.h["refRect"] = box(2000, 2000, 1300, 600)
+		ok, err := Driver{T: ft}.ClickRef(ctx, "e1")
 		if err != nil || !ok {
 			t.Fatal(ok, err)
 		}
@@ -152,21 +145,21 @@ func TestClickCSS(t *testing.T) {
 	})
 	t.Run("no such element", func(t *testing.T) {
 		ft := newFake()
-		ft.h["cssRect"] = func([]any) any { return nil }
-		if ok, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 3); ok || err != nil || len(ft.inputs()) != 0 {
+		ft.h["refRect"] = func([]any) any { return nil }
+		if ok, err := (Driver{T: ft}).ClickRef(ctx, "e3"); ok || err != nil || len(ft.inputs()) != 0 {
 			t.Errorf("%v %v %v", ok, err, ft.inputs())
 		}
 	})
 	t.Run("the element goes away", func(t *testing.T) {
 		ft := newFake()
 		n := 0
-		ft.h["cssRect"] = func([]any) any {
+		ft.h["refRect"] = func([]any) any {
 			if n++; n > 1 {
 				return nil
 			}
 			return inView
 		}
-		if ok, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); ok || err == nil || err.Error() != "the element went away" {
+		if ok, err := (Driver{T: ft}).ClickRef(ctx, "e1"); ok || err == nil || err.Error() != "the element went away" {
 			t.Errorf("%v %v", ok, err)
 		}
 	})
@@ -174,7 +167,7 @@ func TestClickCSS(t *testing.T) {
 		ft := newFake()
 		hits := 0
 		ft.h["hit"] = func([]any) any { hits++; return hits > 1 }
-		if _, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); err != nil {
+		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
 		}
 		// cy=315 is in the top half, so it is moved towards 70% of the window: 315-560.
@@ -185,7 +178,7 @@ func TestClickCSS(t *testing.T) {
 	t.Run("gives up on an overlay after three tries", func(t *testing.T) {
 		ft := newFake()
 		ft.h["hit"] = func([]any) any { return false }
-		if _, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); err != nil {
+		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
 		}
 		if n := len(ft.inputs()); n != 4 {
@@ -194,15 +187,15 @@ func TestClickCSS(t *testing.T) {
 	})
 	t.Run("never comes into view", func(t *testing.T) {
 		ft := newFake()
-		ft.h["cssRect"] = box(5000)
-		if _, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); err == nil || err.Error() != "could not scroll it into view" {
+		ft.h["refRect"] = box(5000)
+		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err == nil || err.Error() != "could not scroll it into view" {
 			t.Errorf("err = %v", err)
 		}
 	})
 	t.Run("wide boxes are hit near the left", func(t *testing.T) {
 		ft := newFake()
-		ft.h["cssRect"] = func([]any) any { return []float64{0, 300, 1000, 100, 1200, 800} }
-		if _, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); err != nil {
+		ft.h["refRect"] = func([]any) any { return []float64{0, 300, 1000, 100, 1200, 800} }
+		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
 		}
 		var x, y float64
@@ -211,63 +204,28 @@ func TestClickCSS(t *testing.T) {
 			t.Errorf("x = %v", x)
 		}
 	})
-	t.Run("an element in a frame is wheeled over the frame", func(t *testing.T) {
-		ft := newFake()
-		n := 0
-		ft.h["cssRect"] = func([]any) any {
-			if n++; n <= 3 {
-				return []float64{100, 200, 400, 300, 1200, 800, 450} // the frame, 450px to scroll inside it
-			}
-			return inView
-		}
-		if _, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); err != nil {
-			t.Fatal(err)
-		}
-		if in := ft.inputs(); len(in) != 3 || in[0] != "wheel:450" || in[1] != "wheel:450" {
-			t.Errorf("inputs %v", in)
-		}
-		if ft.px < 100 || ft.px > 500 || ft.py < 200 || ft.py > 500 {
-			t.Errorf("pointer (%v, %v) not over the frame", ft.px, ft.py)
-		}
-	})
-	t.Run("a frame out of view is scrolled in first", func(t *testing.T) {
-		ft := newFake()
-		n := 0
-		ft.h["cssRect"] = func([]any) any {
-			if n++; n <= 2 {
-				return []float64{100, 1500, 400, 300, 1200, 800, 200}
-			}
-			return inView
-		}
-		if _, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); err != nil {
-			t.Fatal(err)
-		}
-		if in := ft.inputs(); len(in) != 2 || in[0] != "wheel:700" {
-			t.Errorf("inputs %v", in)
-		}
-	})
 	t.Run("errors pass through", func(t *testing.T) {
 		boom := errors.New("boom")
 		for _, c := range []struct {
 			name string
 			set  func(*fakeTab)
 		}{
-			{"eval", func(f *fakeTab) { f.evalErr["cssRect"] = boom }},
-			{"wheel", func(f *fakeTab) { f.h["cssRect"] = box(2000); f.inErr["wheel"] = boom }},
-			{"move", func(f *fakeTab) { f.h["cssRect"] = box(2000); f.inErr["move"] = boom }},
+			{"eval", func(f *fakeTab) { f.evalErr["refRect"] = boom }},
+			{"wheel", func(f *fakeTab) { f.h["refRect"] = box(2000); f.inErr["wheel"] = boom }},
+			{"move", func(f *fakeTab) { f.h["refRect"] = box(2000); f.inErr["move"] = boom }},
 			{"click", func(f *fakeTab) { f.inErr["click"] = boom }},
 		} {
 			ft := newFake()
 			c.set(ft)
-			if _, err := (Driver{T: ft}).ClickCSS(ctx, "a.r", 0); !errors.Is(err, boom) {
+			if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); !errors.Is(err, boom) {
 				t.Errorf("%s: %v", c.name, err)
 			}
 		}
 		cctx, cancel := context.WithCancel(ctx)
 		cancel()
 		ft := newFake()
-		ft.h["cssRect"] = box(2000)
-		if _, err := (Driver{T: ft}).ClickCSS(cctx, "a.r", 0); !errors.Is(err, context.Canceled) {
+		ft.h["refRect"] = box(2000)
+		if _, err := (Driver{T: ft}).ClickRef(cctx, "e1"); !errors.Is(err, context.Canceled) {
 			t.Errorf("a cancelled scroll: %v", err)
 		}
 	})
@@ -309,41 +267,19 @@ func TestFrac(t *testing.T) {
 
 func TestJSBuildsCall(t *testing.T) {
 	t.Parallel()
-	s := js("cssRect", "a.r", 2)
-	if !strings.HasPrefix(s, "(() => { const PG = window.__bfPage") || !strings.HasSuffix(s, `return PG.cssRect("a.r", 2); })()`) {
+	s := js("refRect", "e2")
+	if !strings.HasPrefix(s, "(() => { const PG = window.__bfPage") || !strings.HasSuffix(s, `return PG.refRect("e2"); })()`) {
 		t.Errorf("unexpected script shape: ...%s", s[len(s)-80:])
 	}
 	if got := js("hit", 12.5, 300.0); !strings.HasSuffix(got, `return PG.hit(12.5, 300); })()`) {
 		t.Errorf("float args: ...%s", got[len(got)-40:])
 	}
-	// Selectors from the caller are data: quotes, backslashes and line separators are escaped, never
+	// Values from the caller are data: quotes, backslashes and line separators are escaped, never
 	// spliced into the code.
 	hostile := "a\"); alert(1); (\"\\</script>\u2028"
-	got := js("cssRect", hostile, 0)
+	got := js("refRect", hostile)
 	want, _ := json.Marshal(hostile)
-	if !strings.HasSuffix(got, `return PG.cssRect(`+string(want)+`, 0); })()`) {
+	if !strings.HasSuffix(got, `return PG.refRect(`+string(want)+`); })()`) {
 		t.Errorf("hostile arg not JSON-encoded: ...%s", got[len(got)-80:])
-	}
-}
-
-// ClickWhere measures the first visible match the caller's function accepts and clicks inside it.
-func TestClickWhere(t *testing.T) {
-	t.Parallel()
-	ft := newFake()
-	var got []any
-	ft.h["cssRect"] = func(args []any) any { got = args; return inView }
-	ok, err := Driver{T: ft}.ClickWhere(context.Background(), "a.r", `e => e.textContent === 'two'`)
-	if err != nil || !ok {
-		t.Fatal(ok, err)
-	}
-	if len(got) != 3 || got[0] != "a.r" || got[1] != 0.0 || got[2] != "match:e => e.textContent === 'two'" {
-		t.Errorf("cssRect args %v", got)
-	}
-	if in := ft.inputs(); len(in) != 1 || !strings.HasPrefix(in[0], "click:") {
-		t.Errorf("inputs %v", in)
-	}
-	ft.h["cssRect"] = func([]any) any { return nil }
-	if ok, err := (Driver{T: ft}).ClickWhere(context.Background(), "a.r", "e => false"); ok || err != nil {
-		t.Errorf("no match: %v %v", ok, err)
 	}
 }

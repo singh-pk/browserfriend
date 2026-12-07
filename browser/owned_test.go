@@ -22,7 +22,7 @@ import (
 )
 
 // fakeBrowser answers /json/version like Chrome's debugging port, and (when evals is set) speaks
-// just enough DevTools protocol on its websocket for CheckBrowser.
+// just enough DevTools protocol on its websocket for CheckAt.
 type fakeBrowser struct {
 	srv     *httptest.Server
 	port    int
@@ -216,49 +216,42 @@ func TestOwned(t *testing.T) {
 	c := f.config(tempConfig(t))
 	sess, dir := c.SessionFile, c.ProfileDir
 
-	ok, why := Owned(c)
-	if ok || !strings.Contains(why, "is not the test browser") || !strings.Contains(why, URL(c)) {
-		t.Errorf("unrecorded browser: %v %q", ok, why)
-	}
-	if err := CheckOwned(c); err == nil {
-		t.Error("CheckOwned passed an unrecorded browser")
+	if Owned(c) {
+		t.Error("unrecorded browser owned")
 	}
 
-	recordSession(c, "", false)
+	recordSession(c, "")
 	if exists(sess) {
 		t.Error("an empty debugging address must not be recorded")
 	}
-	recordSession(c, f.ws, false)
-	if ok, why := Owned(c); !ok {
-		t.Errorf("recorded session: %q", why)
-	}
-	if err := CheckOwned(c); err != nil {
-		t.Error(err)
+	recordSession(c, f.ws)
+	if !Owned(c) {
+		t.Error("recorded session not owned")
 	}
 
 	// A stale record does not count, but Chrome's own DevToolsActivePort in the profile does.
 	os.WriteFile(sess, []byte("ws://127.0.0.1:1/devtools/browser/old\n"), 0o600)
-	if ok, _ := Owned(c); ok {
+	if Owned(c) {
 		t.Error("stale session record accepted")
 	}
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "DevToolsActivePort"), []byte(itoa(f.port)+"\n/devtools/browser/0b6c1f2e-1234\n"), 0o600)
-	if ok, why := Owned(c); !ok {
-		t.Errorf("DevToolsActivePort match: %q", why)
+	if !Owned(c) {
+		t.Error("DevToolsActivePort match refused")
 	}
 	os.WriteFile(filepath.Join(dir, "DevToolsActivePort"), []byte(itoa(f.port)+"\n/devtools/browser/other\n"), 0o600)
-	if ok, _ := Owned(c); ok {
+	if Owned(c) {
 		t.Error("DevToolsActivePort for another browser accepted")
 	}
 	os.WriteFile(filepath.Join(dir, "DevToolsActivePort"), []byte(itoa(f.port)+"\n"), 0o600)
-	if ok, _ := Owned(c); ok {
+	if Owned(c) {
 		t.Error("one-line DevToolsActivePort accepted")
 	}
 
 	// A browser that reports no debugging address is never ours.
 	f.ws = ""
-	if ok, why := Owned(c); ok || why != "the test browser is not open" {
-		t.Errorf("no websocket: %v %q", ok, why)
+	if Owned(c) {
+		t.Error("no websocket owned")
 	}
 }
 
@@ -269,66 +262,54 @@ func TestSessionsSideBySide(t *testing.T) {
 	fa, fb := newFakeBrowser(t), newFakeBrowser(t)
 	a, b := fa.config(tempConfig(t)), fb.config(tempConfig(t))
 	a.Name, b.Name = "the browser for a", "the browser for b"
-	recordSession(a, fa.ws, false)
-	recordSession(b, fb.ws, true)
-	if ok, _ := Owned(a); !ok {
+	recordSession(a, fa.ws)
+	recordSession(b, fb.ws)
+	if !Owned(a) {
 		t.Error("a does not own its browser")
 	}
-	if ok, _ := Owned(b); !ok {
+	if !Owned(b) {
 		t.Error("b does not own its browser")
 	}
 	other := b
 	other.Port = fa.port // b's session looking at a's port
-	if ok, why := Owned(other); ok || !strings.Contains(why, "is not the browser for b") {
-		t.Errorf("b took a's browser for its own: %v %q", ok, why)
+	if Owned(other) {
+		t.Error("b took a's browser for its own")
 	}
-	if err := Close(other); err == nil || fa.called("Browser.close") {
+	if err := Close(other); err == nil || !strings.Contains(err.Error(), "is not the browser for b") || fa.called("Browser.close") {
 		t.Errorf("b closed a's browser: %v", err)
 	}
 	if err := Close(b); err != nil || !fb.called("Browser.close") || fa.called("Browser.close") {
 		t.Errorf("closing b: %v", err)
 	}
-	if _, auto := readSession(a); auto {
+	if readSession(a) != fa.ws {
 		t.Error("a's record changed")
 	}
 }
 
-func TestStartAndEnsureWithoutLaunching(t *testing.T) {
+func TestEnsureWithoutLaunching(t *testing.T) {
 	t.Parallel()
 	f := newFakeBrowser(t)
 	c := f.config(tempConfig(t))
 	saved := 0
 	c.SavePort = func(port int) error { saved = port; return nil }
 
-	// Someone else's browser on the port is left alone: the engine would move to another port, and
-	// with no browser installed it stops before changing anything.
-	r := Start(c, nil, &cdp.Tabs{})
-	if r.OK || r.Message != "Could not find no-such-browser. Set the browser's executable in settings." || r.Code != "not_found" || f.called("Target.createTarget") {
-		t.Errorf("someone else's browser: %+v", r)
-	}
-	if _, err := Ensure(c); err == nil || !strings.Contains(err.Error(), "Could not find") {
+	// Someone else's browser on the port is left alone: Ensure would move to another port, and with no
+	// browser installed it stops before changing anything.
+	if _, err := Ensure(c); err == nil || err.Error() != "could not find no-such-browser: set the browser's executable in settings" || f.called("Target.createTarget") {
 		t.Errorf("Ensure beside someone else's browser: %v", err)
 	}
 	if saved != 0 {
 		t.Errorf("port moved although nothing could be launched: %v", saved)
 	}
 
-	recordSession(c, f.ws, false)
-	r = Start(c, nil, &cdp.Tabs{})
-	if !r.OK || !r.AlreadyRunning || r.BrowserURL != URL(c) || r.ProfileDir != c.ProfileDir || !strings.HasPrefix(r.Message, "The test browser is already open.") {
-		t.Errorf("already running: %+v", r)
-	}
+	recordSession(c, f.ws)
 	if ws, err := Ensure(c); err != nil || ws != f.ws {
 		t.Errorf("Ensure: %q %v", ws, err)
 	}
 
 	gone := c
 	gone.Port = closedPort(t)
-	r = Start(gone, nil, &cdp.Tabs{})
-	if r.OK || r.Message != "Could not find no-such-browser. Set the browser's executable in settings." || r.Code != "not_found" {
-		t.Errorf("no executable: %+v", r)
-	}
-	if _, err := Ensure(gone); err == nil || !strings.Contains(err.Error(), "Could not find") {
+	if _, err := Ensure(gone); err == nil || !strings.Contains(err.Error(), "could not find") {
 		t.Errorf("Ensure with no browser: %v", err)
 	}
 	if exists(c.ProfileDir) {
@@ -336,16 +317,15 @@ func TestStartAndEnsureWithoutLaunching(t *testing.T) {
 	}
 }
 
-// The product may refuse to make the profile folder (its data was deleted): nothing is launched.
-func TestStartRefusedProfile(t *testing.T) {
+// EnsureDir may refuse to make the profile folder (its data was deleted): nothing is launched.
+func TestEnsureRefusedProfile(t *testing.T) {
 	t.Parallel()
 	c := tempConfig(t)
 	c.Port = closedPort(t)
 	c.Executable = fakeExe(t, `echo "launched" > "$(dirname "$0")/ran"`)
 	c.EnsureDir = func(string, os.FileMode) error { return errors.New("the data was deleted") }
-	r := Start(c, nil, &cdp.Tabs{})
-	if r.OK || r.Code != "profile" || !strings.Contains(r.Message, "the data was deleted") {
-		t.Errorf("refused profile: %+v", r)
+	if _, err := Ensure(c); err == nil || !strings.Contains(err.Error(), "the data was deleted") {
+		t.Errorf("refused profile: %v", err)
 	}
 	if exists(filepath.Join(filepath.Dir(c.Executable), "ran")) {
 		t.Error("the browser started although its profile was refused")
@@ -356,10 +336,9 @@ func TestStartRefusedProfile(t *testing.T) {
 	}
 }
 
-func TestCheckBrowser(t *testing.T) {
+func TestCheckAt(t *testing.T) {
 	t.Parallel()
 	f := newFakeBrowser(t)
-	cfg := f.config(tempConfig(t))
 	watched := "false"
 	f.evals = func(expr string) any {
 		if strings.Contains(expr, "prepareStackTrace") {
@@ -367,9 +346,8 @@ func TestCheckBrowser(t *testing.T) {
 		}
 		return `{"ua":"Mozilla/5.0 (Macintosh) Chrome/142.0.0.0 Safari/537.36","wd":false,"plugins":5,"langs":["en-US"],"chrome":true}`
 	}
-	recordSession(cfg, f.ws, false)
 
-	c, err := CheckBrowser(context.Background(), cfg, &cdp.Tabs{})
+	c, err := CheckAt(context.Background(), f.ws, &cdp.Tabs{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,25 +362,23 @@ func TestCheckBrowser(t *testing.T) {
 	}
 
 	watched = "true"
-	c, err = CheckBrowser(context.Background(), cfg, &cdp.Tabs{})
+	c, err = CheckAt(context.Background(), f.ws, &cdp.Tabs{})
 	if err != nil || !c.RuntimeWatched || !strings.HasPrefix(c.Note, "Another DevTools client") {
 		t.Errorf("watched tab: %+v %v", c, err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	if _, err := CheckBrowser(ctx, cfg, &cdp.Tabs{}); err == nil {
+	if _, err := CheckAt(ctx, f.ws, &cdp.Tabs{}); err == nil {
 		t.Error("a context that ends during the wait must fail the check")
 	}
 
 	f.evals = func(string) any { return "not json" }
-	if _, err := CheckBrowser(context.Background(), cfg, &cdp.Tabs{}); err == nil {
+	if _, err := CheckAt(context.Background(), f.ws, &cdp.Tabs{}); err == nil {
 		t.Error("unreadable signs must fail")
 	}
 
-	gone := cfg
-	gone.Port = closedPort(t)
-	if _, err := CheckBrowser(context.Background(), gone, &cdp.Tabs{}); err == nil {
+	if _, err := CheckAt(context.Background(), "ws://127.0.0.1:"+itoa(closedPort(t))+"/devtools/browser/x", &cdp.Tabs{}); err == nil {
 		t.Error("no browser must fail")
 	}
 }
@@ -427,43 +403,6 @@ func TestDetach(t *testing.T) {
 	}
 }
 
-// Start with the window already open opens the pages in it as tabs, without taking the person's focus,
-// and only in a browser the session opened. Asking for it makes it the person's: the end of the
-// engine's work no longer closes it.
-func TestStartOpensPagesInRunningWindow(t *testing.T) {
-	t.Parallel()
-	f := newFakeBrowser(t)
-	c := f.config(tempConfig(t))
-	urls := []string{"https://example.com/login", "https://example.org/"}
-
-	if r := Start(c, urls, &cdp.Tabs{}); r.OK || r.AlreadyRunning {
-		t.Fatalf("someone else's browser: %+v", r)
-	}
-	if n := count(f, "Target.createTarget"); n != 0 {
-		t.Fatalf("opened %d tabs in someone else's browser", n)
-	}
-
-	recordSession(c, f.ws, true)
-	r := Start(c, urls, &cdp.Tabs{})
-	if !r.OK || !r.AlreadyRunning || !strings.Contains(r.Message, "Opened 2 page(s)") {
-		t.Fatalf("own browser: %+v", r)
-	}
-	if n := count(f, "Target.createTarget"); n != 2 {
-		t.Fatalf("%d tabs opened, want 2", n)
-	}
-	for _, c := range f.paramsOf("Target.createTarget") {
-		if c["focus"] != false || c["background"] != false {
-			t.Errorf("a page opened with focus: %v", c)
-		}
-	}
-	if _, auto := readSession(c); auto {
-		t.Error("the browser the person asked for is still marked as the engine's")
-	}
-	if r := Start(c, nil, &cdp.Tabs{}); !r.OK || count(f, "Target.createTarget") != 3 || f.paramsOf("Target.createTarget")[2]["url"] != newTabPage {
-		t.Fatalf("no pages asked for: a new tab page: %+v", r)
-	}
-}
-
 // paramsOf returns the parameters of each method call, in order.
 func (f *fakeBrowser) paramsOf(method string) []map[string]any {
 	f.mu.Lock()
@@ -475,18 +414,6 @@ func (f *fakeBrowser) paramsOf(method string) []map[string]any {
 		}
 	}
 	return out
-}
-
-func count(f *fakeBrowser, method string) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	n := 0
-	for _, m := range f.methods {
-		if m == method {
-			n++
-		}
-	}
-	return n
 }
 
 // methodsCalled lists the protocol methods the browser was sent.

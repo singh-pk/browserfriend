@@ -178,7 +178,7 @@ func TestResultJSONAndLimits(t *testing.T) {
 	}
 }
 
-// Programs call the functions on the global the engine names; a missing or malformed name is refused
+// Programs call the functions on the global the server names; a missing or malformed name is refused
 // before anything runs.
 func TestGlobalName(t *testing.T) {
 	t.Parallel()

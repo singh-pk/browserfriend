@@ -97,7 +97,7 @@ func TestCloseEndsOneThatWillNotClose(t *testing.T) {
 		f := newFakeBrowser(t)
 		f.hung = true
 		c := f.config(tempConfig(t))
-		recordSession(c, f.ws, false)
+		recordSession(c, f.ws)
 		h := fakeHolder(t, c.ProfileDir)
 		if err := Close(c); err != nil {
 			t.Fatal(err)
@@ -114,7 +114,7 @@ func TestCloseEndsOneThatWillNotClose(t *testing.T) {
 		f := newFakeBrowser(t)
 		f.hung = true
 		c := f.config(tempConfig(t))
-		recordSession(c, f.ws, false)
+		recordSession(c, f.ws)
 		if err := Close(c); err == nil || !strings.Contains(err.Error(), "did not close") {
 			t.Fatalf("got %v", err)
 		}

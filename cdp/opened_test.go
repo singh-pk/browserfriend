@@ -17,54 +17,10 @@ func closedIDs(f *fakeChrome, skip int) []string {
 	return out
 }
 
-// The run's end closes the tabs the engine left open between calls and adopted popups, not tabs still
-// in use, tabs it already closed, tabs handed to the person, or tabs it never opened; the process's end
-// closes the ones still in use too.
-func TestOpenedTabsClosedWhenWorkEnds(t *testing.T) {
-	t.Parallel()
-	f, _ := pageWorld(t)
-	b := connect(t, f)
-	ctx := ctxT(t)
-
-	left, _ := b.NewPage(ctx) // T1: a tab opened for later, detached after the call
-	left.Detach(ctx)
-	busy, _ := b.NewTab(ctx, true) // T2: a harvest tab, still attached
-	done, _ := b.NewTab(ctx, true) // T3: closed by its own work
-	done.Close(ctx)
-	parked, _ := b.NewPage(ctx) // T4: a form parked for the person
-	parked.Detach(ctx)
-	b.Release(parked.TargetID)
-	again, _ := b.NewPage(ctx) // T5: attached twice, detached once: still in use
-	if _, err := b.Attach(ctx, again.TargetID); err != nil {
-		t.Fatal(err)
-	}
-	again.Detach(ctx)
-	if _, err := b.Attach(ctx, "USER"); err != nil { // the person's own tab
-		t.Fatal(err)
-	}
-	b.Adopt("POPUP")
-
-	before := len(f.calls("Target.closeTarget"))
-	if n := len(CloseLeftOpen(ctx, b)); n != 2 {
-		t.Errorf("closed %d left-open tabs, want 2", n)
-	}
-	if got := closedIDs(f, before); !slices.Equal(got, []string{"POPUP", "T1"}) {
-		t.Errorf("run end closed %v", got)
-	}
-
-	// Ending the process closes what is still in use.
-	before = len(f.calls("Target.closeTarget"))
-	CloseOpened(ctx, b)
-	if got := closedIDs(f, before); !slices.Equal(got, []string{string(busy.TargetID), "T5"}) {
-		t.Errorf("process end closed %v", got)
-	}
-	if n := len(CloseOpened(ctx, b)); n != 0 {
-		t.Errorf("a second end closed %d", n)
-	}
-}
-
-// Closing the connection lets go of its tabs: they count as left open, not in use.
-func TestClosingTheConnectionLetsGoOfTabs(t *testing.T) {
+// The process's end closes the tabs it opened, in use or not, but not tabs it already closed or tabs
+// it never opened. Closing a connection does not forget its tabs: another connection on the registry
+// closes them.
+func TestOpenedTabsClosedWhenTheProcessEnds(t *testing.T) {
 	t.Parallel()
 	f, _ := pageWorld(t)
 	tabs := &Tabs{}
@@ -72,7 +28,13 @@ func TestClosingTheConnectionLetsGoOfTabs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.NewPage(ctxT(t)); err != nil {
+	ctx := ctxT(t)
+	left, _ := b.NewPage(ctx) // T1: detached after the call
+	left.Detach(ctx)
+	busy, _ := b.NewTab(ctx, true) // T2: still attached
+	done, _ := b.NewTab(ctx, true) // T3: closed by its own work
+	done.Close(ctx)
+	if _, err := b.Attach(ctx, "USER"); err != nil { // the person's own tab
 		t.Fatal(err)
 	}
 	b.Close()
@@ -81,8 +43,13 @@ func TestClosingTheConnectionLetsGoOfTabs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer b2.Close()
-	if n := len(CloseLeftOpen(ctxT(t), b2)); n != 1 {
-		t.Errorf("closed %d after the connection closed, want 1", n)
+	before := len(f.calls("Target.closeTarget"))
+	CloseOpened(ctx, b2)
+	if got := closedIDs(f, before); !slices.Equal(got, []string{"T1", string(busy.TargetID)}) {
+		t.Errorf("process end closed %v", got)
+	}
+	if n := len(CloseOpened(ctx, b2)); n != 0 {
+		t.Errorf("a second end closed %d", n)
 	}
 }
 
@@ -96,9 +63,6 @@ func TestTabsSharedByBrowsers(t *testing.T) {
 	o.add(a, "A2", false)
 	o.add(b, "B1", true)
 	o.add(b, "B2", false)
-	if !o.attach("B2") {
-		t.Fatal("B2 not ours")
-	}
 	// a's NewPage: A1 is gone (closed by the person). B1 is alive in b but not in a's target list: it
 	// must not be forgotten.
 	if o.busy(a, map[target.ID]bool{"A2": true}) {
@@ -107,19 +71,16 @@ func TestTabsSharedByBrowsers(t *testing.T) {
 	if !o.busy(b, map[target.ID]bool{"B1": true}) {
 		t.Error("b's shown tab was forgotten by a's check")
 	}
-	got := o.take(a, true)
+	got := o.take(a)
 	slices.Sort(got)
 	if !slices.Equal(got, []target.ID{"A1", "A2"}) {
 		t.Errorf("a took %v", got)
 	}
-	if got := o.take(b, false); !slices.Equal(got, []target.ID{"B1"}) {
-		t.Errorf("b's left-open tabs: %v (B2 is in use)", got)
-	}
-	// b restarted on the same port: its old tab is gone, forgotten rather than closed.
-	if got := o.take("ws://127.0.0.1:1002/devtools/browser/b2", true); len(got) != 0 {
+	// b restarted on the same port: its old tabs are gone, forgotten rather than closed.
+	if got := o.take("ws://127.0.0.1:1002/devtools/browser/b2"); len(got) != 0 {
 		t.Errorf("the restarted browser took %v", got)
 	}
-	if got := o.take(b, true); len(got) != 0 {
+	if got := o.take(b); len(got) != 0 {
 		t.Errorf("a forgotten tab came back: %v", got)
 	}
 }
@@ -134,25 +95,25 @@ func TestTabsLoopbackSpellings(t *testing.T) {
 	if !o.busy("ws://127.0.0.1:1001/devtools/browser/a1", map[target.ID]bool{"A1": true}) {
 		t.Error("a shown tab opened through localhost was not seen through 127.0.0.1")
 	}
-	got := o.take("ws://127.0.0.1:1001/devtools/browser/a1", true)
+	got := o.take("ws://127.0.0.1:1001/devtools/browser/a1")
 	slices.Sort(got)
 	if !slices.Equal(got, []target.ID{"A1", "A2"}) {
 		t.Errorf("took %v", got)
 	}
 	// Another port, or another machine, is another browser.
 	o.add("ws://localhost:1001/devtools/browser/a1", "A3", false)
-	if got := o.take("ws://127.0.0.1:1002/devtools/browser/a1", true); len(got) != 0 {
+	if got := o.take("ws://127.0.0.1:1002/devtools/browser/a1"); len(got) != 0 {
 		t.Errorf("another port took %v", got)
 	}
-	if got := o.take("ws://192.0.2.7:1001/devtools/browser/a1", true); len(got) != 0 {
+	if got := o.take("ws://192.0.2.7:1001/devtools/browser/a1"); len(got) != 0 {
 		t.Errorf("another machine took %v", got)
 	}
 	// Addresses that do not parse are keys of their own: they never share a host.
 	o.add("ws://[a", "U1", false)
-	if got := o.take("ws://[b", true); len(got) != 0 {
+	if got := o.take("ws://[b"); len(got) != 0 {
 		t.Errorf("another unparsed address took %v", got)
 	}
-	if got := o.take("ws://[a", true); !slices.Equal(got, []target.ID{"U1"}) {
+	if got := o.take("ws://[a"); !slices.Equal(got, []target.ID{"U1"}) {
 		t.Errorf("unparsed address lost its tab: %v", got)
 	}
 	for ws, want := range map[string]string{

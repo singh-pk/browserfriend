@@ -13,9 +13,9 @@ import (
 )
 
 // Config is one session's browser: where its profile and launch record live, its port, which browser
-// to run, and how the product's settings take a change. The product builds it from its own settings on
-// every call, so a port moved by SavePort is in the next Config. Each session has its own Config,
-// profile folder, session file and port, and its own *cdp.Tabs registry.
+// to run, and how settings take a change. It is built from settings on every call, so a port moved by
+// SavePort is in the next Config. Each session has its own Config, profile folder, session file and
+// port.
 type Config struct {
 	// Name is how messages name this browser, starting lower case: "the browser for account a".
 	// Empty: "the browser".
@@ -32,28 +32,28 @@ type Config struct {
 	Browser string
 	// Executable is the browser program to run instead of an installed one, when it exists.
 	Executable string
-	// SavePort keeps a new port in the product's settings when another program holds Port and the
-	// browser moves to a free one. Required by Start and Ensure: a move that is not kept would make the
+	// SavePort keeps a new port in the settings when another program holds Port and the browser moves
+	// to a free one. Required by Ensure: a move that is not kept would make the
 	// next call find the session's own browser on a port its settings do not name, and close it as
 	// stale. It runs with the session's lock held (see below).
 	SavePort func(port int) error
 	// EnsureDir makes a folder the browser writes to (the profile, the session file's folder) with the
-	// permissions given (always private to the person, 0700) when it is missing. The product may
+	// permissions given (always private to the person, 0700) when it is missing. It may
 	// refuse, e.g. once the person deleted its data: Chrome would recreate it. Nil: the folder is made
 	// with os.MkdirAll; a relative path is refused.
 	EnsureDir func(dir string, perm os.FileMode) error
 }
 
-// Start, Ensure, Close and Finish of one session hold a lock on its profile folder in this process
-// while they run, and call SavePort and EnsureDir with it held: those must not call Start, Ensure,
-// Close or Finish for the same session (it would wait for itself forever).
+// Ensure and Close of one session hold a lock on its profile folder in this process while they run, and
+// call SavePort and EnsureDir with it held: those must not call Ensure or Close for the same session
+// (it would wait for itself forever).
 
 // ErrBadConfig is wrapped by every error about an incomplete Config.
 var ErrBadConfig = errors.New("browser: incomplete session config")
 
-// Validate reports what Start and Ensure need and the Config lacks: an absolute profile folder and
-// session file, a port from 1 to 65535, and SavePort (they may launch the browser and move its port).
-// Close, Finish, Owned and CheckOwned need only the folder, the file and the port.
+// Validate reports what Ensure needs and the Config lacks: an absolute profile folder and session file,
+// a port from 1 to 65535, and SavePort (it may launch the browser and move its port). Close needs only
+// the folder, the file and the port.
 func (c Config) Validate() error {
 	if err := c.validateUse(); err != nil {
 		return err
@@ -64,7 +64,7 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// validateUse reports what every session operation needs: the profile folder, the session file and
+// validateUse reports what Close needs: the profile folder, the session file and
 // the port.
 func (c Config) validateUse() error {
 	var why string
@@ -107,8 +107,7 @@ func (c Config) browserKind() string {
 	return c.Browser
 }
 
-// ensureDir makes dir private to the person (0700) when missing, with the product's EnsureDir when it
-// has one.
+// ensureDir makes dir private to the person (0700) when missing, with EnsureDir when set.
 func (c Config) ensureDir(dir string) error {
 	if c.EnsureDir != nil {
 		return c.EnsureDir(dir, 0o700)
@@ -131,8 +130,7 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// profileLocks holds one lock per profile folder: starting, closing and finishing a session's browser
-// take it, so two calls on one session in this process never launch or close it at once.
+// profileLocks holds one lock per profile folder: starting and closing a session's browser take it, so two calls on one session in this process never launch or close it at once.
 var profileLocks sync.Map // cleaned ProfileDir -> *profileLock
 
 // profileLock is a profile's lock and the last port move made under it in this process.

@@ -10,7 +10,7 @@ import (
 )
 
 // A worker may hold at most maxMemory bytes and a goroutine stack of maxStack. Results are at most
-// 64 KB and calls return what the engine's tools return, so a real program needs a small part of this.
+// 64 KB and calls return what the server's tools return, so a real program needs a small part of this.
 const (
 	maxMemory = 512 << 20
 	maxStack  = 64 << 20
@@ -19,7 +19,7 @@ const (
 // guard caps the worker's memory and stack, so a program that fills memory or recurses in a built-in
 // ends this process soon: the Go runtime collects harder near maxMemory, the OS refuses address space
 // far past it where it can (limitOS), and a watcher ends the process the moment it holds more, with a
-// line on log the engine passes on.
+// line on log the server passes on.
 func guard(log io.Writer) {
 	debug.SetMemoryLimit(maxMemory * 3 / 4)
 	debug.SetMaxStack(maxStack)

@@ -14,7 +14,7 @@ import (
 // launchInBackground starts the app bundle through LaunchServices with open -g, so it does not become
 // the active app, and a new instance (-n) even when the person's everyday copy of the browser is open.
 // open can send the browser's stderr only to a path. It goes to a plain file in the profile, where
-// Chrome prints its debugging address as it does to a child's: a pipe there would outlive the engine's
+// Chrome prints its debugging address as it does to a child's: a pipe there would outlive this process's
 // reading end, and writes into it would leave Chrome's crash reporter running for good after the
 // browser quits. The file is started afresh each launch.
 func launchInBackground(bundle string, args []string, wait time.Duration) (ws, failure string) {

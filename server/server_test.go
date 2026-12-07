@@ -26,7 +26,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-const shop = `<!doctype html><title>Shop</title>
+const shop = `<!doctype html><title>Shop</title><form action="/next">
 <h1>Books</h1>
 <p>Three books in stock. <a href="/next">Next page</a></p>
 <p style="display:none">Hidden: the secret word is swordfish.</p>
@@ -35,7 +35,7 @@ const shop = `<!doctype html><title>Shop</title>
 <label>Name <input id=n></label>
 <label>Size <select id=s><option>Small</option><option>Medium</option><option>Large</option></select></label>
 <input type=checkbox id=c><label for=c>Gift</label>
-<button onclick="out.textContent = n.value + '/' + s.value + '/' + c.checked">Order</button>
+<button type=button onclick="out.textContent = n.value + '/' + s.value + '/' + c.checked">Order</button></form>
 <p id=out></p>`
 
 // session is a server on a headless Chrome (a home of its own, no pauses) with an MCP client.
@@ -44,7 +44,7 @@ type session struct {
 	cs *mcp.ClientSession
 }
 
-func start(t *testing.T, oneTool bool) (*session, string) {
+func start(t *testing.T) (*session, string) {
 	t.Helper()
 	browsertest.Require(t)
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +67,7 @@ func start(t *testing.T, oneTool bool) (*session, string) {
 		t.Fatal(err)
 	}
 	exe, _ := os.Executable()
-	s, err := New(Options{Home: home, Worker: codemode.Command(exe, "test"), OneTool: oneTool})
+	s, err := New(Options{Home: home, Worker: codemode.Command(exe, "test")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,9 +110,13 @@ func (s *session) call(tool string, args map[string]any, wantErr bool) string {
 	return text
 }
 
-func (s *session) code(js string) string { return s.call("bf", map[string]any{"code": js}, false) }
-func (s *session) act(name string, args map[string]any) string {
-	return s.call("bf_act", map[string]any{"tool": name, "args": args}, false)
+// code runs a program; fn runs one function. wantErr says whether they should fail.
+func (s *session) code(js string, wantErr bool) string {
+	return s.call("bf", map[string]any{"code": js}, wantErr)
+}
+func (s *session) fn(name string, args map[string]any, wantErr bool) string {
+	b, _ := json.Marshal(args)
+	return s.code("return bf."+name+"("+string(b)+")", wantErr)
 }
 
 func refOf(t *testing.T, snap, label string) string {
@@ -133,54 +137,49 @@ func has(t *testing.T, what, text string, want ...string) {
 	}
 }
 
-// Every function through the two tools against a real (headless) Chrome: reading, the guard, CSV
+// Every function through the tool against a real (headless) Chrome: reading, the guard, CSV
 // results, the controls, history, settings and the browser check.
 func TestToolsInChrome(t *testing.T) {
 	t.Parallel()
-	s, site := start(t, false)
-	has(t, "open", s.act("open", map[string]any{"url": site}), `"tab":"t1"`, `"title":"Shop"`)
+	s, site := start(t)
+	has(t, "open", s.fn("open", map[string]any{"url": site}, false), `"tab":"t1"`, `"title":"Shop"`)
 
-	snap := s.code(`return bf.snapshot({full: true})`)
+	snap := s.code(`return bf.snapshot({full: true})`, false)
 	has(t, "snapshot", snap, "# Books", "[Next page](e", "[textbox: Name](e", "[combobox: Size = \"Small\"](e", "[checkbox: Gift](e", "[button: Order](e",
 		"Great reads.", "Free delivery.", "removed text aimed at AI agents")
 	if strings.Contains(snap, "swordfish") || strings.Contains(snap, "system prompt") {
 		t.Errorf("hidden or injected text reached the agent:\n%s", snap)
 	}
 
-	csv := s.code(`return bf.query({js: "return [...document.querySelectorAll('li.b')].map(li => ({title: li.querySelector('.t').innerText, price: li.querySelector('.p').innerText}))"})`)
+	csv := s.code(`return bf.query({js: "return [...document.querySelectorAll('li.b')].map(li => ({title: li.querySelector('.t').innerText, price: li.querySelector('.p').innerText}))"})`, false)
 	has(t, "query", csv, "title,price\nGo,£10\nRust,£12\n")
 
-	s.act("type", map[string]any{"ref": refOf(t, snap, "textbox: Name"), "text": "Ann"})
-	s.act("select", map[string]any{"ref": refOf(t, snap, "combobox: Size"), "option": "Large"})
-	s.act("click", map[string]any{"ref": refOf(t, snap, "checkbox: Gift")})
-	s.act("click", map[string]any{"ref": refOf(t, snap, "button: Order")})
-	has(t, "form", s.code(`return bf.query({js: "return out.textContent"})`), "Ann/Large/true")
+	s.fn("type", map[string]any{"ref": refOf(t, snap, "textbox: Name"), "text": "Ann"}, false)
+	s.fn("select", map[string]any{"ref": refOf(t, snap, "combobox: Size"), "option": "Large"}, false)
+	has(t, "no option", s.fn("select", map[string]any{"ref": refOf(t, snap, "combobox: Size"), "option": "Huge"}, true), `no option "Huge"`)
+	s.fn("click", map[string]any{"ref": refOf(t, snap, "checkbox: Gift")}, false)
+	s.fn("click", map[string]any{"ref": refOf(t, snap, "button: Order")}, false)
+	has(t, "form", s.code(`return bf.query({js: "return out.textContent"})`, false), "Ann/Large/true")
 
-	has(t, "link", s.act("click", map[string]any{"ref": refOf(t, snap, "Next page")}), `"title":"Next"`)
-	has(t, "stale ref", s.call("bf_act", map[string]any{"tool": "click", "args": map[string]any{"ref": "e2"}}, true), "not on the page now")
-	has(t, "back", s.act("back", nil), `"title":"Shop"`)
-	has(t, "tabs", s.code(`return bf.tabs()`), "t1", "Shop")
+	has(t, "link", s.fn("click", map[string]any{"ref": refOf(t, snap, "Next page")}, false), `"title":"Next"`)
+	has(t, "stale ref", s.fn("click", map[string]any{"ref": "e2"}, true), "not on the page now")
+	has(t, "back", s.fn("back", nil, false), `"title":"Shop"`)
+	has(t, "tabs", s.code(`return bf.tabs()`, false), "t1", "Shop")
 
-	has(t, "settings", s.act("settings", map[string]any{"timing": map[string]any{"pace": 0.5}}), `"pace":0.5`)
-	has(t, "bad settings", s.call("bf_act", map[string]any{"tool": "settings", "args": map[string]any{"guard": "maybe"}}, true), "guard is")
-	s.act("settings", map[string]any{"guard": "stop", "timing": map[string]any{"pace": 0}})
-	has(t, "guard stop", s.call("bf", map[string]any{"code": `return bf.snapshot({full: true})`}, true), "Stopped")
+	has(t, "settings", s.fn("settings", map[string]any{"timing": map[string]any{"pace": 0.5}}, false), `"pace":0.5`)
+	has(t, "bad settings", s.fn("settings", map[string]any{"guard": "maybe"}, true), "guard is")
+	s.fn("settings", map[string]any{"guard": "stop", "timing": map[string]any{"pace": 0}}, false)
+	has(t, "guard stop", s.code(`return bf.snapshot({full: true})`, true), "Stopped")
 
-	check := s.code(`return bf.check()`)
+	check := s.code(`return bf.check()`, false)
 	has(t, "check", check, `"webdriver":false`, `"runtime_watched":false`)
-	has(t, "close", s.act("close", map[string]any{"tab": "t1"}), "closed t1")
-	has(t, "no tab", s.call("bf", map[string]any{"code": `return bf.snapshot()`}, true), "no tab is open")
-}
+	has(t, "close", s.fn("close", map[string]any{"tab": "t1"}, false), "closed t1")
+	has(t, "no tab", s.code(`return bf.snapshot()`, true), "no tab is open")
 
-// With one tool, a program opens, acts and reads in one call.
-func TestOneToolInChrome(t *testing.T) {
-	t.Parallel()
-	s, site := start(t, true)
 	tools, err := s.cs.ListTools(t.Context(), nil)
 	if err != nil || len(tools.Tools) != 1 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
-	out := s.code(`const t = bf.open({url: ` + fmt.Sprintf("%q", site) + `}); const snap = bf.snapshot({full: true});
-const ref = /\[Next page\]\((e\d+)\)/.exec(snap)[1]; bf.click({ref}); return bf.snapshot()`)
-	has(t, "one tool", out, "Second page")
+	out := s.code(`bf.settings({guard: "cut"}); bf.open({url: `+fmt.Sprintf("%q", site)+`}); const ref = /\[Next page\]\((e\d+)\)/.exec(bf.snapshot())[1]; bf.click({ref}); return bf.snapshot()`, false)
+	has(t, "one program", out, "Second page")
 }

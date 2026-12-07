@@ -20,20 +20,19 @@ import (
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/browser/browsertest"
-	"github.com/singh-pk/browserfriend/cdp"
 	"github.com/singh-pk/browserfriend/chromeproc"
 	"github.com/singh-pk/browserfriend/chromeproc/chrometest"
 )
 
-// session is a test product's settings for one browser session: the port it keeps (SavePort writes
-// it), as a product reads its Config from its own settings on every call.
+// session is the settings of one test browser session: the port it keeps (SavePort writes
+// it), read into a Config on every call.
 type session struct {
 	mu   sync.Mutex
 	base browser.Config
 	port int
 }
 
-// config is the session's Config as the product would build it now.
+// config is the session's Config as built now.
 func (s *session) config() browser.Config {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -48,9 +47,9 @@ func (s *session) setPort(port int) {
 	s.port = port
 }
 
-// engineSession is a temporary session, and its profile directory, whose browser is headless Chrome
-// launched by the engine's own code on port, and closed when the test ends.
-func engineSession(t *testing.T, port int) (*session, string) {
+// testSession is a temporary session, and its profile directory, whose browser is headless Chrome
+// launched by Ensure on port, and closed when the test ends.
+func testSession(t *testing.T, port int) (*session, string) {
 	t.Helper()
 	home := t.TempDir()
 	s := &session{port: port}
@@ -120,7 +119,13 @@ func answers(port int) bool {
 
 func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 
-// A busy debugging port, decided without asking: another program keeps it and the engine moves to a
+// inUse reports whether a live process holds the profile's SingletonLock.
+func inUse(dir string) bool {
+	pid := lockPID(dir)
+	return pid > 0 && alive(pid)
+}
+
+// A busy debugging port, decided without asking: another program keeps it and the session moves to a
 // free port, saved to the profile; its own browser is reused; its own browser hung on the port is
 // closed and started again; the person's own Chrome on the port is never touched. Run with
 // BF_CDP_TEST=1.
@@ -133,14 +138,14 @@ func TestBusyPortInChrome(t *testing.T) {
 	}
 	defer l.Close()
 	taken := l.Addr().(*net.TCPAddr).Port
-	s, dir := engineSession(t, taken)
+	s, dir := testSession(t, taken)
 
 	ws, err := browser.Ensure(s.config())
 	if err != nil {
 		t.Fatal(err)
 	}
 	moved := s.config().Port
-	if moved == taken || !strings.Contains(ws, ":"+strconv.Itoa(moved)+"/") || browser.CheckOwned(s.config()) != nil {
+	if moved == taken || !strings.Contains(ws, ":"+strconv.Itoa(moved)+"/") || !browser.Owned(s.config()) {
 		t.Fatalf("not moved off the taken port %d: now %d, ws %s", taken, moved, ws)
 	}
 	if c, err := net.Dial("tcp", l.Addr().String()); err != nil {
@@ -167,7 +172,7 @@ func TestBusyPortInChrome(t *testing.T) {
 		t.Fatalf("hung browser not replaced: ws %s (was %s), port %d, pid %d (was %d)", fresh, ws, s.config().Port, lockPID(dir), first)
 	}
 
-	// The person's own Chrome on the port: left running, the engine moves again.
+	// The person's own Chrome on the port: left running, the session moves again.
 	if err := browser.Close(s.config()); err != nil {
 		t.Fatal(err)
 	}
@@ -178,52 +183,11 @@ func TestBusyPortInChrome(t *testing.T) {
 	if _, err := browser.Ensure(s.config()); err != nil {
 		t.Fatal(err)
 	}
-	if s.config().Port == their || browser.CheckOwned(s.config()) != nil {
+	if s.config().Port == their || !browser.Owned(s.config()) {
 		t.Fatalf("not moved off the person's Chrome: port %d", s.config().Port)
 	}
 	if !answers(their) {
 		t.Fatal("the person's Chrome was closed")
-	}
-}
-
-// The end of the work closes a browser the engine started for itself, with the tab it left open, but
-// not one the person asked for. Run with BF_CDP_TEST=1.
-func TestFinishInChrome(t *testing.T) {
-	t.Parallel()
-	browsertest.Require(t)
-	s, dir := engineSession(t, freePort(t))
-	ws, err := browser.Ensure(s.config())
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	tabs := &cdp.Tabs{}
-	b, err := cdp.Connect(ctx, ws, tabs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tab, err := b.NewPage(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tab.Navigate(ctx, "data:text/html,<p>work")
-	tab.Detach(ctx)
-	b.Close()
-	pid := lockPID(dir)
-	r := browser.Finish(s.config(), tabs, nil, false)
-	if r.TabsClosed != 1 || !r.BrowserClosed || answers(s.config().Port) || browser.ProfileInUse(dir) {
-		t.Fatalf("engine's browser after the work: %+v", r)
-	}
-	if alive(pid) && strings.Contains(psArgs(pid), dir) || len(chromeproc.On(dir)) > 0 {
-		t.Fatal("the browser process is still running")
-	}
-
-	if st := browser.Start(s.config(), nil, tabs); !st.OK {
-		t.Fatal(st.Message)
-	}
-	if r := browser.Finish(s.config(), tabs, nil, true); r.BrowserClosed || !answers(s.config().Port) {
-		t.Fatalf("the person's browser was closed: %+v", r)
 	}
 }
 
@@ -273,8 +237,8 @@ func execOutput(name string, args ...string) (string, error) {
 func TestSessionsSideBySideInChrome(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
-	a, dirA := engineSession(t, freePort(t))
-	b, dirB := engineSession(t, freePort(t))
+	a, dirA := testSession(t, freePort(t))
+	b, dirB := testSession(t, freePort(t))
 	if dirA == dirB || a.config().Port == b.config().Port {
 		t.Fatal("the sessions share a port or a profile")
 	}
@@ -286,19 +250,19 @@ func TestSessionsSideBySideInChrome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wsA == wsB || browser.CheckOwned(a.config()) != nil || browser.CheckOwned(b.config()) != nil {
+	if wsA == wsB || !browser.Owned(a.config()) || !browser.Owned(b.config()) {
 		t.Fatalf("each session must own its own browser: %s %s", wsA, wsB)
 	}
 	// a's session pointed at b's port sees someone else's browser and leaves it alone.
 	other := a.config()
 	other.Port = b.config().Port
-	if browser.CheckOwned(other) == nil || browser.Close(other) == nil {
+	if browser.Owned(other) || browser.Close(other) == nil {
 		t.Fatal("a's session took b's browser for its own")
 	}
 	if err := browser.Close(a.config()); err != nil {
 		t.Fatal(err)
 	}
-	if answers(a.config().Port) || !answers(b.config().Port) || browser.ProfileInUse(dirA) || !browser.ProfileInUse(dirB) {
+	if answers(a.config().Port) || !answers(b.config().Port) || inUse(dirA) || !inUse(dirB) {
 		t.Fatal("closing a's browser touched b's, or left a's running")
 	}
 }

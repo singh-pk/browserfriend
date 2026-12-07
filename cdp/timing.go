@@ -18,8 +18,6 @@ type Timing struct {
 	MoveBend    float64        `json:"move_bend"`     // how far the path bends, as a fraction of its length
 	Hover       humanize.Range `json:"hover_ms"`      // on the target before pressing
 	ClickHold   humanize.Range `json:"click_hold_ms"` // button down to up
-	DragHover   humanize.Range `json:"drag_hover_ms"` // before pressing to drag, and before letting go
-	DragHold    humanize.Range `json:"drag_hold_ms"`  // button down before moving
 	WheelStep   humanize.Range `json:"wheel_step_ms"` // between the steps of one scroll
 	WheelSpread float64        `json:"wheel_spread"`  // each step's size varies by up to this fraction
 	KeyPause    humanize.Range `json:"key_pause_ms"`  // before pressing a named key
@@ -30,7 +28,7 @@ type Timing struct {
 // DefaultTiming is a person's pace.
 var DefaultTiming = Timing{
 	Pace: 1, InputAckMs: 8000, MoveStep: humanize.Range{6, 16}, MoveBend: 0.6,
-	Hover: humanize.Range{60, 180}, ClickHold: humanize.Range{40, 110}, DragHover: humanize.Range{80, 200}, DragHold: humanize.Range{120, 300},
+	Hover: humanize.Range{60, 180}, ClickHold: humanize.Range{40, 110},
 	WheelStep: humanize.Range{30, 90}, WheelSpread: 0.15,
 	KeyPause: humanize.Range{90, 350}, KeyHold: humanize.Range{60, 120}, Typing: humanize.Default,
 }

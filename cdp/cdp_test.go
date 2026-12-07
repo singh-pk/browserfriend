@@ -89,7 +89,7 @@ func TestRuntimeProbe(t *testing.T) {
 	}
 	defer tab.Close(ctx)
 	if w, err := tab.RuntimeWatched(ctx); err != nil || w {
-		t.Fatalf("engine tab looks watched: %v %v", w, err)
+		t.Fatalf("server tab looks watched: %v %v", w, err)
 	}
 	// Our isolated world is invisible to the page's scripts.
 	if err := tab.Eval(ctx, `window.__imMarker = 1`, nil); err != nil {

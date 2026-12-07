@@ -8,7 +8,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 )
 
-// resolve prepares a function's input schema for checking arguments. The schemas are the product's
+// resolve prepares a function's input schema for checking arguments. The schemas are the server's
 // own, so one that does not resolve is a programming error, found by any test that registers it.
 func resolve(name string, schema S) *jsonschema.Resolved {
 	b, err := json.Marshal(schema)

@@ -10,7 +10,7 @@ import (
 const detachedProcess = 0x00000008
 const createNewProcessGroup = 0x00000200
 
-// detach starts the browser detached from the engine's console so it outlives the engine.
+// detach starts the browser detached from this process's console so it outlives it.
 func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
 }

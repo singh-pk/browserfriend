@@ -20,7 +20,7 @@ type BrowserCheck struct {
 	Languages []string `json:"languages"`
 	HasChrome bool     `json:"has_window_chrome"`
 	// RuntimeWatched: some DevTools client has the Runtime domain on in a fresh tab, which pages can
-	// detect. The engine never does.
+	// detect. This package's tabs never do.
 	RuntimeWatched bool     `json:"runtime_watched"`
 	Problems       []string `json:"problems,omitempty"`
 	Note           string   `json:"note"`
@@ -29,17 +29,8 @@ type BrowserCheck struct {
 const readSigns = `done(JSON.stringify({ua: navigator.userAgent, wd: navigator.webdriver === true, plugins: navigator.plugins ? navigator.plugins.length : 0,
   langs: Array.from(navigator.languages || []), chrome: typeof window.chrome === 'object' && window.chrome !== null}))`
 
-// CheckBrowser opens a blank tab in the session's browser (starting it when it is not running; the tab
-// is recorded in tabs), reads the automation signs and closes it.
-func CheckBrowser(ctx context.Context, c Config, tabs *cdp.Tabs) (BrowserCheck, error) {
-	ws, err := Ensure(c)
-	if err != nil {
-		return BrowserCheck{}, err
-	}
-	return CheckAt(ctx, ws, tabs)
-}
-
-// CheckAt is CheckBrowser on the browser at ws, already running.
+// CheckAt opens a blank tab in the browser at ws (recorded in tabs), reads the automation signs and
+// closes it.
 func CheckAt(ctx context.Context, ws string, tabs *cdp.Tabs) (BrowserCheck, error) {
 	tctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -99,7 +90,7 @@ func judgeSigns(raw string) (BrowserCheck, error) {
 		c.Problems = append(c.Problems, "no PDF viewer plugin, as in headless or stripped-down browsers.")
 	}
 	c.OK = len(c.Problems) == 0
-	c.Note = "Reports what sites see; nothing is disguised. The engine's own tabs never turn on the Runtime domain. " +
+	c.Note = "Reports what sites see; nothing is disguised. Its own tabs never turn on the Runtime domain. " +
 		"What keeps accounts safe is behaviour: human-paced gaps, daily caps, and pausing a platform on the first warning."
 	return c, nil
 }

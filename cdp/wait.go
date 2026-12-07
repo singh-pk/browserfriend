@@ -5,10 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/chromedp/cdproto/cdp/jsonv2"
 )
 
 // Waiting is driven by what the page reports, never by polling: a condition is re-checked when the DOM
@@ -131,82 +128,4 @@ func remainingMS(ctx context.Context) int {
 		return max(1, int(time.Until(d)/time.Millisecond))
 	}
 	return 60_000
-}
-
-// Network follows a tab's requests so a caller can wait for the network to go idle. Watch it before
-// the navigation or action whose requests should count.
-type Network struct {
-	quiet    time.Duration
-	mu       sync.Mutex
-	inflight int
-	idle     chan struct{} // closed while idle; replaced when a request starts
-	timer    *time.Timer
-}
-
-// WatchNetwork enables the Network domain on the tab and tracks requests in flight. The network counts
-// as idle once nothing has been in flight for quiet.
-func (t *Tab) WatchNetwork(ctx context.Context, quiet time.Duration) (*Network, error) {
-	n := &Network{quiet: quiet, idle: make(chan struct{})}
-	n.mu.Lock()
-	n.arm()
-	n.mu.Unlock()
-	t.On(func(method string, _ jsonv2.Value) {
-		switch method {
-		case "Network.requestWillBeSent":
-			n.change(+1)
-		case "Network.loadingFinished", "Network.loadingFailed":
-			n.change(-1)
-		}
-	})
-	if err := t.Call(ctx, "Network.enable", map[string]any{}, nil); err != nil {
-		return nil, err
-	}
-	return n, nil
-}
-
-func (n *Network) change(d int) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.inflight = max(0, n.inflight+d)
-	select {
-	case <-n.idle:
-		n.idle = make(chan struct{}) // was idle: not any more
-	default:
-	}
-	if n.timer != nil {
-		n.timer.Stop()
-		n.timer = nil
-	}
-	if n.inflight == 0 {
-		n.arm()
-	}
-}
-
-// arm starts the quiet window; n.mu is held.
-func (n *Network) arm() {
-	ch := n.idle
-	n.timer = time.AfterFunc(n.quiet, func() {
-		n.mu.Lock()
-		defer n.mu.Unlock()
-		if n.inflight == 0 && n.idle == ch {
-			select {
-			case <-ch:
-			default:
-				close(ch)
-			}
-		}
-	})
-}
-
-// Idle waits until the network is idle; false when ctx ends first.
-func (n *Network) Idle(ctx context.Context) bool {
-	n.mu.Lock()
-	ch := n.idle
-	n.mu.Unlock()
-	select {
-	case <-ch:
-		return true
-	case <-ctx.Done():
-		return false
-	}
 }

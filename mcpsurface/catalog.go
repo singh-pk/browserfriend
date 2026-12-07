@@ -26,12 +26,9 @@ func (s *Surface) help(t *tool) string {
 	return b.String()
 }
 
-// usage is how the model writes a call to t: <global>.<name>({...}) or <global>_act("<name>", {...}).
+// usage is how the model writes a call to t: <global>.<name>({...}).
 func (s *Surface) usage(t *tool, args string) string {
-	if t.Class == Code {
-		return s.cfg.Global + "." + t.Name + "(" + args + ")"
-	}
-	return s.cfg.Global + `_act("` + t.Name + `", ` + args + ")"
+	return s.cfg.Global + "." + t.Name + "(" + args + ")"
 }
 
 // line is t's catalog line: its compact signature and summary.
@@ -47,7 +44,7 @@ func (s *Surface) unknown(name string) error {
 	}
 	near := closest(s.short(name), all, 5)
 	if len(near) == 0 {
-		return failure(fmt.Sprintf("no function %q: the %s and %s_act descriptions list them all", name, s.cfg.Global, s.cfg.Global))
+		return failure(fmt.Sprintf("no function %q: the %s description lists them all", name, s.cfg.Global))
 	}
 	return failure(fmt.Sprintf("no function %q; close names: %s", name, strings.Join(near, ", ")))
 }

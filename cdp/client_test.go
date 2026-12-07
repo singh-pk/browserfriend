@@ -205,10 +205,6 @@ func TestNewTabAttachesWithoutRuntime(t *testing.T) {
 	if x, y := tab.Pointer(); x != 200 || y != 200 {
 		t.Errorf("start pointer %v,%v", x, y)
 	}
-	tab.SetPointer(3, 4)
-	if x, y := tab.Pointer(); x != 3 || y != 4 {
-		t.Errorf("SetPointer %v,%v", x, y)
-	}
 
 	if err := tab.Detach(ctxT(t)); err != nil {
 		t.Fatal(err)

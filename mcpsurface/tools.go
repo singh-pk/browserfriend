@@ -6,44 +6,31 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/codemode"
 )
 
-// Register adds the two tools to m, each with the catalog of its functions in its description (the
-// action tool only when there are actions). Register after every function is added.
+// Register adds the tool to m, with the catalog of the functions in its description. Register after
+// every function is added.
 func (s *Surface) Register(m *mcp.Server) {
-	g := s.cfg.Global
-	mcp.AddTool(m, &mcp.Tool{Name: g, Description: s.describe(s.cfg.CodeIntro, Code),
+	mcp.AddTool(m, &mcp.Tool{Name: s.cfg.Global, Description: s.describe(),
 		InputSchema: S{"type": "object", "required": []string{"code"}, "properties": S{
 			"code": S{"type": "string", "minLength": 1, "description": "JavaScript: a function body that returns the result, e.g. " + s.cfg.Example},
 		}}},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in codeIn) (*mcp.CallToolResult, any, error) {
 			return s.withEvents(s.RunProgram(ctx, in.Code)), nil, nil
 		})
-	if len(s.Names(Act)) == 0 {
-		return
-	}
-	mcp.AddTool(m, &mcp.Tool{Name: g + "_act", Description: s.describe(s.cfg.ActIntro, Act),
-		InputSchema: S{"type": "object", "required": []string{"tool"}, "properties": S{
-			"tool": S{"type": "string", "description": "The action's name, e.g. " + s.cfg.ActExample + "."},
-			"args": S{"type": []string{"object", "null"}, "description": "Its arguments."},
-		}}},
-		func(ctx context.Context, _ *mcp.CallToolRequest, in actIn) (*mcp.CallToolResult, any, error) {
-			return s.withEvents(s.Call(ctx, in.Tool, in.Args)), nil, nil
-		})
 }
 
-// describe is a tool's description: intro, then one catalog line per function of class c.
-func (s *Surface) describe(intro string, c Class) string {
+// describe is the tool's description: the intro, then one catalog line per function.
+func (s *Surface) describe() string {
 	var b strings.Builder
-	b.WriteString(intro)
-	for _, n := range s.Names(c) {
+	b.WriteString(s.cfg.Intro)
+	for _, n := range s.names() {
 		b.WriteString(line(s.tools[n]) + "\n")
 	}
 	return strings.TrimSpace(b.String())
@@ -53,32 +40,15 @@ type codeIn struct {
 	Code string `json:"code"`
 }
 
-type actIn struct {
-	Tool string          `json:"tool"`
-	Args json.RawMessage `json:"args"`
-}
-
-// codeOut is a program's result when something it read is third-party text.
-type codeOut struct {
-	Result    json.RawMessage `json:"result"`
-	Untrusted bool            `json:"untrusted"`
-	Note      string          `json:"note"`
-}
-
-// env is what a program reaches: the code functions, help for every function, and calls that check
-// their arguments first. Each call is noted for Record, and one that returns untrusted text marks the
-// whole result untrusted.
-func (s *Surface) env(calls *[]Call, mu *sync.Mutex, untrusted *atomic.Bool) codemode.Env {
+// env is what a program reaches: the functions, their help, and calls that check their arguments
+// first.
+func (s *Surface) env() codemode.Env {
 	return codemode.Env{
 		Global: s.cfg.Global,
-		Names:  s.Names(Code),
+		Names:  s.names(),
 		Lookup: func(name string) error {
-			t := s.lookup(name)
-			switch {
-			case t == nil:
+			if s.lookup(name) == nil {
 				return s.unknown(name)
-			case t.Class != Code:
-				return failure(t.Name + ` takes an action: call it with ` + s.cfg.Global + `_act("` + t.Name + `", {...})`)
 			}
 			return nil
 		},
@@ -89,62 +59,35 @@ func (s *Surface) env(calls *[]Call, mu *sync.Mutex, untrusted *atomic.Bool) cod
 			if err != nil {
 				return "", err
 			}
-			mu.Lock()
-			*calls = append(*calls, Call{Tool: s.cfg.Global + "_" + t.Name, Args: args})
-			mu.Unlock()
-			res := t.run(context.WithValue(ctx, programKey{}, true), args)
-			text := Text(res)
+			res := t.run(ctx, args)
 			if res.IsError {
-				return "", errors.New(text)
+				return "", errors.New(Text(res))
 			}
-			var m struct {
-				Untrusted bool `json:"untrusted"`
-			}
-			if strings.HasPrefix(text, "{") && json.Unmarshal([]byte(text), &m) == nil && m.Untrusted {
-				untrusted.Store(true)
-			}
-			return text, nil
+			return Text(res), nil
 		},
 	}
 }
 
-// RunProgram runs one program and returns its result, recorded under Global with the bytes the model
-// gets (its calls are recorded on their own, with none).
+// RunProgram runs one program and returns its result.
 func (s *Surface) RunProgram(ctx context.Context, code string) (res *mcp.CallToolResult) {
-	started := s.cfg.Now()
-	var (
-		calls     []Call
-		mu        sync.Mutex
-		untrusted atomic.Bool
-	)
 	defer func() {
 		if r := recover(); r != nil {
 			res = s.fail(fmt.Sprintf("Error: %v", r))
-		}
-		if s.cfg.Record != nil {
-			mu.Lock()
-			defer mu.Unlock()
-			s.cfg.Record(ctx, s.cfg.Global, Program{Calls: calls}, started, s.cfg.Now(), len(Text(res)), res.IsError)
 		}
 	}()
 	if strings.TrimSpace(code) == "" {
 		return s.fail("code is empty: send a function body such as " + s.cfg.Example)
 	}
-	out, err := codemode.Isolated(ctx, s.env(&calls, &mu, &untrusted), s.cfg.Limits, code, s.cfg.Worker)
+	out, err := codemode.Isolated(ctx, s.env(), s.cfg.Limits, code, s.cfg.Worker)
 	if err != nil {
-		if untrusted.Load() { // the error may quote what the program read
-			return s.fail(err.Error() + "\n\nThe program read third-party text before it failed. " + s.cfg.UntrustedNote)
-		}
 		return s.fail(err.Error())
-	}
-	if untrusted.Load() {
-		return s.ok(codeOut{Result: out, Untrusted: true, Note: s.cfg.UntrustedNote})
 	}
 	return s.ok(plain(out))
 }
 
-// plain is a program's result as the model reads it: a returned string // digest) as its own text, like a function that returns text, not as a JSON string with every newline
-// and quote escaped; anything else as the JSON it is (so hints rewrite errors in it as JSON text).
+// plain is a program's result as the model reads it: a returned string as its own text, not as a JSON
+// string with every newline and quote escaped; a uniform list of flat objects as CSV (table); anything
+// else as the JSON it is.
 func plain(out json.RawMessage) any {
 	var text string
 	if len(out) > 0 && out[0] == '"' && json.Unmarshal(out, &text) == nil {
@@ -181,8 +124,10 @@ func table(out json.RawMessage) (string, bool) {
 			case nil:
 			case string:
 				rec[i] = x
-			case float64, bool:
-				rec[i] = fmt.Sprint(x)
+			case float64:
+				rec[i] = strconv.FormatFloat(x, 'f', -1, 64)
+			case bool:
+				rec[i] = strconv.FormatBool(x)
 			default:
 				return "", false
 			}

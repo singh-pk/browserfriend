@@ -21,7 +21,7 @@ import (
 	"github.com/singh-pk/browserfriend/humanize"
 )
 
-// Tab is one page target the engine opened, on its own flat session.
+// Tab is one page target the server opened, on its own flat session.
 type Tab struct {
 	b        *Browser
 	Session  target.SessionID
@@ -39,8 +39,6 @@ type Tab struct {
 	typing         *humanize.Typist // typing session, see typist
 
 	dialogs []string // dialogs the page opened, answered automatically
-
-	counted bool // this session counts as attached in the browser's Tabs (see Tabs.detach)
 }
 
 // NewTab opens a blank tab of its own (in the background when asked) and attaches to it. Only the
@@ -62,7 +60,7 @@ func (b *Browser) NewWindow(ctx context.Context) (*Tab, error) {
 	return b.create(ctx, map[string]any{"url": "about:blank", "newWindow": true, "focus": false}, true)
 }
 
-// NewPage opens a tab to work in: in the browser's current window when the engine is working in no other
+// NewPage opens a tab to work in: in the browser's current window when the server is working in no other
 // tab, else in a window of its own. Chrome cannot say which window a new tab joins (the last active), and
 // a tab covered by another takes no input, so a second page in use never shares a window.
 func (b *Browser) NewPage(ctx context.Context) (*Tab, error) {
@@ -90,22 +88,7 @@ func (b *Browser) Targets(ctx context.Context) ([]Target, error) {
 	return r.TargetInfos, nil
 }
 
-// Pages lists the browser's page tabs (id -> URL).
-func (b *Browser) Pages(ctx context.Context) (map[string]string, error) {
-	ts, err := b.Targets(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	for _, t := range ts {
-		if t.Type == "page" {
-			out[string(t.ID)] = t.URL
-		}
-	}
-	return out, nil
-}
-
-// working reports whether a tab the engine opened to work in is still open (tabs closed by the person
+// working reports whether a tab the server opened to work in is still open (tabs closed by the person
 // are forgotten). When the browser cannot say, it answers true, so the caller keeps to its own window.
 func (b *Browser) working(ctx context.Context) bool {
 	ts, err := b.Targets(ctx)
@@ -139,7 +122,7 @@ func (b *Browser) create(ctx context.Context, params map[string]any, work bool) 
 	return t, nil
 }
 
-// Attach attaches to a page target that is already open (such as a tab the engine opened in an earlier
+// Attach attaches to a page target that is already open (such as a tab the server opened in an earlier
 // call), with the same rules as NewTab.
 func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	var att struct {
@@ -148,8 +131,7 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	if err := b.Call(ctx, "Target.attachToTarget", map[string]any{"targetId": id, "flatten": true}, &att); err != nil {
 		return nil, err
 	}
-	t := &Tab{b: b, Session: att.SessionID, TargetID: id, events: newQueue(), loaded: make(chan struct{}, 1), ready: make(chan struct{}, 1), mouseX: 200, mouseY: 200,
-		counted: b.opened.attach(id)}
+	t := &Tab{b: b, Session: att.SessionID, TargetID: id, events: newQueue(), loaded: make(chan struct{}, 1), ready: make(chan struct{}, 1), mouseX: 200, mouseY: 200}
 	b.mu.Lock()
 	b.tabs[att.SessionID] = t
 	b.mu.Unlock()
@@ -190,7 +172,7 @@ func (t *Tab) Show(ctx context.Context) error {
 }
 
 // Front brings the tab and its window to the front for the person: only for a step they asked to do
-// now (clearing a check), never for the engine's own work.
+// now (clearing a check), never for the server's own work.
 func (t *Tab) Front(ctx context.Context) error {
 	t.unminimize(ctx)
 	return t.Call(ctx, "Page.bringToFront", nil, nil)
@@ -262,20 +244,12 @@ func (t *Tab) dispatch() {
 func (t *Tab) forget() {
 	t.b.mu.Lock()
 	delete(t.b.tabs, t.Session)
-	counted := t.counted
-	t.counted = false
 	t.b.mu.Unlock()
-	if counted {
-		t.b.opened.detach(t.TargetID)
-	}
 	t.events.close()
 }
 
 // Pointer is where the mouse was left.
 func (t *Tab) Pointer() (float64, float64) { return t.mouseX, t.mouseY }
-
-// SetPointer restores the pointer position on a tab attached again, so the next path starts there.
-func (t *Tab) SetPointer(x, y float64) { t.mouseX, t.mouseY = x, y }
 
 // Dialogs returns the messages of dialogs the page opened since the last call.
 func (t *Tab) Dialogs() []string {
@@ -392,7 +366,7 @@ func randomName() string {
 	return "w" + hex.EncodeToString(b)
 }
 
-// worldSalt makes world names unguessable; worlds are per tab and stable for this engine process, so
+// worldSalt makes world names unguessable; worlds are per tab and stable for this server process, so
 // element references kept in the world survive between tool calls, whichever connection makes them. It
 // is set once when the process starts and only read after, so it is a per-process constant, not state.
 var worldSalt = randomName()

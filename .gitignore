@@ -1,3 +1,4 @@
 .DS_Store
 /browserfriend
 /bench/out/
+.playwright-mcp/

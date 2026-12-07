@@ -15,7 +15,7 @@ import (
 // signed-in browser (printing a PDF, drawing an image). It returns the debugging websocket and a stop
 // function that closes the browser, waits for it and all its helper processes to end, and removes the
 // profile. The profile is a folder in tmp, the temporary folder, whose name starts with prefix (both
-// required): the product's own prefix, so its cleanup of left-over folders (after a crash) finds them.
+// required): a prefix of the caller's own, so its cleanup of left-over folders (after a crash) finds them.
 // Chrome picks a free port itself and names its websocket on stderr, so nothing is polled.
 func Headless(ctx context.Context, exe, tmp, prefix string) (string, func(), error) {
 	if tmp == "" {

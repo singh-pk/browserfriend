@@ -14,7 +14,7 @@ import (
 )
 
 // MkdirAll makes dir and its parents with perm, refusing a relative path: one would be made in the
-// working directory, which is never where a product keeps its files (an unset home is "").
+// working directory, which is never where files are kept (an unset home is "").
 func MkdirAll(dir string, perm os.FileMode) error {
 	if !filepath.IsAbs(dir) {
 		return fmt.Errorf("refusing to create %q: not an absolute path (is the home set?)", dir)

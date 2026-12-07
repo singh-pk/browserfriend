@@ -9,23 +9,23 @@ import (
 	"sync"
 )
 
-// The engine and the worker running a program talk in lines of JSON, one message per line. The engine
-// sends start first; the worker asks with call, help and lookup, each with an id, and the engine answers
+// The server and the worker running a program talk in lines of JSON, one message per line. The server
+// sends start first; the worker asks with call, help and lookup, each with an id, and the server answers
 // each with reply and the same id (calls from batch are in flight together); the worker ends with
 // done.
 const (
-	opStart  = "start"  // engine: run Code under Limits; Global.Names are the functions it can call; Version is the engine's
+	opStart  = "start"  // server: run Code under Limits; Global.Names are the functions it can call; Version is the server's
 	opCall   = "call"   // worker: run Name on Args
 	opHelp   = "help"   // worker: the help of Name
 	opLookup = "lookup" // worker: why Name is not a function a program can call
-	opReply  = "reply"  // engine: the answer to the message with ID
+	opReply  = "reply"  // server: the answer to the message with ID
 	opDone   = "done"   // worker: the program's result (its JSON as Text), or its error
 )
 
 type message struct {
 	Op      string          `json:"op"`
 	ID      int64           `json:"id,omitempty"`
-	Version string          `json:"version,omitempty"` // start: the engine's version, which the worker must be
+	Version string          `json:"version,omitempty"` // start: the server's version, which the worker must be
 	Code    string          `json:"code,omitempty"`
 	Limits  *Limits         `json:"limits,omitempty"`
 	Global  string          `json:"global,omitempty"`
@@ -36,7 +36,7 @@ type message struct {
 	Failed  bool            `json:"failed,omitempty"` // Text is an error message
 }
 
-// maxLine is the longest message the engine reads from a worker: a call's arguments (maxArgs, counted
+// maxLine is the longest message the server reads from a worker: a call's arguments (maxArgs, counted
 // as written) or a result, with room to spare: six times the cap, as if every character were escaped
 // as \u003c. A longer one is a worker gone wrong.
 const maxLine = 6*maxArgs + 64<<10

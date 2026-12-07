@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/singh-pk/browserfriend/cdp"
 )
 
 func TestReadDevToolsURL(t *testing.T) {
@@ -87,33 +85,9 @@ func freedPort(t *testing.T) int {
 	return ln.Addr().(*net.TCPAddr).Port
 }
 
-// Start launches the browser, takes its address from stderr (even when the process is gone by the
-// time it is read) and records it, so Owned recognises this launch. The person asked for it, so it
-// opens a new tab page without focus and is not marked as started for the engine's own work.
-func TestStartLaunches(t *testing.T) {
-	t.Parallel()
-	f := unstartedFakeBrowser(t)
-	c := tempConfig(t)
-	c.Port = freedPort(t)
-	c.Executable = launchingExe(t, f)
-	r := Start(c, nil, &cdp.Tabs{})
-	if !r.OK || r.AlreadyRunning || r.Message != "Opened the test browser." {
-		t.Fatalf("start: %+v", r)
-	}
-	if ws, auto := readSession(c); ws != f.ws || auto {
-		t.Errorf("recorded session %q auto %v", ws, auto)
-	}
-	if c := f.paramsOf("Target.createTarget"); len(c) != 1 || c[0]["url"] != newTabPage || c[0]["focus"] != false {
-		t.Errorf("tabs opened: %v", c)
-	}
-	if st, err := os.Stat(c.ProfileDir); err != nil || st.Mode().Perm() != 0o700 && runtime.GOOS != "windows" {
-		t.Errorf("profile dir not made private: %v", err)
-	}
-
-}
-
-// Started for the engine's own work: no tab, and marked so Finish may close it again. The session
-// file's folder is made private (0700), as the profile's is.
+// Ensure launches the browser, takes its address from stderr (even when the process is gone by the
+// time it is read) and records it, so ownedWS recognises this launch. It opens no tab. The profile and
+// the session file's folder are made private (0700).
 func TestEnsureLaunches(t *testing.T) {
 	t.Parallel()
 	f := unstartedFakeBrowser(t)
@@ -124,13 +98,16 @@ func TestEnsureLaunches(t *testing.T) {
 	if ws, err := Ensure(c); err != nil || ws != f.ws {
 		t.Fatalf("ensure: %q %v", ws, err)
 	}
-	if ws, auto := readSession(c); ws != f.ws || !auto || len(f.paramsOf("Target.createTarget")) != 0 {
-		t.Errorf("engine's own launch: recorded %q auto %v", ws, auto)
+	if ws := readSession(c); ws != f.ws || len(f.paramsOf("Target.createTarget")) != 0 {
+		t.Errorf("recorded %q", ws)
 	}
-	if st, err := os.Stat(filepath.Dir(c.SessionFile)); err != nil || st.Mode().Perm() != 0o700 {
+	if st, err := os.Stat(c.ProfileDir); err != nil || st.Mode().Perm() != 0o700 && runtime.GOOS != "windows" {
+		t.Errorf("profile dir not made private: %v", err)
+	}
+	if st, err := os.Stat(filepath.Dir(c.SessionFile)); err != nil || st.Mode().Perm() != 0o700 && runtime.GOOS != "windows" {
 		t.Errorf("session folder not made private: %v", err)
 	}
-	// The product refuses to make the session's folder (its data was deleted): nothing is written there.
+	// EnsureDir refuses to make the session's folder (its data was deleted): nothing is written there.
 	c.SessionFile = filepath.Join(filepath.Dir(c.SessionFile), "deleted", "browser-session")
 	sessions := c.SessionFile
 	c.EnsureDir = func(dir string, perm os.FileMode) error {
@@ -142,28 +119,27 @@ func TestEnsureLaunches(t *testing.T) {
 		}
 		return os.MkdirAll(dir, perm)
 	}
-	if err := recordSession(c, f.ws, true); err == nil || exists(filepath.Dir(sessions)) {
+	if err := recordSession(c, f.ws); err == nil || exists(filepath.Dir(sessions)) {
 		t.Errorf("session written into a refused folder: %v", err)
 	}
 }
 
 // A browser that comes up somewhere other than 127.0.0.1 on the session's port (another session's
 // browser took the port first, so this one listened on [::1] or another port) is not the session's:
-// it is closed, never recorded, and the start fails.
-func TestStartRefusesBrowserOffItsPort(t *testing.T) {
+// it is closed, never recorded, and Ensure fails.
+func TestEnsureRefusesBrowserOffItsPort(t *testing.T) {
 	t.Parallel()
 	elsewhere := newFakeBrowser(t)
 	c := tempConfig(t)
 	c.Port = closedPort(t)
 	c.Executable = fakeExe(t, `echo "DevTools listening on `+elsewhere.ws+`" >&2`)
-	r := Start(c, nil, &cdp.Tabs{})
-	if r.OK || r.Code != "unclean" {
-		t.Errorf("browser off its port: %+v", r)
+	if _, err := Ensure(c); err == nil || !strings.Contains(err.Error(), "would not start cleanly") {
+		t.Errorf("browser off its port: %v", err)
 	}
 	if !elsewhere.closed.Load() {
 		t.Error("the browser that came up elsewhere was left running")
 	}
-	if ws, _ := readSession(c); ws != "" {
+	if ws := readSession(c); ws != "" {
 		t.Errorf("recorded %q", ws)
 	}
 	for _, ws := range []string{"ws://[::1]:9333/devtools/browser/x", "ws://localhost:9333/devtools/browser/x", "ws://127.0.0.1:93330/devtools/browser/x", "::"} {
@@ -178,7 +154,7 @@ func TestStartRefusesBrowserOffItsPort(t *testing.T) {
 
 // When the session cannot be recorded, the browser just launched is closed again: next time it would
 // look like someone else's.
-func TestStartUnrecordedSession(t *testing.T) {
+func TestEnsureUnrecordedSession(t *testing.T) {
 	t.Parallel()
 	f := unstartedFakeBrowser(t)
 	c := tempConfig(t)
@@ -187,14 +163,14 @@ func TestStartUnrecordedSession(t *testing.T) {
 	c.SessionFile = filepath.Join(blocker, "browser-session") // its folder is a file
 	c.Port = freedPort(t)
 	c.Executable = launchingExe(t, f)
-	if r := Start(c, nil, &cdp.Tabs{}); r.OK || r.Code != "session" || !f.closed.Load() {
-		t.Errorf("unrecorded: %+v, closed %v", r, f.closed.Load())
+	if _, err := Ensure(c); err == nil || !strings.Contains(err.Error(), "Could not record the browser session") || !f.closed.Load() {
+		t.Errorf("unrecorded: %v, closed %v", err, f.closed.Load())
 	}
 }
 
 // When another program holds the port, the browser starts on a free one, kept with SavePort. When
-// the product cannot keep it, nothing is launched.
-func TestStartMovesOffATakenPort(t *testing.T) {
+// SavePort cannot keep it, nothing is launched.
+func TestEnsureMovesOffATakenPort(t *testing.T) {
 	t.Parallel()
 	f := unstartedFakeBrowser(t)
 	c := tempConfig(t)
@@ -202,15 +178,15 @@ func TestStartMovesOffATakenPort(t *testing.T) {
 	c.Executable = launchingExe(t, f)
 	saved := 0
 	c.SavePort = func(port int) error { saved = port; return nil }
-	r := Start(c, nil, &cdp.Tabs{})
-	if !r.OK || saved == 0 || saved == c.Port || f.port != saved || r.BrowserURL != URL(Config{Port: saved}) || !strings.Contains(r.Message, "(saved in settings)") {
-		t.Fatalf("start: %+v, saved port %d", r, saved)
+	ws, err := Ensure(c)
+	if err != nil || saved == 0 || saved == c.Port || f.port != saved || !onPort(ws, saved) {
+		t.Fatalf("ensure: %q %v, saved port %d", ws, err, saved)
 	}
 	ro := tempConfig(t) // another session: c's own calls now follow its move (TestEnsureOneSessionOnTakenPort)
 	ro.Port, ro.Executable = c.Port, c.Executable
 	ro.SavePort = func(int) error { return errors.New("settings are read-only") }
-	if r := Start(ro, nil, &cdp.Tabs{}); r.OK || r.Code != "port" || !strings.Contains(r.Message, "settings are read-only") {
-		t.Fatalf("unsaved move: %+v", r)
+	if _, err := Ensure(ro); err == nil || !strings.Contains(err.Error(), "settings are read-only") {
+		t.Fatalf("unsaved move: %v", err)
 	}
 }
 
@@ -242,12 +218,11 @@ func TestLaunchFailures(t *testing.T) {
 	if _, msg := launch(filepath.Join(t.TempDir(), "missing"), nil, 10*time.Second); !strings.HasPrefix(msg, "Could not start the browser: ") {
 		t.Errorf("missing exe: %q", msg)
 	}
-	// Start says why in a code too, for usage stats.
 	c := tempConfig(t)
 	c.Port = closedPort(t)
 	c.Executable = exe
-	if r := Start(c, nil, &cdp.Tabs{}); r.OK || r.Code != "launch" {
-		t.Errorf("start: %+v", r)
+	if _, err := Ensure(c); err == nil || !strings.HasPrefix(err.Error(), "The browser exited before its debugging port opened") {
+		t.Errorf("ensure: %v", err)
 	}
 }
 

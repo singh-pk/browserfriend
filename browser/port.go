@@ -10,7 +10,7 @@ import (
 type PortState struct {
 	Busy      bool // something accepts connections on the port
 	Answers   bool // a browser's debugging endpoint answered there
-	Owned     bool // and it is the session's browser (see Owned)
+	Owned     bool // and it is the session's browser (see ownedWS)
 	OursAlive bool // a browser started on the session's profile is running
 	Locked    bool // the profile is held by something that cannot be checked
 
@@ -31,7 +31,7 @@ const (
 
 // DecidePort decides what to do about the debugging port. It never closes anything but a browser running
 // on the session's profile: another program on the port, the person's everyday Chrome or another
-// session's browser included, is left alone and the engine moves to another port.
+// session's browser included, is left alone and the session moves to another port.
 func DecidePort(s PortState) PortAction {
 	switch {
 	case s.Answers && s.Owned:
@@ -69,7 +69,7 @@ func probePort(c Config) PortState {
 	return s
 }
 
-// moveToFreePort points c at a free port and keeps it with the product's SavePort.
+// moveToFreePort points c at a free port and keeps it with SavePort.
 func moveToFreePort(c *Config) error {
 	port, err := freePort()
 	if err == nil {

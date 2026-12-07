@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// TestMain lets the test binary stand in for the engine binary: run as a worker, it serves one program
+// TestMain lets the test binary stand in for the server binary: run as a worker, it serves one program
 // (or, for the tests of a worker gone wrong, misbehaves on purpose).
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 {
@@ -41,7 +41,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// testVersion is the engine version this test binary's worker serves.
+// testVersion is the server version this test binary's worker serves.
 const testVersion = "0.0.0-test"
 
 // worker is a Worker that runs this test binary with args.
@@ -111,7 +111,7 @@ func TestIsolatedBatch(t *testing.T) {
 	}
 }
 
-// What would crash or hang the engine ends the worker instead: a stack overflow in a built-in, a value
+// What would crash or hang the server ends the worker instead: a stack overflow in a built-in, a value
 // nested too deeply to write, a gigabyte string, endless recursion. Each is an Error, and the next
 // program runs as usual.
 func TestIsolatedSurvives(t *testing.T) {
@@ -169,7 +169,7 @@ func TestIsolatedTimeLimit(t *testing.T) {
 }
 
 // A worker that goes wrong is an Error: one that panics, prints, cannot start, or asks for what a program
-// cannot call (the engine checks every call itself).
+// cannot call (the server checks every call itself).
 func TestIsolatedWorkerGoneWrong(t *testing.T) {
 	t.Parallel()
 	var calls, running, peak atomic.Int32
@@ -186,7 +186,7 @@ func TestIsolatedWorkerGoneWrong(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), "action tool") || calls.Load() != 0 {
 		t.Errorf("rogue worker: %s %v, %d calls ran", out, err, calls.Load())
 	}
-	if _, err := Isolated(context.Background(), env, lim, `return 1`, Command("/nonexistent/engine", testVersion)); err == nil || !strings.Contains(err.Error(), "could not start") {
+	if _, err := Isolated(context.Background(), env, lim, `return 1`, Command("/nonexistent/server", testVersion)); err == nil || !strings.Contains(err.Error(), "could not start") {
 		t.Errorf("no worker: %v", err)
 	}
 }

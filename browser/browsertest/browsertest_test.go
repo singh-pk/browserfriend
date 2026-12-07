@@ -8,14 +8,11 @@ import (
 	"github.com/singh-pk/browserfriend/cdp"
 )
 
-// A test browser on a profile of the test's own: the port it answers on, its tabs, and a script run in
-// one as the person would. Run with BF_CDP_TEST=1.
-func TestHeadlessInChrome(t *testing.T) {
+// A throwaway test browser lists its tabs, and Exe writes a stand-in executable. Run with
+// BF_CDP_TEST=1.
+func TestThrowawayInChrome(t *testing.T) {
 	t.Parallel()
 	Require(t)
-	if port := Headless(t, t.TempDir()); port == 0 {
-		t.Fatal("no port")
-	}
 	ws := Throwaway(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -31,16 +28,6 @@ func TestHeadlessInChrome(t *testing.T) {
 	pages, err := Pages(ws)
 	if _, ok := pages[string(tab.TargetID)]; err != nil || !ok {
 		t.Fatalf("pages %v %v", pages, err)
-	}
-	if err := EvalIn(ws, string(tab.TargetID), `document.title = "set by the person"`); err != nil {
-		t.Fatal(err)
-	}
-	var title string
-	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "set by the person" {
-		t.Errorf("title %q %v", title, err)
-	}
-	if err := EvalIn(ws, "no-such-tab", "1"); err == nil {
-		t.Error("a missing tab")
 	}
 	if exe := Exe(t); exe == "" {
 		t.Error("no stand-in executable")

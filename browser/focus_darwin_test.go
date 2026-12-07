@@ -57,7 +57,7 @@ func until(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// The real, visible Chrome launched and driven by the engine never becomes the active app (the one
+// The real, visible Chrome launched and driven here never becomes the active app (the one
 // taking the person's keystrokes): not at launch, not when tabs and windows open, not when a click in a
 // page opens a popup or a new tab. Each step waits until Chrome has done it (its pages are listed),
 // then asks macOS which app is active. It opens real windows on the screen, so it runs only when
@@ -121,12 +121,6 @@ func TestNeverTakesFocus(t *testing.T) {
 	}
 	until(t, "the second page", func() bool { return pages() == 2 })
 	still("opening a second page (its own window)")
-	n := pages()
-	if r := browser.Start(cfg, []string{"about:blank#signin"}, &cdp.Tabs{}); !r.OK {
-		t.Fatal(r.Message)
-	}
-	until(t, "the person's page", func() bool { return pages() == n+1 })
-	still("opening a page for the person")
 	b.SetTiming(cdp.Timing{Pace: 0, InputAckMs: 8000})
 	for _, page := range []string{
 		`<button onclick="window.open('about:blank','p','popup,width=300,height=300')" style="width:400px;height:400px">x</button>`,

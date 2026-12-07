@@ -64,7 +64,7 @@ func isHelper(args []string) bool {
 }
 
 // stoppable reports whether pid may be signalled as a hung browser: kill(0) or kill(-1) would signal
-// the engine's own process group, or every process of the person's, and the engine never stops itself.
+// this process's own group, or every process of the person's, and this process never stops itself.
 func stoppable(pid int) bool { return pid > 0 && pid != os.Getpid() }
 
 // lockfileHeld: Chrome on Windows keeps a lockfile in the profile that cannot be removed while it runs

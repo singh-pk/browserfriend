@@ -45,8 +45,7 @@ func run(home string) error {
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return err
 	}
-	s, err := server.New(server.Options{Home: home, Worker: codemode.Command(exe, version),
-		OneTool: os.Getenv("BF_EXPERIMENT_ONE_TOOL") == "1", Full: os.Getenv("BF_EXPERIMENT_FULL") == "1"})
+	s, err := server.New(server.Options{Home: home, Worker: codemode.Command(exe, version)})
 	if err != nil {
 		return err
 	}

@@ -7,7 +7,7 @@ import (
 	"syscall"
 )
 
-// detach starts the browser in its own session so it outlives the engine.
+// detach starts the browser in its own session so it outlives this process.
 func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }

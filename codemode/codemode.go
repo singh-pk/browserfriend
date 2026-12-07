@@ -1,12 +1,12 @@
-// Package codemode runs the short JavaScript programs a model sends to an engine's code tool: a function
-// body that calls the engine's read, check and record functions as <global>.<name>(args) (Env.Global
+// Package codemode runs the short JavaScript programs a model sends to a server's code tool: a function
+// body that calls the server's read, check and record functions as <global>.<name>(args) (Env.Global
 // names the object, such as rf), combines and filters their results in code, and returns only what the
 // model needs. It has no file system, network, timers or modules: everything it reaches goes through
 // Env.
 //
-// The engine runs each program in a child process (Isolated, served by Serve in the worker), so a
+// The server runs each program in a child process (Isolated, served by Serve in the worker), so a
 // program that recurses without end, nests a value too deeply or fills memory ends that process, never
-// the engine; the calls themselves still run in the engine, which the child asks over a pipe. Run is the
+// the server; the calls themselves still run in the server, which the child asks over a pipe. Run is the
 // program runner itself, in whatever process calls it.
 package codemode
 
@@ -27,12 +27,12 @@ import (
 // Env is what a program can reach.
 type Env struct {
 	// Global is the name of the object a program calls the functions on (Global.<name>, Global.batch,
-	// Global.help): the product's own short name. It is required.
+	// Global.help): a short name of its own. It is required.
 	Global string
 	// Names are the functions a program can call, in the order Keys lists them.
 	Names []string
 	// Lookup is nil for a function a program can call, and otherwise the error a call to name throws
-	// (an action that only the product's action tool takes, or no such function).
+	// (an action that only the action tool takes, or no such function).
 	Lookup func(name string) error
 	// Help is a function's full description and parameters (actions too).
 	Help func(name string) (string, error)
@@ -41,7 +41,7 @@ type Env struct {
 	Call func(ctx context.Context, name string, args json.RawMessage) (string, error)
 }
 
-// Limits bound one program. The engine sends them to the worker, so their JSON names are part of the
+// Limits bound one program. The server sends them to the worker, so their JSON names are part of the
 // protocol.
 type Limits struct {
 	Time     time.Duration `json:"time_ns"`  // the whole program, its calls included
@@ -54,7 +54,7 @@ type Limits struct {
 // stack overflow.
 const maxCallStack = 5000
 
-// maxArgs is the most bytes of JSON one call's arguments may take, as written to the engine (wireBytes).
+// maxArgs is the most bytes of JSON one call's arguments may take, as written to the server (wireBytes).
 const maxArgs = 4 << 20
 
 // wireBytes is how many bytes the JSON text s takes in a message: encoding/json writes <, > and & as
@@ -257,7 +257,7 @@ func (r *run) args(name string, v goja.Value) (json.RawMessage, error) {
 		return nil, fmt.Errorf("%s takes one object of arguments, such as %s.%s({...})", name, r.env.Global, name)
 	}
 	s, err := r.stringify(v, maxArgs)
-	if err == nil && wireBytes(s) > maxArgs { // the escapes the pipe to the engine writes
+	if err == nil && wireBytes(s) > maxArgs { // the escapes the pipe to the server writes
 		err = errTooBig
 	}
 	switch {
@@ -383,7 +383,7 @@ func (r *run) help(c goja.FunctionCall) goja.Value {
 	return r.vm.ToValue(text)
 }
 
-// example is the product's i-th function name, for usage hints in its own words ("name" when it has
+// example is the i-th function name, for usage hints in its own words ("name" when it has
 // fewer functions).
 func (r *run) example(i int) string {
 	if i < len(r.env.Names) {
@@ -398,7 +398,7 @@ const programFile = "program.js"
 // globalRe is the shape Env.Global must have: a plain JavaScript identifier.
 var globalRe = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 
-// checkGlobal refuses a name a program could not use as the product's object: not an identifier, a
+// checkGlobal refuses a name a program could not use as its global object: not an identifier, a
 // reserved word (strict mode, or await inside the async wrapper), or a name the runtime already
 // defines (undefined, NaN, Error, globalThis ...), which the object would break or could not replace.
 func checkGlobal(name string) error {

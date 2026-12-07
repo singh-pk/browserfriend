@@ -51,7 +51,7 @@ type Browser struct {
 
 // Connect dials the browser's debugging websocket (webSocketDebuggerUrl from /json/version). The tabs
 // the connection opens are recorded in tabs, so another connection on the same registry can close them
-// (CloseLeftOpen), and its pages load through tabs' rewrite (the product's sandbox). tabs is required.
+// (CloseOpened), and its pages load through tabs' rewrite. tabs is required.
 func Connect(ctx context.Context, wsURL string, tabs *Tabs) (*Browser, error) {
 	if tabs == nil {
 		return nil, errors.New("cdp: Connect needs a tab registry")

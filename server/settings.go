@@ -55,8 +55,8 @@ func (s Settings) patch(p []byte) (Settings, error) {
 func (s Settings) check() error {
 	t := s.Timing
 	for name, r := range map[string]humanize.Range{"site_gap_ms": s.SiteGap, "captcha_gap_ms": s.CaptchaGap,
-		"move_step_ms": t.MoveStep, "hover_ms": t.Hover, "click_hold_ms": t.ClickHold, "drag_hover_ms": t.DragHover,
-		"drag_hold_ms": t.DragHold, "wheel_step_ms": t.WheelStep, "key_pause_ms": t.KeyPause, "key_hold_ms": t.KeyHold,
+		"move_step_ms": t.MoveStep, "hover_ms": t.Hover, "click_hold_ms": t.ClickHold,
+		"wheel_step_ms": t.WheelStep, "key_pause_ms": t.KeyPause, "key_hold_ms": t.KeyHold,
 		"typing.interval_ms": t.Typing.Interval, "typing.hold_bounds_ms": t.Typing.Hold, "typing.wpm": t.Typing.WPM} {
 		if r[0] < 0 || r[1] < r[0] {
 			return fmt.Errorf("settings: %s must be [low, high] with 0 <= low <= high", name)

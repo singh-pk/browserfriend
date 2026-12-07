@@ -31,7 +31,7 @@ func TestLaunchArgsHaveNoAutomationFlags(t *testing.T) {
 	}
 }
 
-// A throwaway headless browser's profile carries the product's prefix, so the product's own cleanup
+// A throwaway headless browser's profile carries the caller's prefix, so the caller's own cleanup
 // finds what a crash left; without one, or with a path for a prefix, nothing starts.
 func TestHeadlessNeedsPrefix(t *testing.T) {
 	t.Parallel()

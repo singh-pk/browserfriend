@@ -11,24 +11,24 @@ import (
 	"time"
 )
 
-// A Worker is the command a program runs in: the engine binary's hidden codemode-worker command
+// A Worker is the command a program runs in: the server binary's hidden codemode-worker command
 // (Command), or in tests a test binary that serves it from TestMain. Isolated sets its standard input,
 // output and error.
 type Worker struct {
 	Start func() *exec.Cmd
-	// Version is the serving engine's: a worker binary of another version (the engine was updated while
+	// Version is the server's: a worker binary of another version (the server was updated while
 	// it serves) refuses to run the program.
 	Version string
 }
 
-// Command is the Worker that runs exe codemode-worker; version is the engine's own (server.Version).
-// exe should be the engine's real file, not a link an update moves (engine/current).
+// Command is the Worker that runs exe codemode-worker; version is the server's own (server.Version).
+// exe should be the server's real file, not a link an update moves (a versioned folder).
 func Command(exe, version string) Worker {
 	return Worker{Start: func() *exec.Cmd { return exec.Command(exe, WorkerCommand) }, Version: version}
 }
 
-// grace is how long past its time limit the engine waits for a worker to stop on its own before it
-// kills it, and how long a worker outlives the time limit, or the engine closing the pipe, before it
+// grace is how long past its time limit the server waits for a worker to stop on its own before it
+// kills it, and how long a worker outlives the time limit, or the server closing the pipe, before it
 // exits on its own.
 const grace = 3 * time.Second
 
@@ -57,7 +57,7 @@ func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (
 	if err := cmd.Start(); err != nil {
 		return nil, &Error{Msg: "the program could not start: " + err.Error()}
 	}
-	e := &engineSide{env: env, lim: lim, out: &sender{w: stdin}, sem: make(chan struct{}, max(1, lim.Parallel))}
+	e := &serverSide{env: env, lim: lim, out: &sender{w: stdin}, sem: make(chan struct{}, max(1, lim.Parallel))}
 	kill := sync.OnceFunc(func() { cmd.Process.Kill() })
 	// At the time limit the worker stops the program itself and says so; past the grace it is killed. A
 	// caller that gives up has it killed at once.
@@ -132,8 +132,8 @@ func lastWords(stderr string) string {
 	return strings.TrimSpace(ls[len(ls)-1])
 }
 
-// engineSide answers one worker's messages.
-type engineSide struct {
+// serverSide answers one worker's messages.
+type serverSide struct {
 	env   Env
 	lim   Limits
 	out   *sender
@@ -143,14 +143,14 @@ type engineSide struct {
 	n     int // calls asked for
 }
 
-func (e *engineSide) made() int {
+func (e *serverSide) made() int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.n
 }
 
 // serve answers the worker until it is done, and returns its result.
-func (e *engineSide) serve(ctx context.Context, rd *lines) (json.RawMessage, error) {
+func (e *serverSide) serve(ctx context.Context, rd *lines) (json.RawMessage, error) {
 	for {
 		m, err := rd.next()
 		if err != nil {
@@ -210,7 +210,7 @@ func (e *engineSide) serve(ctx context.Context, rd *lines) (json.RawMessage, err
 
 // count takes a call from the program's allowance after checking that name is a function a program can
 // call, whatever the worker checked.
-func (e *engineSide) count(name string) error {
+func (e *serverSide) count(name string) error {
 	if err := e.env.Lookup(name); err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func (e *engineSide) count(name string) error {
 }
 
 // reply answers message id; a worker that is gone no longer hears it.
-func (e *engineSide) reply(id int64, text string, err error) {
+func (e *serverSide) reply(id int64, text string, err error) {
 	m := message{Op: opReply, ID: id, Text: text}
 	if err != nil {
 		m.Text, m.Failed = err.Error(), true
