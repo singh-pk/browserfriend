@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"github.com/singh-pk/browserfriend/cdp"
 	"github.com/singh-pk/browserfriend/humanize"
 	"github.com/singh-pk/browserfriend/internal/safefile"
+	"github.com/singh-pk/browserfriend/mcptool"
 )
 
 // Settings are everything a person or an agent can change. Defaults holds them all; the settings file
@@ -106,4 +108,29 @@ func savePort(home string, port int) error {
 	m["browser"] = br
 	b, _ := json.MarshalIndent(m, "", "  ")
 	return safefile.Write(file, append(b, '\n'), 0o600)
+}
+
+// addSettings adds the function that reads the settings and changes them for the session.
+func (s *Server) addSettings(sf *mcptool.Tool) {
+	mcptool.Add(sf, mcptool.Func{Name: "settings", Summary: "read or change the settings",
+		Desc: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
+			"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
+			"Program limits and the browser take effect on the next start.",
+		Schema: mcptool.S{"type": "object", "additionalProperties": true}}, s.settings)
+}
+
+func (s *Server) settings(_ context.Context, in json.RawMessage) (any, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(in) > 0 && string(in) != "null" && string(in) != "{}" {
+		set, err := s.set.patch(in)
+		if err != nil {
+			return nil, mcptool.Shown(err.Error())
+		}
+		s.set = set
+		if s.b != nil {
+			s.b.SetTiming(set.Timing)
+		}
+	}
+	return s.set, nil
 }

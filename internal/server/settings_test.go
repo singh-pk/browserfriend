@@ -1,0 +1,181 @@
+package server
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/singh-pk/browserfriend/cdp"
+	"github.com/singh-pk/browserfriend/humanize"
+)
+
+func TestDefaults(t *testing.T) {
+	d := Defaults()
+	if err := d.check(); err != nil {
+		t.Fatalf("the defaults do not pass their own check: %v", err)
+	}
+	if d.Browser.Port != 9230 || d.Browser.Kind != "chrome" || d.Guard != "cut" || d.Timing != cdp.DefaultTiming ||
+		d.SiteGap != (humanize.Range{}) || d.CaptchaGap != (humanize.Range{30000, 90000}) ||
+		d.Program.TimeMs != 120000 || d.Program.Calls != 100 || d.Program.Result != 100000 || d.Program.Parallel != 4 {
+		t.Errorf("defaults: %+v", d)
+	}
+}
+
+// The file changes the defaults and the session changes the file's: each names only what changes.
+func TestLayers(t *testing.T) {
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"guard": "stop", "timing": {"pace": 0.5}, "browser": {"kind": "edge"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, err := load(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := file.patch([]byte(`{"timing": {"key_hold_ms": [10, 20]}, "site_gap_ms": [1000, 2000], "browser": {"port": 9500}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := Defaults()
+	want.Guard, want.Timing.Pace, want.Browser.Kind = "stop", 0.5, "edge"
+	want.Timing.KeyHold, want.SiteGap, want.Browser.Port = humanize.Range{10, 20}, humanize.Range{1000, 2000}, 9500
+	if set != want {
+		t.Errorf("layered:\n got %+v\nwant %+v", set, want)
+	}
+	if file.SiteGap != (humanize.Range{}) || file.Browser.Port != 9230 {
+		t.Errorf("patch changed the settings it was applied to: %+v", file)
+	}
+}
+
+// Every value check refuses says which and why, and the settings it was applied to are kept.
+func TestCheck(t *testing.T) {
+	bad := map[string]string{
+		`{"site_gap_ms": [-1, 5]}`:                           "site_gap_ms must be [low, high] with 0 <= low <= high",
+		`{"captcha_gap_ms": [5, 1]}`:                         "captcha_gap_ms must be",
+		`{"timing": {"move_step_ms": [2, 1]}}`:               "move_step_ms must be",
+		`{"timing": {"hover_ms": [2, 1]}}`:                   "hover_ms must be",
+		`{"timing": {"click_hold_ms": [2, 1]}}`:              "click_hold_ms must be",
+		`{"timing": {"wheel_step_ms": [2, 1]}}`:              "wheel_step_ms must be",
+		`{"timing": {"key_pause_ms": [2, 1]}}`:               "key_pause_ms must be",
+		`{"timing": {"key_hold_ms": [2, 1]}}`:                "key_hold_ms must be",
+		`{"timing": {"typing": {"interval_ms": [2, 1]}}}`:    "typing.interval_ms must be",
+		`{"timing": {"typing": {"hold_bounds_ms": [2, 1]}}}`: "typing.hold_bounds_ms must be",
+		`{"timing": {"typing": {"wpm": [90, 40]}}}`:          "typing.wpm must be",
+		`{"timing": {"typing": {"wpm": [0, 40]}}}`:           "typing.wpm must be above 0",
+		`{"timing": {"pace": -0.1}}`:                         "timing.pace must be 0 or more",
+		`{"guard": "maybe"}`:                                 `guard is "cut", "stop" or "off"`,
+		`{"browser": {"port": 0}}`:                           "browser.port must be 1 to 65535",
+		`{"browser": {"port": 65536}}`:                       "browser.port must be 1 to 65535",
+		`{"program": {"time_ms": 0}}`:                        "program limits must be above 0",
+		`{"program": {"calls": 0}}`:                          "program limits must be above 0",
+		`{"program": {"result": -1}}`:                        "program limits must be above 0",
+		`{"program": {"parallel": 0}}`:                       "program limits must be above 0",
+		`{"guard": 1}`:                                       "settings: json: cannot unmarshal",
+		`{"guard": `:                                         "settings: unexpected end of JSON input",
+	}
+	for p, want := range bad {
+		if _, err := Defaults().patch([]byte(p)); err == nil || !strings.HasPrefix(err.Error(), "settings: ") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", p, err, want)
+		}
+	}
+}
+
+// No settings file is the defaults; a file that is not settings, or cannot be read, fails.
+func TestLoad(t *testing.T) {
+	home := t.TempDir()
+	if set, err := load(home); err != nil || set != Defaults() {
+		t.Errorf("no file: %+v %v", set, err)
+	}
+
+	file := filepath.Join(home, "settings.json")
+	os.WriteFile(file, []byte(`{"guard": "stop"`), 0o600)
+	if _, err := load(home); err == nil || !strings.HasPrefix(err.Error(), "settings: ") {
+		t.Errorf("broken file: %v", err)
+	}
+	os.WriteFile(file, []byte(`{"browser": {"port": -1}}`), 0o600)
+	if _, err := load(home); err == nil || !strings.Contains(err.Error(), "browser.port") {
+		t.Errorf("bad value: %v", err)
+	}
+
+	os.Remove(file)
+	os.Mkdir(file, 0o700) // there, but not a file
+	if _, err := load(home); err == nil {
+		t.Error("unreadable file: no error")
+	}
+}
+
+// savePort writes the port into settings.json, keeping everything else in it, readable by its owner only.
+func TestSavePort(t *testing.T) {
+	home := t.TempDir()
+	file := filepath.Join(home, "settings.json")
+	if err := savePort(home, 9301); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "{\n  \"browser\": {\n    \"port\": 9301\n  }\n}\n" {
+		t.Errorf("new file:\n%s", b)
+	}
+
+	os.WriteFile(file, []byte(`{"guard": "stop", "browser": {"kind": "brave", "port": 9301}, "extra": [1]}`), 0o600)
+	if err := savePort(home, 9302); err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	b, _ := os.ReadFile(file)
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	br := m["browser"].(map[string]any)
+	if m["guard"] != "stop" || br["kind"] != "brave" || br["port"] != 9302.0 || m["extra"] == nil {
+		t.Errorf("kept file:\n%s", b)
+	}
+	if fi, err := os.Stat(file); runtime.GOOS != "windows" && (err != nil || fi.Mode().Perm() != 0o600) {
+		t.Errorf("permissions: %v %v", fi.Mode(), err)
+	}
+
+	os.WriteFile(file, []byte(`not json`), 0o600)
+	if err := savePort(home, 9303); err == nil {
+		t.Error("a broken file was overwritten")
+	}
+	if b, _ := os.ReadFile(file); string(b) != "not json" {
+		t.Errorf("a broken file changed: %s", b)
+	}
+}
+
+// The settings function reads the settings, changes part of them for the session, and refuses a bad
+// change without changing anything.
+func TestSettingsFunction(t *testing.T) {
+	s := newServer(t, t.TempDir())
+	ctx := t.Context()
+	for _, in := range []string{"", "null", "{}"} {
+		if got, err := s.settings(ctx, json.RawMessage(in)); err != nil || got != Defaults() {
+			t.Errorf("settings(%q): %+v %v", in, got, err)
+		}
+	}
+	got, err := s.settings(ctx, json.RawMessage(`{"guard": "off"}`))
+	if err != nil || got.(Settings).Guard != "off" || s.set.Guard != "off" {
+		t.Errorf("change: %+v %v", got, err)
+	}
+	if _, err := s.settings(ctx, json.RawMessage(`{"guard": "maybe", "timing": {"pace": 2}}`)); err == nil || !strings.Contains(err.Error(), "guard is") {
+		t.Errorf("bad change: %v", err)
+	}
+	if s.set.Guard != "off" || s.set.Timing.Pace != Defaults().Timing.Pace {
+		t.Errorf("a refused change changed the settings: %+v", s.set)
+	}
+}
+
+// Through the tool on a running browser: a change applies to the session at once (guard stop stops
+// the next read).
+func TestSettingsInChrome(t *testing.T) {
+	t.Parallel()
+	s, site := start(t)
+	s.fn("open", map[string]any{"url": site}, false)
+	has(t, "settings", s.fn("settings", map[string]any{"timing": map[string]any{"pace": 0.5}}, false), `"pace":0.5`)
+	has(t, "bad settings", s.fn("settings", map[string]any{"guard": "maybe"}, true), "guard is")
+	s.fn("settings", map[string]any{"guard": "stop", "timing": map[string]any{"pace": 0}}, false)
+	has(t, "guard stop", s.code(`return bf.snapshot({full: true})`, true), "Stopped")
+	s.fn("settings", map[string]any{"guard": "cut"}, false)
+	has(t, "guard cut", s.code(`return bf.snapshot({full: true})`, false), "removed text aimed at AI agents")
+}
