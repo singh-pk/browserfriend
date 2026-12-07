@@ -11,7 +11,7 @@ git clone https://github.com/singh-pk/browserfriend && cd browserfriend
 mise install
 mise run test      # vet and unit tests
 mise run chrome    # tests that drive a real headless Chrome
-mise run lint      # go.mod tidy, formatting, unused code, staticcheck: each must print nothing
+mise run lint      # go.mod tidy, gofumpt, unused code, staticcheck on every OS: each must print nothing
 mise run check     # everything CI runs, plus the race detector
 ```
 
@@ -29,7 +29,7 @@ To try your build in an MCP client, run `go build ./cmd/browserfriend` and point
 | `guard` | finds text aimed at AI agents (prompt injection) in page text |
 | `codemode` | runs the agent's JavaScript programs in a separate, limited worker process |
 | `mcptool` | the one MCP tool: a catalog of functions, argument checks, results |
-| `internal/server` | browserfriend's functions (`open`, `snapshot`, `click`...) and settings |
+| `internal/server` | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, and the guard on results (`screen.go`) |
 | `internal/proc`, `internal/clock`, `internal/safefile` | process lookup, context-aware sleep, atomic file writes |
 | `plugin` | the Claude Code and Codex plugin: manifests and the launcher |
 | `bench` | token and task benchmarks against other browser MCP servers ([results](bench/README.md)) |
@@ -43,7 +43,7 @@ Packages outside `internal/` are importable by other projects, so keep their exp
 - New dependencies need a strong reason. Prefer the standard library and the ones already in `go.mod`.
 - Every exported name has a doc comment. Comments say why, briefly.
 - Errors the agent sees are plain sentences that say what to do next.
-- `mise run lint` must print nothing. It runs gofmt, unused-code detection and staticcheck.
+- Format with [gofumpt](https://github.com/mvdan/gofumpt). `mise run lint` must print nothing: it checks formatting, unused code, and staticcheck for macOS, Linux and Windows.
 
 ## Tests
 
