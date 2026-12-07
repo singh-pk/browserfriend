@@ -46,11 +46,7 @@ type Browser struct {
 	opened  *Tabs  // the tabs this connection opens are recorded in
 	ws      string // the browser's debugging address: the tabs it opens are recorded under it
 
-	// Pace scales every delay of input on this connection's tabs: 1 is a person's pace (Connect),
-	// tests run faster.
-	Pace float64
-	// InputAck is how long an input event may go unacknowledged before the tab counts as hidden.
-	InputAck time.Duration
+	timing atomic.Pointer[Timing]
 }
 
 // Connect dials the browser's debugging websocket (webSocketDebuggerUrl from /json/version). The tabs
@@ -69,7 +65,8 @@ func Connect(ctx context.Context, wsURL string, tabs *Tabs) (*Browser, error) {
 			fmt.Fprintln(os.Stderr, time.Now().Format("15:04:05.000"), textutil.Shorten(fmt.Sprintf(format, args...), 300))
 		})
 	}
-	b := &Browser{conn: conn, pending: map[int64]chan *cdproto.Message{}, tabs: map[target.SessionID]*Tab{}, closed: make(chan struct{}), opened: tabs, ws: wsURL, Pace: 1, InputAck: 8 * time.Second}
+	b := &Browser{conn: conn, pending: map[int64]chan *cdproto.Message{}, tabs: map[target.SessionID]*Tab{}, closed: make(chan struct{}), opened: tabs, ws: wsURL}
+	b.SetTiming(DefaultTiming)
 	go b.read()
 	return b, nil
 }

@@ -77,7 +77,7 @@ func TestTabByID(t *testing.T) {
 		return reply{}, false
 	})
 	b := connect(t, f)
-	b.Pace = 0
+	b.SetTiming(Timing{Pace: 0, InputAckMs: 8000})
 	tab, err := b.Tab(ctxT(t), "")
 	if err != nil || tab.TargetID != "T1" || len(f.calls("Target.createTarget")) != 1 {
 		t.Fatalf("new page: %v %v", err, f.methods())
@@ -105,7 +105,7 @@ func TestNavigateLoadsThroughTheRewrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { b.Close() })
-	b.Pace = 0
+	b.SetTiming(Timing{Pace: 0, InputAckMs: 8000})
 	tab, err := b.NewTab(ctxT(t), true)
 	if err != nil {
 		t.Fatal(err)

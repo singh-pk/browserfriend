@@ -116,7 +116,7 @@ func TestRuntimeProbe(t *testing.T) {
 func TestTypeAndClick(t *testing.T) {
 	t.Parallel()
 	b := headless(t)
-	b.Pace = 0
+	b.SetTiming(Timing{Pace: 0, InputAckMs: 8000})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	tab, err := b.NewTab(ctx, false)

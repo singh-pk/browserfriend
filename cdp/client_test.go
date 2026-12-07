@@ -13,6 +13,8 @@ import (
 
 	"github.com/chromedp/cdproto/cdp/jsonv2"
 	"golang.org/x/net/websocket"
+
+	"github.com/singh-pk/browserfriend/humanize"
 )
 
 func connect(t *testing.T, f *fakeChrome) *Browser {
@@ -28,7 +30,7 @@ func connect(t *testing.T, f *fakeChrome) *Browser {
 func newTab(t *testing.T, f *fakeChrome) (*Browser, *Tab) {
 	t.Helper()
 	b := connect(t, f)
-	b.Pace = 0
+	b.SetTiming(Timing{Pace: 0, InputAckMs: 8000})
 	tab, err := b.NewTab(context.Background(), true)
 	if err != nil {
 		t.Fatal(err)
@@ -764,16 +766,26 @@ func TestInputErrorsStopEarly(t *testing.T) {
 	}
 }
 
-func TestSleep(t *testing.T) {
+// A pause is drawn from its range and scaled by Pace; Pace 0 skips it; a cancelled ctx ends it.
+func TestPause(t *testing.T) {
 	t.Parallel()
+	b := &Browser{}
+	tab := &Tab{b: b}
+	b.SetTiming(Timing{Pace: 2})
 	start := time.Now()
-	if err := Pause(context.Background(), 5*time.Millisecond, 6*time.Millisecond); err != nil || time.Since(start) < 2500*time.Microsecond {
-		t.Errorf("sleep: %v after %v", err, time.Since(start))
+	if err := tab.pause(context.Background(), humanize.Range{5, 6}); err != nil || time.Since(start) < 5*time.Millisecond {
+		t.Errorf("pace 2: %v after %v", err, time.Since(start))
 	}
+	b.SetTiming(Timing{})
+	start = time.Now()
+	if err := tab.pause(context.Background(), humanize.Range{1000, 2000}); err != nil || time.Since(start) > 100*time.Millisecond {
+		t.Errorf("pace 0: %v after %v", err, time.Since(start))
+	}
+	b.SetTiming(Timing{Pace: 1})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := Pause(ctx, time.Hour, 2*time.Hour); !errors.Is(err, context.Canceled) {
-		t.Errorf("cancelled sleep: %v", err)
+	if err := tab.pause(ctx, humanize.Range{1000, 2000}); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled pause: %v", err)
 	}
 }
 

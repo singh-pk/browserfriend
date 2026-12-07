@@ -27,72 +27,71 @@ func Seeded(seed1, seed2 uint64) Source {
 // variable, so nothing can swap the process's randomness.
 func Global() Source { return Source{rand.Float64, rand.NormFloat64, rand.ExpFloat64} }
 
-// Typing speed per session in words per minute (a word is five keystrokes, space included), drawn
-// uniformly once per Typist.
-const (
-	MinWPM = 40
-	MaxWPM = 80
-)
+// Range is a span of milliseconds, low and high.
+type Range [2]float64
 
-// Inter-key interval (key down to next key down) is ex-Gaussian, the shape keystroke-dynamics studies
-// find: a normal part plus an exponential tail. As fractions of the session's mean interval:
-// normal mean muFrac, normal spread sigmaFrac, tail mean tauFrac (muFrac+tauFrac = 1).
-const (
-	muFrac    = 0.68
-	sigmaFrac = 0.16
-	tauFrac   = 0.32
-)
+// Style is how a person types. Every field is a setting; Default is what a session uses unless told
+// otherwise. Durations are in milliseconds.
+type Style struct {
+	// Speed per session in words per minute (a word is five keystrokes, space included), drawn
+	// uniformly once per Typist.
+	WPM [2]float64 `json:"wpm"`
+	// The inter-key interval (key down to next key down) is ex-Gaussian, the shape keystroke-dynamics
+	// studies find: a normal part plus an exponential tail. As fractions of the session's mean
+	// interval: normal mean Mu, normal spread Sigma, tail mean Tau (Mu+Tau = 1).
+	Mu    float64 `json:"mu"`
+	Sigma float64 `json:"sigma"`
+	Tau   float64 `json:"tau"`
+	// Factors on the interval before a key.
+	Digraph       float64 `json:"digraph"`        // a common letter pair rolls off the fingers
+	Repeat        float64 `json:"repeat"`         // the same key again
+	WordStart     float64 `json:"word_start"`     // first letter after a space
+	AfterPunct    float64 `json:"after_punct"`    // the key after a comma, colon, closing bracket...
+	AfterSentence float64 `json:"after_sentence"` // the key after . ! ?
+	Shifted       float64 `json:"shifted"`        // a capital or shifted symbol: reach for Shift
+	Digit         float64 `json:"digit"`          // the number row
+	NonASCII      float64 `json:"non_ascii"`      // a character with no plain key
+	Newline       float64 `json:"newline"`
+	Symbol        float64 `json:"symbol"` // an unshifted symbol key
+	// Thinking pauses, added on top of the interval at boundaries: the chance of one, and its
+	// log-normal median and spread.
+	ThinkWord     float64 `json:"think_word"`     // at a word boundary
+	ThinkClause   float64 `json:"think_clause"`   // after , ; : and a space
+	ThinkSentence float64 `json:"think_sentence"` // after . ! ? and a space
+	ThinkMs       float64 `json:"think_ms"`
+	ThinkSigma    float64 `json:"think_sigma"`
+	// Drift: slower for the first keys of a field (WarmUp, fading over WarmKeys), slowly slower over a
+	// long session (Tire, reached over TireKeys), and a slow wander in rhythm (AR(1) in log space).
+	WarmUp   float64 `json:"warm_up"`
+	WarmKeys float64 `json:"warm_keys"`
+	Tire     float64 `json:"tire"`
+	TireKeys float64 `json:"tire_keys"`
+	WanderAR float64 `json:"wander_ar"`
+	WanderSD float64 `json:"wander_sd"`
+	// Key hold (down to up) is log-normal around HoldMs with log spread HoldSigma, HoldShift times
+	// longer for shifted keys.
+	HoldMs    float64 `json:"hold_ms"`
+	HoldSigma float64 `json:"hold_sigma"`
+	HoldShift float64 `json:"hold_shift"`
+	// Bounds the draws reach rarely: the interval, the hold, and the shortest key up to next key down.
+	Interval Range   `json:"interval_ms"`
+	Hold     Range   `json:"hold_bounds_ms"`
+	MinUpMs  float64 `json:"min_up_ms"`
+}
 
-// Context factors on the interval before a key.
-const (
-	digraphFactor  = 0.82 // a common letter pair rolls off the fingers
-	repeatFactor   = 0.80 // the same key again
-	wordStart      = 1.22 // first letter after a space
-	afterPunct     = 1.45 // the key after a comma, colon, closing bracket...
-	afterSentence  = 1.75 // the key after . ! ?
-	shiftedFactor  = 1.30 // a capital or shifted symbol: reach for Shift
-	digitFactor    = 1.20 // the number row
-	nonASCIIFactor = 1.60 // a character with no plain key
-	newlineFactor  = 1.60
-	symbolFactor   = 1.15 // an unshifted symbol key
-)
+// Default is a person typing at an ordinary pace.
+var Default = Style{
+	WPM: [2]float64{40, 80}, Mu: 0.68, Sigma: 0.16, Tau: 0.32,
+	Digraph: 0.82, Repeat: 0.80, WordStart: 1.22, AfterPunct: 1.45, AfterSentence: 1.75, Shifted: 1.30,
+	Digit: 1.20, NonASCII: 1.60, Newline: 1.60, Symbol: 1.15,
+	ThinkWord: 0.035, ThinkClause: 0.15, ThinkSentence: 0.30, ThinkMs: 650, ThinkSigma: 0.55,
+	WarmUp: 0.18, WarmKeys: 18, Tire: 0.10, TireKeys: 800, WanderAR: 0.92, WanderSD: 0.045,
+	HoldMs: 85, HoldSigma: 0.22, HoldShift: 1.12,
+	Interval: Range{25, 4000}, Hold: Range{30, 260}, MinUpMs: 8,
+}
 
-// Thinking pauses, added on top of the interval at boundaries, log-normal around thinkMedian.
-const (
-	thinkWord     = 0.035 // chance at a word boundary
-	thinkClause   = 0.15  // after , ; : and a space
-	thinkSentence = 0.30  // after . ! ? and a space
-	thinkMedian   = 650 * time.Millisecond
-	thinkSigma    = 0.55
-)
-
-// Drift: slower for the first keys of a field (warmUp, fading over warmKeys), slowly slower over a long
-// session (tire, reached over tireKeys), and a slow wander in rhythm (AR(1) in log space).
-const (
-	warmUp   = 0.18
-	warmKeys = 18.0
-	tire     = 0.10
-	tireKeys = 800.0
-	wanderAR = 0.92
-	wanderSD = 0.045
-)
-
-// Key hold (down to up) is log-normal: median holdMedian, log spread holdSigma (about 60 to 120 ms
-// for 90% of keys), a little longer for shifted keys.
-const (
-	holdMedian = 85 * time.Millisecond
-	holdSigma  = 0.22
-	holdShift  = 1.12
-)
-
-// Sane bounds only; the draws reach them rarely.
-const (
-	minInterval = 25 * time.Millisecond
-	maxInterval = 4 * time.Second
-	minHold     = 30 * time.Millisecond
-	maxHold     = 260 * time.Millisecond
-	minUp       = 8 * time.Millisecond // shortest key up to next key down
-)
+// Ms is n milliseconds.
+func Ms(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
 
 var digraphs = func() map[string]bool {
 	m := map[string]bool{}
@@ -106,6 +105,7 @@ var digraphs = func() map[string]bool {
 // more than one goroutine at a time.
 type Typist struct {
 	src     Source
+	s       Style
 	WPM     float64
 	mean    float64 // mean interval in ms at the session speed
 	field   int     // keys typed in the current field
@@ -117,11 +117,14 @@ type Typist struct {
 	lastNon rune          // the last character that was not a space
 }
 
-// New starts a session with a speed drawn from [MinWPM, MaxWPM].
-func New(src Source) *Typist {
-	wpm := MinWPM + src.float()*(MaxWPM-MinWPM)
-	return &Typist{src: src, WPM: wpm, mean: 60000 / (wpm * 5)}
+// New starts a session typing in style s, at a speed drawn from s.WPM.
+func New(src Source, s Style) *Typist {
+	wpm := s.WPM[0] + src.float()*(s.WPM[1]-s.WPM[0])
+	return &Typist{src: src, s: s, WPM: wpm, mean: 60000 / (wpm * 5)}
 }
+
+// Style is the style the session types in.
+func (t *Typist) Style() Style { return t.s }
 
 // Field marks the start of a new field: warm-up starts again and the first key has no previous one.
 func (t *Typist) Field() {
@@ -143,8 +146,8 @@ func (t *Typist) Next(r rune) Key {
 		iki := t.interval(t.prev, r)
 		// iki runs key down to key down; the previous key's hold already used part of it.
 		before = iki - t.held
-		if before < minUp {
-			before = minUp + time.Duration(t.src.exp()*float64(10*time.Millisecond))
+		if before < Ms(t.s.MinUpMs) {
+			before = Ms(t.s.MinUpMs) + time.Duration(t.src.exp()*float64(10*time.Millisecond))
 		}
 		before += t.think(t.prev, r)
 	}
@@ -163,46 +166,46 @@ func (t *Typist) interval(prev, r rune) time.Duration {
 	lp, lr := unicode.ToLower(prev), unicode.ToLower(r)
 	switch {
 	case prev == r:
-		f *= repeatFactor
+		f *= t.s.Repeat
 	case unicode.IsLetter(prev) && unicode.IsLetter(r) && digraphs[string([]rune{lp, lr})]:
-		f *= digraphFactor
+		f *= t.s.Digraph
 	}
 	switch {
 	case prev == ' ' && unicode.IsLetter(r):
-		f *= wordStart
+		f *= t.s.WordStart
 	case prev == '\n':
-		f *= wordStart
+		f *= t.s.WordStart
 	}
 	if r == ' ' || r == '\n' {
 		switch {
 		case sentenceEnd(prev):
-			f *= afterSentence
+			f *= t.s.AfterSentence
 		case unicode.IsPunct(prev) || unicode.IsSymbol(prev):
-			f *= afterPunct
+			f *= t.s.AfterPunct
 		}
 	} else if unicode.IsPunct(prev) || unicode.IsSymbol(prev) {
-		f *= afterPunct
+		f *= t.s.AfterPunct
 	}
 	switch {
 	case r == '\n':
-		f *= newlineFactor
+		f *= t.s.Newline
 	case r > unicode.MaxASCII:
-		f *= nonASCIIFactor
+		f *= t.s.NonASCII
 	case shifted(r):
-		f *= shiftedFactor
+		f *= t.s.Shifted
 	case unicode.IsDigit(r):
-		f *= digitFactor
+		f *= t.s.Digit
 	case unicode.IsPunct(r) || unicode.IsSymbol(r):
-		f *= symbolFactor
+		f *= t.s.Symbol
 	}
 	n := float64(t.field)
-	f *= 1 + warmUp*math.Exp(-n/warmKeys) + tire*(1-math.Exp(-float64(t.total)/tireKeys))
-	t.wander = wanderAR*t.wander + wanderSD*t.src.norm()
+	f *= 1 + t.s.WarmUp*math.Exp(-n/t.s.WarmKeys) + t.s.Tire*(1-math.Exp(-float64(t.total)/t.s.TireKeys))
+	t.wander = t.s.WanderAR*t.wander + t.s.WanderSD*t.src.norm()
 	f *= math.Exp(t.wander)
 
 	m := t.mean * f
-	ms := m*muFrac + m*sigmaFrac*t.src.norm() + m*tauFrac*t.src.exp()
-	return clamp(time.Duration(ms*float64(time.Millisecond)), minInterval, maxInterval)
+	ms := m*t.s.Mu + m*t.s.Sigma*t.src.norm() + m*t.s.Tau*t.src.exp()
+	return clamp(time.Duration(ms*float64(time.Millisecond)), Ms(t.s.Interval[0]), Ms(t.s.Interval[1]))
 }
 
 // think adds an occasional longer pause at word, clause and sentence boundaries: before the first
@@ -211,25 +214,25 @@ func (t *Typist) think(prev, r rune) time.Duration {
 	if prev != ' ' || r == ' ' {
 		return 0
 	}
-	p := thinkWord
+	p := t.s.ThinkWord
 	switch {
 	case sentenceEnd(t.lastNon):
-		p = thinkSentence
+		p = t.s.ThinkSentence
 	case t.lastNon == ',' || t.lastNon == ';' || t.lastNon == ':':
-		p = thinkClause
+		p = t.s.ThinkClause
 	}
 	if t.src.float() >= p {
 		return 0
 	}
-	return logNormal(t.src, thinkMedian, thinkSigma)
+	return logNormal(t.src, Ms(t.s.ThinkMs), t.s.ThinkSigma)
 }
 
 func (t *Typist) hold(r rune) time.Duration {
-	m := holdMedian
+	m := Ms(t.s.HoldMs)
 	if shifted(r) {
-		m = time.Duration(float64(m) * holdShift)
+		m = time.Duration(float64(m) * t.s.HoldShift)
 	}
-	return clamp(logNormal(t.src, m, holdSigma), minHold, maxHold)
+	return clamp(logNormal(t.src, m, t.s.HoldSigma), Ms(t.s.Hold[0]), Ms(t.s.Hold[1]))
 }
 
 // shifted reports whether r needs Shift on a US keyboard.
@@ -246,7 +249,8 @@ func logNormal(src Source, median time.Duration, sigma float64) time.Duration {
 
 // Span draws a pause meant to fall mostly between lo and hi: log-normal with its median at their
 // geometric mean and about 90% of draws inside, right-skewed, never below lo/2 or above hi*2.
-func Span(src Source, lo, hi time.Duration) time.Duration {
+func Span(src Source, r Range) time.Duration {
+	lo, hi := Ms(r[0]), Ms(r[1])
 	if hi <= lo {
 		return lo
 	}

@@ -9,7 +9,6 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/singh-pk/browserfriend/clock"
 	"github.com/singh-pk/browserfriend/humanize"
 )
 
@@ -26,11 +25,11 @@ var ErrInputStuck = errors.New("the browser did not take the input: its window m
 var ErrHidden = errors.New("the browser did not take the input: another tab is in front of this one in its window (the person may have switched tabs). Open the page again in a new tab (it gets a window of its own) and carry on there")
 
 // input sends one Input.* command. Chrome answers only once the page has handled the event, so a tab it
-// treats as hidden never answers: after the browser's InputAck a minimised window is restored (Show) and the event sent
+// treats as hidden never answers: after the timing's InputAckMs a minimised window is restored (Show) and the event sent
 // once more.
 func (t *Tab) input(ctx context.Context, method string, params any) error {
 	for try := 0; ; try++ {
-		ictx, cancel := context.WithTimeout(ctx, t.b.InputAck)
+		ictx, cancel := context.WithTimeout(ctx, humanize.Ms(t.b.Timing().InputAckMs))
 		err := t.Call(ictx, method, params, nil)
 		cancel()
 		if err == nil || ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {
@@ -48,19 +47,6 @@ func (t *Tab) input(ctx context.Context, method string, params any) error {
 	}
 }
 
-// Pause waits a human pause drawn around lo..hi (log-normal, see humanize.Span), or until ctx ends.
-func Pause(ctx context.Context, lo, hi time.Duration) error {
-	return clock.Sleep(ctx, humanize.Span(humanize.Global(), lo, hi))
-}
-
-// wait waits d scaled by the browser's Pace, or until ctx ends.
-func (t *Tab) wait(ctx context.Context, d time.Duration) error {
-	if t.b.Pace == 0 || d <= 0 {
-		return ctx.Err()
-	}
-	return clock.Sleep(ctx, time.Duration(float64(d)*t.b.Pace))
-}
-
 func (t *Tab) mouse(ctx context.Context, typ string, x, y float64, extra map[string]any) error {
 	p := map[string]any{"type": typ, "x": x, "y": y}
 	for k, v := range extra {
@@ -76,9 +62,10 @@ func (t *Tab) MoveTo(ctx context.Context, x, y float64) error { return t.move(ct
 // move is MoveTo with extra fields on every move event (the held button while dragging).
 func (t *Tab) move(ctx context.Context, x, y float64, extra map[string]any) error {
 	x0, y0 := t.mouseX, t.mouseY
+	tm := t.b.Timing()
 	dist := math.Hypot(x-x0, y-y0)
 	n := int(math.Max(5, math.Min(30, dist/25)))
-	jit := func() float64 { return (rand.Float64() - 0.5) * 0.6 * dist }
+	jit := func() float64 { return (rand.Float64() - 0.5) * tm.MoveBend * dist }
 	c1x, c1y := x0+(x-x0)*0.3+jit(), y0+(y-y0)*0.3+jit()
 	c2x, c2y := x0+(x-x0)*0.7+jit(), y0+(y-y0)*0.7+jit()
 	for i := 1; i <= n; i++ {
@@ -90,7 +77,7 @@ func (t *Tab) move(ctx context.Context, x, y float64, extra map[string]any) erro
 		if err := t.mouse(ctx, "mouseMoved", px, py, extra); err != nil {
 			return err
 		}
-		if err := Pause(ctx, 6*time.Millisecond, 16*time.Millisecond); err != nil {
+		if err := t.pause(ctx, tm.MoveStep); err != nil {
 			return err
 		}
 	}
@@ -103,14 +90,14 @@ func (t *Tab) Click(ctx context.Context, x, y float64) error {
 	if err := t.MoveTo(ctx, x, y); err != nil {
 		return err
 	}
-	if err := Pause(ctx, 60*time.Millisecond, 180*time.Millisecond); err != nil {
+	if err := t.pause(ctx, t.b.Timing().Hover); err != nil {
 		return err
 	}
 	btn := map[string]any{"button": "left", "buttons": 1, "clickCount": 1}
 	if err := t.mouse(ctx, "mousePressed", x, y, btn); err != nil {
 		return err
 	}
-	if err := Pause(ctx, 40*time.Millisecond, 110*time.Millisecond); err != nil {
+	if err := t.pause(ctx, t.b.Timing().ClickHold); err != nil {
 		return err
 	}
 	return t.mouse(ctx, "mouseReleased", x, y, map[string]any{"button": "left", "buttons": 0, "clickCount": 1})
@@ -121,20 +108,20 @@ func (t *Tab) Drag(ctx context.Context, x0, y0, x1, y1 float64) error {
 	if err := t.MoveTo(ctx, x0, y0); err != nil {
 		return err
 	}
-	if err := Pause(ctx, 80*time.Millisecond, 200*time.Millisecond); err != nil {
+	if err := t.pause(ctx, t.b.Timing().DragHover); err != nil {
 		return err
 	}
 	held := map[string]any{"button": "left", "buttons": 1}
 	if err := t.mouse(ctx, "mousePressed", x0, y0, map[string]any{"button": "left", "buttons": 1, "clickCount": 1}); err != nil {
 		return err
 	}
-	if err := Pause(ctx, 120*time.Millisecond, 300*time.Millisecond); err != nil {
+	if err := t.pause(ctx, t.b.Timing().DragHold); err != nil {
 		return err
 	}
 	if err := t.move(ctx, x1, y1, held); err != nil {
 		return err
 	}
-	if err := Pause(ctx, 80*time.Millisecond, 200*time.Millisecond); err != nil {
+	if err := t.pause(ctx, t.b.Timing().DragHover); err != nil {
 		return err
 	}
 	return t.mouse(ctx, "mouseReleased", x1, y1, map[string]any{"button": "left", "buttons": 0, "clickCount": 1})
@@ -142,13 +129,14 @@ func (t *Tab) Drag(ctx context.Context, x0, y0, x1, y1 float64) error {
 
 // Wheel scrolls by dy pixels in a few uneven steps at the pointer.
 func (t *Tab) Wheel(ctx context.Context, dy float64) error {
+	tm := t.b.Timing()
 	steps := int(math.Max(1, math.Min(6, math.Abs(dy)/120)))
 	for i := 0; i < steps; i++ {
-		d := dy / float64(steps) * (0.85 + rand.Float64()*0.3)
+		d := dy / float64(steps) * (1 + (rand.Float64()*2-1)*tm.WheelSpread)
 		if err := t.mouse(ctx, "mouseWheel", t.mouseX, t.mouseY, map[string]any{"deltaX": 0, "deltaY": d}); err != nil {
 			return err
 		}
-		if err := Pause(ctx, 30*time.Millisecond, 90*time.Millisecond); err != nil {
+		if err := t.pause(ctx, tm.WheelStep); err != nil {
 			return err
 		}
 	}
@@ -234,12 +222,12 @@ func (t *Tab) Type(ctx context.Context, text string) error {
 	return nil
 }
 
-// typist is the tab's typing session, started on first use: one speed for every field in the tab.
+// typist is the tab's typing session, started on first use: one speed for every field in the tab, until the typing style changes.
 func (t *Tab) typist() *humanize.Typist {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.typing == nil {
-		t.typing = humanize.New(humanize.Seeded(rand.Uint64(), rand.Uint64()))
+	if s := t.b.Timing().Typing; t.typing == nil || t.typing.Style() != s {
+		t.typing = humanize.New(humanize.Seeded(rand.Uint64(), rand.Uint64()), s)
 	}
 	return t.typing
 }
@@ -254,7 +242,7 @@ var named = map[string]keyDef{
 // Press presses a named key (Enter, Tab, Backspace, Escape, Space, the four arrows, Home, End) after a
 // short human pause.
 func (t *Tab) Press(ctx context.Context, name string) error {
-	if err := Pause(ctx, 90*time.Millisecond, 350*time.Millisecond); err != nil {
+	if err := t.pause(ctx, t.b.Timing().KeyPause); err != nil {
 		return err
 	}
 	d := named[name]
@@ -264,7 +252,7 @@ func (t *Tab) Press(ctx context.Context, name string) error {
 	} else if name == "Space" {
 		text = " "
 	}
-	return t.key(ctx, d, text, 0, humanize.Span(humanize.Global(), 60*time.Millisecond, 120*time.Millisecond))
+	return t.key(ctx, d, text, 0, humanize.Span(humanize.Global(), t.b.Timing().KeyHold))
 }
 
 // SelectAll selects the focused field's text (Cmd+A on macOS, Ctrl+A elsewhere).

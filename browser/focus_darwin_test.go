@@ -127,7 +127,7 @@ func TestNeverTakesFocus(t *testing.T) {
 	}
 	until(t, "the person's page", func() bool { return pages() == n+1 })
 	still("opening a page for the person")
-	b.Pace = 0
+	b.SetTiming(cdp.Timing{Pace: 0, InputAckMs: 8000})
 	for _, page := range []string{
 		`<button onclick="window.open('about:blank','p','popup,width=300,height=300')" style="width:400px;height:400px">x</button>`,
 		`<a href="about:blank" target="_blank" style="display:block;width:400px;height:400px">x</a>`,

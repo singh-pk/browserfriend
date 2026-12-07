@@ -14,7 +14,7 @@ const prose = "Hello, I am Asha. I lead the payments platform team at a fintech 
 	"with forty million listings. I would like to talk about the role, because the problems you describe are " +
 	"close to the ones I enjoy most. Thank you for reading!"
 
-func seeded(seed uint64) *Typist { return New(Seeded(seed, seed^0x9e3779b97f4a7c15)) }
+func seeded(seed uint64) *Typist { return New(Seeded(seed, seed^0x9e3779b97f4a7c15), Default) }
 
 // gap is one keystroke as typed: the key, the key before it, and key down to key down.
 type gap struct {
@@ -222,7 +222,7 @@ func TestSpan(t *testing.T) {
 	var xs []float64
 	in := 0
 	for range 5000 {
-		d := Span(src, lo, hi)
+		d := Span(src, Range{300, 1100})
 		if d < lo/2 || d > hi*2 {
 			t.Fatalf("Span %v outside %v..%v", d, lo/2, hi*2)
 		}

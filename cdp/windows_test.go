@@ -160,7 +160,7 @@ func TestInputToHiddenTabFailsWithoutFocus(t *testing.T) {
 		return reply{}, false
 	})
 	b, tab := newTab(t, f)
-	b.InputAck = 100 * time.Millisecond
+	b.SetTiming(Timing{InputAckMs: 100})
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if err := tab.Press(ctx, "Enter"); !errors.Is(err, ErrHidden) {

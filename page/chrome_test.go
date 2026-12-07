@@ -31,7 +31,7 @@ func TestClickCSSInChrome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.Pace = 0.05
+	b.SetTiming(cdp.Timing{Pace: 0.05, InputAckMs: 8000})
 	defer b.Close()
 	tab, err := b.NewTab(ctx, false)
 	if err != nil {
