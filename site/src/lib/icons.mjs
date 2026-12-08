@@ -32,6 +32,8 @@ const REASONS = {
   "Sandboxed programs":
     '<path d="M12 3.2l7.8 4.4v8.8L12 20.8l-7.8-4.4V7.6z"/><path d="M4.4 7.7 12 12l7.6-4.3M12 12v8.6"/>',
   "Build on it": DOCS.Embedding,
+  "Extras when you need them":
+    '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="16.5" cy="12" r="2.6"/>',
 };
 
 const DOT = '<circle cx="12" cy="12" r="3"/>';
