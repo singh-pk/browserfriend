@@ -190,40 +190,56 @@ func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 	return connection, nil
 }
 
-// tab is the tab id names (the current one for ""), attached.
+// tab is the tab id names (the current one for ""), attached, and makes it the current one.
 func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
-	connection, err := s.browser(ctx)
+	s.mutex.Lock()
+	if id == "" {
+		id = s.currentTab
+	}
+	s.mutex.Unlock()
+
+	tab, err := s.attach(ctx, id)
 	if err != nil {
 		return nil, "", err
 	}
 
 	s.mutex.Lock()
-	if id == "" {
-		id = s.currentTab
+	s.currentTab = id
+	s.mutex.Unlock()
+
+	return tab, id, nil
+}
+
+// attach is the tab with the short id, attached on the current connection.
+func (s *Server) attach(ctx context.Context, id string) (*cdp.Tab, error) {
+	connection, err := s.browser(ctx)
+	if err != nil {
+		return nil, err
 	}
 
+	s.mutex.Lock()
 	tab, target := s.attached[id], s.targetIDs[id]
 	s.mutex.Unlock()
 
 	if target == "" {
 		if id == "" {
-			return nil, "", errors.New("no tab is open: open a page first")
+			return nil, errors.New("no tab is open: open a page first")
 		}
 
-		return nil, "", errors.New("there is no tab " + id + ": tabs() lists the open ones")
+		return nil, errors.New("there is no tab " + id + ": tabs() lists the open ones")
 	}
 
 	if tab == nil {
 		if tab, err = connection.Tab(ctx, target); err != nil {
-			return nil, "", fmt.Errorf("tab %s: %w", id, err)
+			return nil, fmt.Errorf("tab %s: %w", id, err)
 		}
 	}
 
 	s.mutex.Lock()
-	s.attached[id], s.currentTab = tab, id
+	s.attached[id] = tab
 	s.mutex.Unlock()
 
-	return tab, id, nil
+	return tab, nil
 }
 
 // note adds a line to the next result.

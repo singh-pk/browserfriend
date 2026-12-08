@@ -57,7 +57,7 @@ func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
 	out := []status{}
 
 	for _, id := range sorted(ids) {
-		tab, _, err := s.tab(ctx, id)
+		tab, err := s.attach(ctx, id)
 		if err != nil {
 			s.mutex.Lock()
 			delete(s.targetIDs, id)

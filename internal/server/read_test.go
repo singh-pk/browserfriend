@@ -50,5 +50,11 @@ func TestReadInChrome(t *testing.T) {
 	has(t, "query error", session.code(`return bf.query({js: "return nope.x"})`, true), "nope")
 
 	has(t, "tabs", session.code(`return bf.tabs()`, false), "t1", "Shop")
+
+	// Listing the tabs leaves the current one: a call naming no tab stays on the last one used.
+	session.function("open", map[string]any{"url": site + "/next"}, false)
+	session.function("wait", map[string]any{"tab": "t1"}, false)
+	has(t, "tabs of two", session.code(`return bf.tabs()`, false), "t1", "t2")
+	has(t, "current after tabs", session.function("wait", map[string]any{}, false), `"tab":"t1"`)
 	has(t, "check", session.code(`return bf.check()`, false), `"webdriver":false`, `"runtime_watched":false`)
 }
