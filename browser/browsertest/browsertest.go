@@ -8,10 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/target"
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
 )
@@ -58,10 +59,11 @@ func Throwaway(t testing.TB) string {
 	return webSocket
 }
 
-// FakeBrowser writes a stand-in for the browser executable that starts the installed Chrome headless with the
-// arguments it is given, for tests that launch through browser.Ensure. The test is skipped when no
-// Chrome is installed.
-func FakeBrowser(t testing.TB) string {
+// FakeBrowser writes a stand-in for the browser executable that starts the installed Chrome headless with
+// flags and the arguments it is given, for tests that launch through browser.Ensure (such as with
+// --host-resolver-rules to send a site's traffic to a test server). The test is skipped when no Chrome
+// is installed.
+func FakeBrowser(t testing.TB, flags ...string) string {
 	t.Helper()
 
 	if runtime.GOOS == "windows" {
@@ -71,12 +73,42 @@ func FakeBrowser(t testing.TB) string {
 	executable := Chrome(t)
 	path := filepath.Join(t.TempDir(), "chrome")
 
-	script := "#!/bin/sh\nexec " + strconv.Quote(executable) + " --headless=new \"$@\"\n"
+	words := []string{"exec", shellQuote(executable), "--headless=new"}
+	for _, flag := range flags {
+		words = append(words, shellQuote(flag))
+	}
+
+	script := "#!/bin/sh\n" + strings.Join(words, " ") + ` "$@"` + "\n"
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
 	return path
+}
+
+// shellQuote is word as one sh word, taken literally.
+func shellQuote(word string) string {
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+}
+
+// EvalIn runs script in tab tabID of the browser at webSocket on a connection of its own, as the person
+// would act in the page while the code under test drives it.
+func EvalIn(webSocket, tabID, script string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	connection, err := cdp.Connect(ctx, webSocket, &cdp.Tabs{})
+	if err != nil {
+		return err
+	}
+	defer connection.Close() // ends the tab's session too
+
+	tab, err := connection.Attach(ctx, target.ID(tabID))
+	if err != nil {
+		return err
+	}
+
+	return tab.Eval(ctx, script, nil)
 }
 
 // Pages lists the page tabs of the browser at webSocket (id -> URL).
