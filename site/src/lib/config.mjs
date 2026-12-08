@@ -12,6 +12,6 @@ export const X_CREATOR = "heypksn";
 
 export const xProfile = (handle) => `https://x.com/${handle}`;
 
-// Cloudflare Web Analytics' site token. Public: it is sent with every page view. Empty until the site's
-// analytics is set up; with none, the site loads no analytics.
-export const ANALYTICS_TOKEN = "";
+// Cloudflare Web Analytics' site token, for browserfriend.pages.dev. Public: it is sent with every page view.
+// Set it to "" and the site loads no analytics.
+export const ANALYTICS_TOKEN = "16ad8042e90440ca9a3c5458c758c622";
