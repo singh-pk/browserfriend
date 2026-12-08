@@ -22,11 +22,11 @@
 .run { --agent: 400px; --pad: 44px; position: relative; display: grid; grid-template-columns: var(--agent) minmax(0, 1fr); gap: 84px; align-items: start;
   margin: clamp(40px, 6vw, 64px) 0 0; padding: var(--pad) var(--pad) 52px; border: 1.5px solid var(--edge); border-radius: 28px; background: var(--scene); text-align: left; }
 .run .win, .run .moment { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 32px -20px rgba(var(--tint), .4); }
-.run .bar { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; background: var(--well); border-bottom: 1.5px solid var(--edge); font: 0.75rem var(--mono); color: var(--ink2); }
+.run .bar { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; background: var(--well); border-bottom: 1.5px solid var(--edge); font: 0.75rem var(--mono); color: var(--ink); }
 .run .dots { display: flex; gap: 5px; }
 .run .dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.3px solid var(--edge); background: var(--surface); }
-.run .url { flex: 1; max-width: 300px; height: 22px; padding: 0 12px; border-radius: 11px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); line-height: 22px; }
-.run small { display: block; font-size: 0.75rem; color: var(--ink3); }
+.run .url { flex: 1; max-width: 300px; height: 22px; padding: 0 12px; border-radius: 11px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--edge); line-height: 22px; }
+.run small { display: block; font-size: 0.75rem; color: var(--ink2); }
 
 .agent .body { display: grid; gap: 16px; padding: 18px; }
 .agent .ask { margin: 0; justify-self: end; max-width: 30ch; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--ink); color: #fff; font-size: 0.9375rem; line-height: 1.45; }
@@ -35,21 +35,22 @@
 .steps .mark { display: grid; place-items: center; width: 20px; height: 20px; margin-top: -1px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.6875rem; font-weight: 700; }
 .steps .what { font-weight: 500; }
 .steps .what small { margin-top: 2px; font-weight: 400; }
-.steps .time { font: 0.75rem var(--mono); color: var(--ink3); padding-top: 2px; }
-.steps .turn { background: var(--you-soft); }
+.steps .time { font: 0.75rem var(--mono); color: var(--ink2); padding-top: 2px; }
+.steps .turn { background: var(--you-soft); box-shadow: inset 0 0 0 1.5px var(--you); }
+.steps .turn small { color: var(--you-ink); }
 .steps .turn .mark { background: var(--you); }
 .steps .turn .what { color: var(--you-ink); }
-.agent .spent { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--well); font-size: 0.8125rem; color: var(--ink2); }
+.agent .spent { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); font-size: 0.8125rem; font-weight: 500; color: var(--ink); }
 .agent .spent b { font: 600 0.875rem var(--mono); color: var(--accent-2); }
 
 .page .body { position: relative; display: grid; justify-items: start; gap: 10px; padding: 20px 24px 26px; }
 .page .item { display: flex; align-items: center; gap: 12px; width: min(100%, 300px); padding: 8px; border-radius: 12px; background: var(--well); font-size: 0.875rem; line-height: 1.3; }
 .page .thumb { width: 38px; height: 38px; border-radius: 8px; border: 1.5px solid var(--edge); background: linear-gradient(to bottom, var(--sun) 0 30%, #e6c79a 30% 36%, var(--sun) 36% 64%, #e6c79a 64% 70%, var(--sun) 70%); }
-.page .in { margin-left: auto; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); font-size: 0.75rem; font-weight: 500; }
+.page .in { margin-left: auto; padding: 2px 9px; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 600; box-shadow: 1.5px 1.5px 0 var(--edge); }
 .page .h { margin: 8px 0 0; font-weight: 600; font-size: 1.0625rem; }
-.page .field { display: flex; align-items: center; width: min(100%, 300px); height: 38px; padding: 0 12px; border-radius: 9px; border: 1.5px solid var(--line2); font-size: 0.9375rem; white-space: pre; }
+.page .field { display: flex; align-items: center; width: min(100%, 300px); height: 38px; padding: 0 12px; border-radius: 9px; border: 1.5px solid var(--ink3); font-size: 0.9375rem; white-space: pre; }
 .page .field.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.page .field.ph { color: var(--ink3); }
+.page .field.ph { color: var(--ink2); }
 .page .caret { width: 2px; height: 18px; margin-left: 1px; background: var(--accent); }
 .page .go { margin-top: 6px; padding: 8px 18px; border-radius: 10px; border: 2px solid var(--edge); background: var(--accent); color: #fff; font-size: 0.9375rem; font-weight: 500; box-shadow: 3px 3px 0 var(--edge); }
 .page .trail { position: absolute; left: 112px; bottom: 34px; width: 220px; }
@@ -58,18 +59,18 @@
 .moment { position: absolute; width: 264px; }
 .moment .bar { height: 26px; }
 .moment .body { display: grid; gap: 8px; padding: 12px 14px 14px; }
-.moment .lab { font-weight: 500; color: var(--ink2); }
+.moment .lab { font-weight: 600; color: var(--ink); }
 .moment .res { color: var(--ink); }
 .moment .res b { color: var(--you-ink); font-weight: 600; }
-.moment s { padding: 5px 8px; border: 1.5px dashed var(--you); border-radius: 7px; background: var(--you-soft); color: var(--you-ink); font-size: 0.8125rem; line-height: 1.4; }
+.moment s { padding: 5px 8px; border: 1.5px dashed var(--you-ink); border-radius: 7px; background: var(--you-soft); color: var(--you-ink); font-size: 0.8125rem; line-height: 1.4; }
 .moment.cut { right: -18px; top: 64px; rotate: 4deg; }
 .moment.bots { right: 34px; bottom: 26px; rotate: -3deg; }
 .moment.bots .body { gap: 6px; }
 .moment .row { display: flex; justify-content: space-between; align-items: center; font: 0.8125rem var(--mono); }
-.moment .v { padding: 1px 8px; border-radius: 999px; background: var(--well); color: var(--ink2); font: 500 0.75rem var(--text); }
-.moment .v.human { background: var(--accent-soft); color: var(--accent-2); }
-.moment .sum { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--ink2); }
-.moment .sum b { color: var(--ink); }
+.moment .v { padding: 1px 8px; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--well); color: var(--ink); font: 600 0.75rem var(--text); box-shadow: 1.5px 1.5px 0 var(--edge); }
+.moment .v.human { background: var(--accent); color: #fff; }
+.moment .sum { margin-top: 4px; padding-top: 8px; border-top: 1.5px solid var(--line2); font-size: 0.8125rem; color: var(--ink); }
+.moment .sum b { color: var(--accent-2); }
 
 /* Pip sits under the browser, facing it; .cable, its tail, runs from it back into the
    agent's window. Both hang from the bottom edge, whose padding stays 52px, so they meet at any width. */
