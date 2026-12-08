@@ -31,6 +31,46 @@ done
 description = "bot-detection sites in a visible Chrome; results to detect/results and SECURITY.md"
 run = "go run ./detect"
 
+[tasks.release-files]
+description = "build every platform's binary into dist/, pin their SHA-256 in plugin/release.json, and set VERSION in package.json and both plugins"
+usage = 'arg "<version>" help="the version without the v, e.g. 0.2.0"'
+run = '''
+set -eu
+v=${usage_version}
+echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "version is like 0.2.0"; exit 1; }
+rm -rf dist && mkdir dist
+# -trimpath and -buildvcs=false make the build reproducible: the same source and Go version give the
+# same bytes on any machine, so the release workflow can check the hashes this pins.
+for p in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+  os=${p%/*} arch=${p#*/} ext=$([ "$os" = windows ] && echo .exe || true)
+  CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=v$v" \
+    -o "dist/browserfriend-$os-$arch$ext" ./cmd/browserfriend
+done
+(cd dist && shasum -a 256 * > SHA256SUMS)
+jq -n --arg v "v$v" --arg url "https://github.com/singh-pk/browserfriend/releases/download/v$v/" --rawfile sums dist/SHA256SUMS '
+  {version: $v, url: $url, sha256: ($sums | split("\n") | map(select(. != "") | split("  ")
+    | {key: (.[1] | sub("^browserfriend-"; "") | sub("\\.exe$"; "")), value: .[0]}) | from_entries)}' > plugin/release.json
+for f in package.json plugin/.claude-plugin/plugin.json plugin/.codex-plugin/plugin.json; do
+  jq --arg v "$v" '.version = $v' "$f" > "$f.new" && mv "$f.new" "$f"
+done
+'''
+
+[tasks.github]
+description = "apply .github/repository.json and .github/rulesets to the GitHub repository (needs gh, signed in as an admin)"
+run = '''
+set -e
+repo=repos/{owner}/{repo}
+gh api -X PATCH $repo --input .github/repository.json --silent
+gh api -X PUT $repo/vulnerability-alerts --silent
+gh api -X PUT $repo/automated-security-fixes --silent
+for f in .github/rulesets/*.json; do
+  name=$(jq -r .name "$f")
+  id=$(gh api $repo/rulesets --jq ".[] | select(.name == \"$name\") | .id")
+  if [ -n "$id" ]; then gh api -X PUT $repo/rulesets/$id --input "$f" --silent; else gh api -X POST $repo/rulesets --input "$f" --silent; fi
+  echo "ruleset: $name"
+done
+'''
+
 [tasks.check]
 description = "everything CI runs, plus the race detector and real Chrome"
 depends = ["lint", "test"]

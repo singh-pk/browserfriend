@@ -3,3 +3,4 @@
 /bench/out/
 .playwright-mcp/
 .claude/
+/dist/
