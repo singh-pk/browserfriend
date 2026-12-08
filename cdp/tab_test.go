@@ -43,7 +43,13 @@ func TestNewTabAttachesWithoutRuntime(t *testing.T) {
 		t.Errorf("start pointer %v,%v", x, y)
 	}
 
-	if err := tab.detach(testContext(t)); err != nil {
+	tab.SetPointer(640, 90)
+
+	if x, y := tab.Pointer(); x != 640 || y != 90 {
+		t.Errorf("pointer after SetPointer %v,%v", x, y)
+	}
+
+	if err := tab.Detach(testContext(t)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -215,7 +221,7 @@ func TestEveryAttachEmulatesFocus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tab.detach(testContext(t))
+	tab.Detach(testContext(t))
 
 	if _, err := browser.Attach(testContext(t), tab.TargetID); err != nil {
 		t.Fatal(err)

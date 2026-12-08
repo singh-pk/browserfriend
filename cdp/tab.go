@@ -103,13 +103,13 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	go tab.dispatch()
 
 	if err := tab.Call(ctx, "Page.enable", nil, nil); err != nil {
-		tab.detach(ctx)
+		tab.Detach(ctx)
 		return nil, err
 	}
 
 	if b.recording.Load() {
 		if err := tab.Call(ctx, "Network.enable", map[string]any{"maxTotalBufferSize": 16 << 20, "maxResourceBufferSize": 4 << 20}, nil); err != nil {
-			tab.detach(ctx)
+			tab.Detach(ctx)
 			return nil, err
 		}
 	}
@@ -118,15 +118,15 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	// that is not focused. This makes the page act focused, as it would with its window in front. It
 	// lasts only as long as this session, so every attach sets it.
 	if err := tab.Call(ctx, "Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true}, nil); err != nil {
-		tab.detach(ctx)
+		tab.Detach(ctx)
 		return nil, err
 	}
 
 	return tab, nil
 }
 
-// detach drops the session and leaves the tab open.
-func (t *Tab) detach(ctx context.Context) error {
+// Detach drops the session and leaves the tab open.
+func (t *Tab) Detach(ctx context.Context) error {
 	t.forget()
 	return t.browser.Call(ctx, "Target.detachFromTarget", map[string]any{"sessionId": t.session}, nil)
 }
@@ -163,10 +163,17 @@ func (b *Browser) unminimize(ctx context.Context, id target.ID) {
 	}
 }
 
-// Park hands tab id to the person: its window comes to the front with the tab showing, and the tab is
-// no longer the process's, so CloseOpened leaves it open.
+// Adopt counts tab id, one the process's own action opened (such as a pop-up window from a click), as
+// one of its tabs, so CloseOpened closes it with the rest.
+func (b *Browser) Adopt(id target.ID) { b.opened.add(b.address, id) }
+
+// Release hands tab id to the person where it is, without bringing it forward: CloseOpened leaves it
+// open.
+func (b *Browser) Release(id target.ID) { b.opened.drop(id) }
+
+// Park releases tab id with its window brought to the front and the tab showing.
 func (b *Browser) Park(ctx context.Context, id target.ID) error {
-	b.opened.drop(id)
+	b.Release(id)
 	b.unminimize(ctx, id)
 
 	return b.Call(ctx, "Target.activateTarget", map[string]any{"targetId": id}, nil)
@@ -222,6 +229,10 @@ func (t *Tab) forget() {
 
 // Pointer is where the mouse was left.
 func (t *Tab) Pointer() (float64, float64) { return t.mouseX, t.mouseY }
+
+// SetPointer says where the pointer is, such as where Pointer left it before the tab was attached
+// again, so the next path starts there.
+func (t *Tab) SetPointer(x, y float64) { t.mouseX, t.mouseY = x, y }
 
 // Dialogs returns the messages of dialogs the page opened since the last call.
 func (t *Tab) Dialogs() []string {
