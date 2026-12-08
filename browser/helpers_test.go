@@ -310,7 +310,9 @@ func fakeExecutable(t *testing.T, script string) string {
 	// and running the file then fails with "text file busy" (golang.org/issue/22315). Forks wait for
 	// ForkLock, so none happens while it is held.
 	syscall.ForkLock.RLock()
+
 	err := os.WriteFile(executable, []byte("#!/bin/sh\n"+script+"\n"), 0o755)
+
 	syscall.ForkLock.RUnlock()
 
 	if err != nil {
