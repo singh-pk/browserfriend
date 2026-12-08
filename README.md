@@ -9,10 +9,10 @@
 Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline and any other MCP client.
 
 [![test](https://github.com/singh-pk/browserfriend/actions/workflows/test.yml/badge.svg)](https://github.com/singh-pk/browserfriend/actions/workflows/test.yml)
-[![release](https://img.shields.io/github/v/release/singh-pk/browserfriend?cacheSeconds=3600)](https://github.com/singh-pk/browserfriend/releases/latest)
-[![npm](https://img.shields.io/npm/v/browserfriend?cacheSeconds=3600)](https://www.npmjs.com/package/browserfriend)
+[![release](https://badgen.net/github/release/singh-pk/browserfriend)](https://github.com/singh-pk/browserfriend/releases/latest)
+[![npm](https://badgen.net/npm/v/browserfriend)](https://www.npmjs.com/package/browserfriend)
 [![Go Reference](https://pkg.go.dev/badge/github.com/singh-pk/browserfriend.svg)](https://pkg.go.dev/github.com/singh-pk/browserfriend)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![License](https://badgen.net/badge/license/Apache-2.0/blue)](LICENSE)
 
 [Install](#install) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
 
