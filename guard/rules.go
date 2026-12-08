@@ -31,11 +31,13 @@ type Rule struct {
 // find returns every [start, end) of r in text that Skip keeps.
 func (r Rule) find(text string) [][2]int {
 	var out [][2]int
+
 	for _, match := range r.Pattern.FindAllStringSubmatchIndex(text, 8) {
 		if r.Skip == nil || !r.Skip(text, match) {
 			out = append(out, [2]int{match[0], match[1]})
 		}
 	}
+
 	return out
 }
 
@@ -49,6 +51,7 @@ func (r Rule) unless(skip func(text string, match []int) bool) Rule {
 	r.Skip = func(text string, match []int) bool {
 		return previous != nil && previous(text, match) || skip(text, match)
 	}
+
 	return r
 }
 

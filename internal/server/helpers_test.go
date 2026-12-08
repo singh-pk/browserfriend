@@ -24,6 +24,7 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand {
 		os.Exit(codemode.Serve(os.Stdin, os.Stdout, "test", os.Exit))
 	}
+
 	os.Exit(m.Run())
 }
 
@@ -45,7 +46,9 @@ const shop = `<!doctype html><title>Shop</title><form action="/next">
 // newServer is a server with a home of its own and the test binary as its worker; it starts no browser.
 func newServer(t *testing.T, home string) *Server {
 	t.Helper()
+
 	executable, _ := os.Executable()
+
 	server, err := New(Options{Home: home, Worker: codemode.Command(executable, "test")})
 	if err != nil {
 		t.Fatal(err)
@@ -57,8 +60,10 @@ func newServer(t *testing.T, home string) *Server {
 // connect registers server on an MCP server and returns a client connected to it.
 func connect(t *testing.T, server *Server) *mcp.ClientSession {
 	t.Helper()
+
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend"}, nil)
 	server.Register(mcpServer)
+
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()
 	if _, err := mcpServer.Connect(t.Context(), serverTransport, nil); err != nil {
 		t.Fatal(err)
@@ -68,6 +73,7 @@ func connect(t *testing.T, server *Server) *mcp.ClientSession {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { client.Close() })
 
 	return client
@@ -83,11 +89,13 @@ type session struct {
 func start(t *testing.T) (*session, string) {
 	t.Helper()
 	browsertest.Require(t)
+
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/next" {
 			fmt.Fprint(w, `<!doctype html><title>Next</title><p>Second page</p>`)
 			return
 		}
+
 		fmt.Fprint(w, shop)
 	}))
 	t.Cleanup(site.Close)
@@ -96,10 +104,12 @@ func start(t *testing.T) (*session, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
 
 	home := t.TempDir()
+
 	settings, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": browsertest.FakeBrowser(t)}, "timing": map[string]any{"pace": 0}})
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {
 		t.Fatal(err)
@@ -109,6 +119,7 @@ func start(t *testing.T) (*session, string) {
 	client := connect(t, server)
 	t.Cleanup(func() {
 		server.Close()
+
 		if err := browser.Close(server.config()); err != nil {
 			t.Error(err)
 		}
@@ -120,12 +131,14 @@ func start(t *testing.T) (*session, string) {
 // call calls a tool and returns its text; wantErr says whether it should fail.
 func (s *session) call(tool string, args map[string]any, wantErr bool) string {
 	s.t.Helper()
+
 	result, err := s.client.CallTool(s.t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
 		s.t.Fatal(err)
 	}
 
 	text := ""
+
 	for _, content := range result.Content {
 		if textContent, ok := content.(*mcp.TextContent); ok {
 			text += textContent.Text
@@ -147,12 +160,15 @@ func (s *session) code(js string, wantErr bool) string {
 
 func (s *session) function(name string, args map[string]any, wantErr bool) string {
 	s.t.Helper()
+
 	data, _ := json.Marshal(args)
+
 	return s.code("return bf."+name+"("+string(data)+")", wantErr)
 }
 
 func refOf(t *testing.T, snap, label string) string {
 	t.Helper()
+
 	match := regexp.MustCompile(`\[` + regexp.QuoteMeta(label) + `[^\]]*\]\((e\d+)`).FindStringSubmatch(snap)
 	if match == nil {
 		t.Fatalf("no %q in snapshot:\n%s", label, snap)
@@ -163,6 +179,7 @@ func refOf(t *testing.T, snap, label string) string {
 
 func has(t *testing.T, what, text string, want ...string) {
 	t.Helper()
+
 	for _, wanted := range want {
 		if !strings.Contains(text, wanted) {
 			t.Errorf("%s: no %q in:\n%s", what, wanted, text)

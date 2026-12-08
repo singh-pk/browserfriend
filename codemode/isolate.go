@@ -50,6 +50,7 @@ func Isolated(ctx context.Context, env Env, limits Limits, code string, worker W
 	command := worker.Start()
 	stderr := &stderrLog{}
 	command.Stderr = stderr
+
 	stdin, stdout, err := start(command)
 	if err != nil {
 		return nil, &Error{Msg: "the program could not start: " + err.Error()}
@@ -63,18 +64,26 @@ func Isolated(ctx context.Context, env Env, limits Limits, code string, worker W
 			time.AfterFunc(grace, kill)
 			return
 		}
+
 		kill()
 	})
 	defer stopWatch()
 
 	server := &serverSide{env: env, limits: limits, out: &sender{writer: stdin}, slots: make(chan struct{}, max(1, limits.Parallel))}
+
 	var result json.RawMessage
-	err = server.out.send(message{Operation: operationStart, Version: worker.Version, Code: code, Limits: &limits, Global: env.Global, Names: env.Names})
-	if err == nil {
-		result, err = server.serve(ctx, newLines(stdout, maxLine))
+
+	// What the worker says is read even when it took no program: one that exits at once may have said
+	// why, and that beats the broken pipe the send then gets.
+	sendErr := server.out.send(message{Operation: operationStart, Version: worker.Version, Code: code, Limits: &limits, Global: env.Global, Names: env.Names})
+
+	result, err = server.serve(ctx, newLines(stdout, maxLine))
+	if err == nil && sendErr != nil {
+		err = sendErr
 	}
 
 	ctxErr := ctx.Err()
+
 	if err != nil {
 		kill()
 		cancel() // a call still in flight belongs to a program that is gone
@@ -136,6 +145,7 @@ func crashed(err error, stderr string, calls int) string {
 	}
 
 	text := "the program crashed: " + strings.TrimRight(why, ".!") + ". "
+
 	switch {
 	case calls == 1:
 		text += "The call it made before that did run. "
@@ -173,6 +183,7 @@ type serverSide struct {
 func (e *serverSide) made() int {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
+
 	return e.asked
 }
 
@@ -184,6 +195,7 @@ func (e *serverSide) serve(ctx context.Context, reader *lines) (json.RawMessage,
 			if errors.Is(err, errGarbled) {
 				return nil, err
 			}
+
 			return nil, fmt.Errorf("it ended without a result (%v)", err)
 		}
 
@@ -192,18 +204,22 @@ func (e *serverSide) serve(ctx context.Context, reader *lines) (json.RawMessage,
 			if received.Failed {
 				return nil, &Error{Msg: received.Text}
 			}
+
 			if len(received.Text) > e.limits.Result {
 				return nil, overResult(e.limits)
 			}
+
 			if !json.Valid([]byte(received.Text)) {
 				return nil, fmt.Errorf("%w: a result that is not JSON", errGarbled)
 			}
+
 			return json.RawMessage(received.Text), nil
 		case operationLookup:
 			text := ""
 			if err := e.env.Lookup(received.Name); err != nil {
 				text = err.Error()
 			}
+
 			e.reply(received.ID, text, nil)
 		case operationHelp:
 			text, err := e.env.Help(received.Name)
@@ -231,6 +247,7 @@ func (e *serverSide) call(ctx context.Context, request message) {
 			e.reply(request.ID, "", ctx.Err())
 			return
 		}
+
 		defer func() { <-e.slots }()
 
 		if err := ctx.Err(); err != nil { // the time ran out while it waited its turn
@@ -252,11 +269,13 @@ func (e *serverSide) count(name string) error {
 
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
+
 	if e.asked >= e.limits.Calls {
 		return fmt.Errorf("the program would make more than %d calls: split the work across programs", e.limits.Calls)
 	}
 
 	e.asked++
+
 	return nil
 }
 
@@ -283,6 +302,7 @@ const stderrKeep = 4 << 10
 func (l *stderrLog) Write(data []byte) (int, error) {
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
+
 	written := len(data)
 
 	if room := stderrKeep - len(l.head); room > 0 {
@@ -302,5 +322,6 @@ func (l *stderrLog) Write(data []byte) (int, error) {
 func (l *stderrLog) String() string {
 	l.mutex.Lock()
 	defer l.mutex.Unlock()
+
 	return string(l.head) + string(l.tail)
 }

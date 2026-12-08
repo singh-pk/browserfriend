@@ -21,6 +21,7 @@ func Headless(ctx context.Context, executable, temporaryFolder, prefix string) (
 	if temporaryFolder == "" {
 		return "", nil, errors.New("browser.Headless needs a temporary folder")
 	}
+
 	if prefix == "" || strings.ContainsAny(prefix, `/\`) {
 		return "", nil, fmt.Errorf("browser.Headless needs a folder name prefix, not %q", prefix)
 	}
@@ -39,21 +40,28 @@ func Headless(ctx context.Context, executable, temporaryFolder, prefix string) (
 		os.RemoveAll(profile)
 		return "", nil, err
 	}
+
 	command.Stderr = stderrWriter
 
 	if err := command.Start(); err != nil {
 		stderrReader.Close()
 		stderrWriter.Close()
 		os.RemoveAll(profile)
+
 		return "", nil, err
 	}
+
 	stderrWriter.Close()
 
 	exited := make(chan struct{})
+
 	go func() { command.Wait(); close(exited) }()
 
-	var webSocket string
-	var once sync.Once
+	var (
+		webSocket string
+		once      sync.Once
+	)
+
 	stop := func() {
 		once.Do(func() { // safe to call twice: a second kill could reach a reused process group
 			if webSocket != "" {
@@ -80,7 +88,9 @@ func Headless(ctx context.Context, executable, temporaryFolder, prefix string) (
 			webSocket = got
 			return webSocket, stop, nil
 		}
+
 		stop()
+
 		return "", nil, errors.New("headless Chrome exited before its debugging port opened")
 	case <-waitCtx.Done():
 		stop()

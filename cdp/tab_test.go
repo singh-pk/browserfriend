@@ -18,12 +18,14 @@ import (
 func TestNewTabAttachesWithoutRuntime(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, nil)
+
 	browser, tab := newTab(t, fake)
 	if tab.TargetID != "T1" || tab.Session != "S1" {
 		t.Fatalf("tab %s/%s", tab.TargetID, tab.Session)
 	}
 
 	create := fake.calls("Target.createTarget")[0]
+
 	attach := fake.calls("Target.attachToTarget")[0]
 	if create.Params["background"] != true || create.Params["url"] != "about:blank" || attach.Params["targetId"] != "T1" || attach.Params["flatten"] != true {
 		t.Errorf("create %+v attach %+v", create.Params, attach.Params)
@@ -54,6 +56,7 @@ func TestNewTabAttachesWithoutRuntime(t *testing.T) {
 	browser.mutex.Lock()
 	routed := len(browser.tabs)
 	browser.mutex.Unlock()
+
 	if routed != 0 {
 		t.Error("detached tab still routed")
 	}
@@ -71,6 +74,7 @@ func TestNewTabAttachesWithoutRuntime(t *testing.T) {
 func TestNewWindow(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, nil)
+
 	browser := connect(t, fake)
 	if _, err := browser.NewWindow(testContext(t)); err != nil {
 		t.Fatal(err)
@@ -99,6 +103,7 @@ func TestNewTabFailuresCleanUp(t *testing.T) {
 		for _, window := range []bool{false, true} {
 			fake := newFake(t, refuse(test.failing, "nope"))
 			browser := connect(t, fake)
+
 			var err error
 			if window {
 				_, err = browser.NewWindow(testContext(t))
@@ -151,6 +156,7 @@ func TestNewPageUsesCurrentWindowUnlessBusy(t *testing.T) {
 	// Closing both frees the current window again; so does the person closing a tab by hand.
 	first.Close(testContext(t))
 	gone("T2")
+
 	third, err := browser.NewPage(testContext(t))
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +196,7 @@ func TestNewPageUsesCurrentWindowUnlessBusy(t *testing.T) {
 
 	gone("T4")
 	gone("T6")
+
 	if _, err := browser.NewPage(testContext(t)); err != nil {
 		t.Fatal(err)
 	}
@@ -222,12 +229,15 @@ func TestShowNeverTakesFocus(t *testing.T) {
 				if test.fails {
 					return reply{err: "Internal error"}, true
 				}
+
 				return evaluated(test.visibility), true
 			}
+
 			return reply{}, false
 		})
 
 		_, tab := newTab(t, fake)
+
 		err := tab.Show(testContext(t))
 		if errors.Is(err, ErrHidden) != test.hidden || (err != nil && !test.hidden) != test.fails {
 			t.Errorf("%s/%s: Show %v, want hidden %v, failed %v", test.state, test.visibility, err, test.hidden, test.fails)
@@ -250,12 +260,14 @@ func TestEveryAttachEmulatesFocus(t *testing.T) {
 	t.Parallel()
 	fake, _ := pageWorld(t)
 	browser := connect(t, fake)
+
 	tab, err := browser.NewPage(testContext(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	tab.Detach(testContext(t))
+
 	if _, err := browser.Attach(testContext(t), tab.TargetID); err != nil {
 		t.Fatal(err)
 	}
@@ -279,6 +291,7 @@ func TestFrontRaisesForThePerson(t *testing.T) {
 		if message.Method == "Browser.getWindowForTarget" {
 			return reply{result: map[string]any{"windowId": 7, "bounds": map[string]any{"windowState": "minimized"}}}, true
 		}
+
 		return reply{}, false
 	})
 
@@ -303,6 +316,7 @@ func TestTargets(t *testing.T) {
 		if message.Method != "Target.getTargets" {
 			return reply{}, false
 		}
+
 		return reply{result: map[string]any{"targetInfos": []any{
 			map[string]any{"targetId": "P1", "type": "page", "url": "https://a.example/"},
 			map[string]any{"targetId": "W1", "type": "service_worker", "url": "https://a.example/sw.js"},
@@ -311,6 +325,7 @@ func TestTargets(t *testing.T) {
 	})
 
 	browser := connect(t, fake)
+
 	targets, err := browser.Targets(testContext(t))
 	if err != nil || len(targets) != 3 || targets[1] != (Target{ID: "W1", Type: "service_worker", URL: "https://a.example/sw.js"}) {
 		t.Fatalf("Targets = %+v, %v", targets, err)
@@ -329,6 +344,7 @@ func TestTargets(t *testing.T) {
 func TestNewPageWhenTargetsFail(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, refuse("Target.getTargets", "no"))
+
 	browser := connect(t, fake)
 	if _, err := browser.NewPage(testContext(t)); err != nil {
 		t.Fatal(err)
@@ -346,11 +362,13 @@ func TestTabByID(t *testing.T) {
 		if message.Method == "Target.attachToTarget" && message.Params["targetId"] == "T9" {
 			return reply{err: "No target with given id found"}, true
 		}
+
 		return reply{}, false
 	})
 
 	browser := connect(t, fake)
 	browser.SetTiming(fast)
+
 	tab, err := browser.Tab(testContext(t), "")
 	if err != nil || tab.TargetID != "T1" || len(fake.calls("Target.createTarget")) != 1 {
 		t.Fatalf("new page: %v %v", err, fake.methods())
@@ -370,11 +388,13 @@ func TestEventsReachOnlyTheirTab(t *testing.T) {
 	fake := newFake(t, nil)
 	_, tab := newTab(t, fake)
 	got := make(chan string, 10)
+
 	tab.On(func(method string, params jsonv2.Value) {
 		var decoded struct {
 			N int `json:"n"`
 		}
 		Decode(params, &decoded)
+
 		got <- fmt.Sprintf("%s:%d", method, decoded.N)
 	})
 
@@ -405,6 +425,7 @@ func TestDialogsAreAnswered(t *testing.T) {
 	fake.event("S1", "Page.javascriptDialogOpening", map[string]any{"type": "confirm", "message": "Leave site?"})
 	fake.event("S1", "Page.javascriptDialogOpening", map[string]any{"type": "alert", "message": "Saved"})
 	handled := fake.waitFor("Page.handleJavaScriptDialog", 2)
+
 	accepted := map[any]int{}
 	for _, message := range handled {
 		accepted[message.Params["accept"]]++
@@ -430,6 +451,7 @@ func TestDialogsAreAnswered(t *testing.T) {
 func frameOf(tab *Tab) string {
 	tab.mutex.Lock()
 	defer tab.mutex.Unlock()
+
 	return string(tab.frame)
 }
 
@@ -447,12 +469,14 @@ func TestNavigate(t *testing.T) {
 		case "https://slow.test/":
 			return reply{result: map[string]any{"frameId": "F3"}}, true // never loads
 		}
+
 		return reply{result: map[string]any{"frameId": "F9"}, after: func() { fake.event("S1", "Page.loadEventFired", map[string]any{}) }}, true
 	})
 
 	_, tab := newTab(t, fake)
 	// A stale load event from before the navigation must not end the wait early.
 	tab.loaded <- struct{}{}
+
 	if err := tab.Navigate(testContext(t), "https://ok.test/"); err != nil {
 		t.Fatal(err)
 	}
@@ -473,6 +497,7 @@ func TestNavigate(t *testing.T) {
 	}
 
 	fake.setHandle(refuse("Page.navigate", "Target closed"))
+
 	if err := tab.Navigate(testContext(t), "https://x.test/"); err == nil {
 		t.Error("refused navigation must fail")
 	}
@@ -486,11 +511,13 @@ func TestNavigateLoadsThroughTheRewrite(t *testing.T) {
 		if message.Method != "Page.navigate" {
 			return reply{}, false
 		}
+
 		return reply{result: map[string]any{"frameId": "F9"}, after: func() { fake.event("S1", "Page.loadEventFired", map[string]any{}) }}, true
 	})
 
 	browser := connectWith(t, fake, NewTabs(func(pageURL string) string { return "http://sandbox.test/proxy?u=" + pageURL }))
 	browser.SetTiming(fast)
+
 	tab, err := browser.NewTab(testContext(t), true)
 	if err != nil {
 		t.Fatal(err)
@@ -513,12 +540,15 @@ func TestOpen(t *testing.T) {
 		if message.Method != "Page.navigate" {
 			return reply{}, false
 		}
+
 		return reply{result: map[string]any{"frameId": "F9"}, after: func() { fake.event("S1", "Page.domContentEventFired", map[string]any{}) }}, true
 	})
 
 	_, tab := newTab(t, fake)
 	tab.ready <- struct{}{} // left from an earlier document
+
 	start := time.Now()
+
 	if err := tab.Open(testContext(t), "https://ok.test/"); err != nil {
 		t.Fatal(err)
 	}
@@ -539,12 +569,15 @@ func TestEvalUsesOneIsolatedWorld(t *testing.T) {
 			if message.Params["contextId"] != 7.0 || message.Params["returnByValue"] != true || message.Params["awaitPromise"] != true {
 				return reply{err: fmt.Sprintf("bad params %v", message.Params)}, true
 			}
+
 			return reply{result: map[string]any{"result": map[string]any{"type": "object", "value": []any{"a", 1}}}}, true
 		}
+
 		return reply{}, false
 	})
 
 	_, tab := newTab(t, fake)
+
 	var out []any
 	if err := tab.Eval(testContext(t), "[1]", &out); err != nil || fmt.Sprint(out) != "[a 1]" {
 		t.Fatalf("eval: %v %v", err, out)
@@ -566,11 +599,14 @@ func TestEvalUsesOneIsolatedWorld(t *testing.T) {
 	// A new top-level document drops the world; a subframe navigation does not.
 	fake.event("S1", "Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "SUB", "parentId": "F1", "loaderId": "L", "url": "x", "securityOrigin": "x", "mimeType": "text/html"}})
 	fake.event("S1", "Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "F2", "loaderId": "L", "url": "x", "securityOrigin": "x", "mimeType": "text/html"}})
+
 	deadline := time.Now().Add(2 * time.Second)
+
 	for {
 		tab.mutex.Lock()
 		world, frame := tab.world, tab.frame
 		tab.mutex.Unlock()
+
 		if world == 0 && frame == "F2" {
 			break
 		}
@@ -594,7 +630,9 @@ func TestEvalUsesOneIsolatedWorld(t *testing.T) {
 
 func TestEvalErrors(t *testing.T) {
 	t.Parallel()
+
 	var mutex sync.Mutex
+
 	mode, evaluations := "", 0
 	fake := newFake(t, func(message fakeMessage) (reply, bool) {
 		if message.Method != "Runtime.evaluate" {
@@ -603,6 +641,7 @@ func TestEvalErrors(t *testing.T) {
 
 		mutex.Lock()
 		defer mutex.Unlock()
+
 		evaluations++
 
 		switch mode {
@@ -630,6 +669,7 @@ func TestEvalErrors(t *testing.T) {
 		case "odd":
 			return evaluated("text"), true
 		}
+
 		return reply{}, false
 	})
 
@@ -649,6 +689,7 @@ func TestEvalErrors(t *testing.T) {
 		mutex.Lock()
 		mode, evaluations = test.mode, 0
 		mutex.Unlock()
+
 		var out any
 		if test.mode == "odd" {
 			out = &struct{ N int }{}
@@ -666,6 +707,7 @@ func TestEvalErrors(t *testing.T) {
 		mutex.Lock()
 		evaluations := evaluations
 		mutex.Unlock()
+
 		if evaluations != test.evaluations {
 			t.Errorf("%s: %d evaluations, want %d", test.mode, evaluations, test.evaluations)
 		}
@@ -679,11 +721,13 @@ func TestEvalErrors(t *testing.T) {
 	tab.mutex.Lock()
 	tab.world, tab.frame = 0, ""
 	tab.mutex.Unlock()
+
 	if err := tab.Eval(testContext(t), "x", nil); err == nil || !strings.Contains(err.Error(), "no frame") {
 		t.Errorf("frame tree error: %v", err)
 	}
 
 	fake.setHandle(refuse("Page.createIsolatedWorld", "no world"))
+
 	if err := tab.Eval(testContext(t), "x", nil); err == nil || !strings.Contains(err.Error(), "no world") {
 		t.Errorf("world error: %v", err)
 	}
@@ -691,16 +735,20 @@ func TestEvalErrors(t *testing.T) {
 
 func TestSetFiles(t *testing.T) {
 	t.Parallel()
+
 	var object atomic.Value
 	object.Store("O1")
+
 	fake := newFake(t, func(message fakeMessage) (reply, bool) {
 		if message.Method == "Runtime.evaluate" {
 			remoteObject := map[string]any{"type": "object"}
 			if objectID := object.Load().(string); objectID != "" {
 				remoteObject["objectId"] = objectID
 			}
+
 			return reply{result: map[string]any{"result": remoteObject}}, true
 		}
+
 		return reply{}, false
 	})
 
@@ -724,11 +772,13 @@ func TestSetFiles(t *testing.T) {
 	}
 
 	object.Store("")
+
 	if err := tab.SetFiles(testContext(t), "null", []string{"x"}); err == nil || err.Error() != "file input not found" {
 		t.Errorf("missing input: %v", err)
 	}
 
 	fake.setHandle(refuse("Runtime.evaluate", "Internal error"))
+
 	if err := tab.SetFiles(testContext(t), "x", []string{"x"}); err == nil || !strings.Contains(err.Error(), "Internal error") {
 		t.Errorf("evaluation error: %v", err)
 	}
@@ -737,6 +787,7 @@ func TestSetFiles(t *testing.T) {
 	tab.mutex.Lock()
 	tab.world = 0
 	tab.mutex.Unlock()
+
 	if err := tab.SetFiles(testContext(t), "x", []string{"x"}); err == nil || !strings.Contains(err.Error(), "no world") {
 		t.Errorf("world error: %v", err)
 	}
@@ -744,6 +795,7 @@ func TestSetFiles(t *testing.T) {
 
 func TestRandomName(t *testing.T) {
 	t.Parallel()
+
 	first, second := randomName(), randomName()
 	if first == second || len(first) != 13 || first[0] != 'w' {
 		t.Errorf("names %q %q", first, second)
@@ -759,12 +811,14 @@ func TestRandomName(t *testing.T) {
 // browser that refuses, it fails.
 func TestBack(t *testing.T) {
 	t.Parallel()
+
 	history := func(current int, ids ...int) reply {
 		var entries []any
 
 		for _, id := range ids {
 			entries = append(entries, map[string]any{"id": id})
 		}
+
 		return reply{result: map[string]any{"currentIndex": current, "entries": entries}}
 	}
 
@@ -790,10 +844,12 @@ func TestBack(t *testing.T) {
 				case test.refuse:
 					return reply{err: "refused"}, true
 				}
+
 				return reply{}, false
 			})
 
 			_, tab := newTab(t, fake)
+
 			err := tab.Back(testContext(t))
 			if test.want == "" && err != nil || test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want)) {
 				t.Errorf("%v, want %q", err, test.want)
@@ -827,6 +883,7 @@ func TestOpenDoesNotWaitForLoad(t *testing.T) {
 			case <-release:
 			case <-request.Context().Done():
 			}
+
 			return
 		}
 
@@ -837,6 +894,7 @@ func TestOpenDoesNotWaitForLoad(t *testing.T) {
 	defer close(release)
 
 	start := time.Now()
+
 	if err := tab.Open(ctx, server.URL+"/"); err != nil {
 		t.Fatal(err)
 	}
@@ -854,7 +912,9 @@ func TestOpenDoesNotWaitForLoad(t *testing.T) {
 	defer cancelNavigate()
 
 	start = time.Now()
+
 	tab.Navigate(navigateCtx, server.URL+"/again")
+
 	if elapsed := time.Since(start); elapsed < time.Second {
 		t.Errorf("Navigate returned after %v: the slow resource did not hold load back, so this test proves nothing", elapsed)
 	}

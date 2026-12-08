@@ -14,10 +14,12 @@ import (
 // and the environment.
 func procargs2(args ...string) []byte {
 	raw := binary.LittleEndian.AppendUint32(nil, uint32(len(args)))
+
 	raw = append(raw, "/bin/exe\x00\x00\x00\x00"...)
 	for _, argument := range args {
 		raw = append(raw, argument+"\x00"...)
 	}
+
 	return append(raw, "HOME=/x\x00"...)
 }
 
@@ -25,16 +27,20 @@ func procargs2(args ...string) []byte {
 // err.
 func fakeDarwin(raw []byte, err error, ps ...string) darwin {
 	calls := 0
+
 	return darwin{
 		ps: func(int) ([]byte, error) {
 			output := ps[min(calls, len(ps)-1)]
 			calls++
+
 			if output == "" {
 				return nil, &exec.ExitError{} // ps exits 1 when there is no such process
 			}
+
 			if output == "error" {
 				return nil, errors.New("ps: cannot run")
 			}
+
 			return []byte(output), nil
 		},
 		procargs: func(int) ([]byte, error) { return raw, err },
@@ -48,6 +54,7 @@ func fakeDarwin(raw []byte, err error, ps ...string) darwin {
 // lock naming a pid since reused by a system daemon never counts as the browser nor blocks a launch.
 func TestDarwinArgs(t *testing.T) {
 	t.Parallel()
+
 	good := procargs2("chrome", "--user-data-dir=/p/acct 2")
 	for _, test := range []struct {
 		name      string
@@ -77,9 +84,11 @@ func TestDarwinArgs(t *testing.T) {
 // The real system: launchd (pid 1, root) is alive with no arguments, not an error.
 func TestDarwinArgsOfRoot(t *testing.T) {
 	t.Parallel()
+
 	if system.uid == 0 {
 		t.Skip("root reads every process")
 	}
+
 	if args, alive, err := Args(1); err != nil || !alive || len(args) != 0 {
 		t.Errorf("pid 1: %q %v %v", args, alive, err)
 	}
@@ -87,6 +96,7 @@ func TestDarwinArgsOfRoot(t *testing.T) {
 
 func TestParseProcessArguments(t *testing.T) {
 	t.Parallel()
+
 	if got, err := parseProcessArguments(procargs2("a", "b c", "")); err != nil || !slices.Equal(got, []string{"a", "b c", ""}) {
 		t.Errorf("%q %v", got, err)
 	}

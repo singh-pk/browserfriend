@@ -19,27 +19,34 @@ func TestMain(m *testing.M) {
 		io.Copy(io.Discard, os.Stdin)
 		os.Exit(0)
 	}
+
 	os.Exit(m.Run())
 }
 
 // stand starts a process of the test's own whose arguments name a profile, as a browser on it would.
 func stand(t *testing.T, args ...string) int {
 	t.Helper()
+
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	command := exec.Command(executable, args...)
+
 	command.Env = append(os.Environ(), standIn+"=1")
+
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { stdin.Close(); command.Wait() })
+
 	return command.Process.Pid
 }
 
@@ -57,6 +64,7 @@ func TestOnTellsProfilesApart(t *testing.T) {
 	if got := On(account); !slices.Contains(got, browser) || !slices.Contains(got, helper) || slices.Contains(got, browser2) || slices.Contains(got, other) {
 		t.Errorf("On(acct) = %v, want %d and %d, not %d or %d", got, browser, helper, browser2, other)
 	}
+
 	if got := On(account2); !slices.Equal(got, []int{browser2}) {
 		t.Errorf("On(acct 2) = %v, want [%d]", got, browser2)
 	}
@@ -65,9 +73,11 @@ func TestOnTellsProfilesApart(t *testing.T) {
 	if err != nil || !alive || !HasArg(args, "--user-data-dir="+account2) || HasArg(args, "--user-data-dir="+account) {
 		t.Errorf("Args = %q %v %v", args, alive, err)
 	}
+
 	if _, alive, err := Args(2147483646); alive || err != nil {
 		t.Errorf("a process that is gone: %v %v", alive, err)
 	}
+
 	if On("") != nil {
 		t.Error("an empty folder names every process")
 	}
@@ -75,6 +85,7 @@ func TestOnTellsProfilesApart(t *testing.T) {
 
 func TestNames(t *testing.T) {
 	t.Parallel()
+
 	for _, test := range []struct {
 		argument string
 		want     bool

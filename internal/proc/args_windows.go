@@ -21,19 +21,24 @@ func Args(pid int) (args []string, alive bool, err error) {
 	case err != nil:
 		return nil, false, err
 	}
+
 	defer windows.CloseHandle(handle)
 
 	if ended(handle) {
 		return nil, false, nil
 	}
+
 	line, err := commandLine(handle)
 	if err != nil {
 		if ended(handle) {
 			return nil, false, nil // it ended in between
 		}
+
 		return nil, false, err
 	}
+
 	args, err = windows.DecomposeCommandLine(line)
+
 	return args, err == nil, err
 }
 
@@ -47,6 +52,7 @@ func ended(handle windows.Handle) bool {
 // gives the size, the second a UNICODE_STRING followed by the text it points to.
 func commandLine(handle windows.Handle) (string, error) {
 	var size uint32
+
 	err := windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation, nil, 0, &size)
 	if size == 0 {
 		return "", err
@@ -56,6 +62,7 @@ func commandLine(handle windows.Handle) (string, error) {
 	if err := windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation, unsafe.Pointer(&buffer[0]), size, &size); err != nil {
 		return "", err
 	}
+
 	return (*windows.NTUnicodeString)(unsafe.Pointer(&buffer[0])).String(), nil
 }
 
@@ -68,9 +75,11 @@ func candidates(string) []int {
 	defer windows.CloseHandle(snapshot)
 
 	var pids []int
+
 	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
 	for err := windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
 		pids = append(pids, int(entry.ProcessID))
 	}
+
 	return pids
 }

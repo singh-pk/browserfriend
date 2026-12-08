@@ -21,6 +21,7 @@ func TestMain(m *testing.M) {
 		main()
 		os.Exit(0)
 	}
+
 	os.Exit(m.Run())
 }
 
@@ -33,9 +34,11 @@ func TestServe(t *testing.T) {
 
 	inputReader, inputWriter := io.Pipe()
 	outputReader, outputWriter := io.Pipe()
+
 	done := make(chan error, 1)
 	go func() {
 		done <- run([]string{"--home", home}, inputReader, outputWriter, io.Discard)
+
 		outputWriter.Close()
 	}()
 
@@ -43,16 +46,19 @@ func TestServe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	tools, err := client.ListTools(t.Context(), nil)
 	if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "bf" {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
+
 	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{"code": "return bf.settings().guard"}})
 	if err != nil || result.IsError || mcpText(result) != "stop" {
 		t.Fatalf("program: %v %v %s", result, err, mcpText(result))
 	}
 
 	client.Close()
+
 	if err := <-done; err != nil {
 		t.Errorf("run after the client left: %v", err)
 	}
@@ -60,6 +66,7 @@ func TestServe(t *testing.T) {
 
 func mcpText(result *mcp.CallToolResult) string {
 	var builder strings.Builder
+
 	for _, content := range result.Content {
 		if textContent, ok := content.(*mcp.TextContent); ok {
 			builder.WriteString(textContent.Text)
@@ -75,6 +82,7 @@ func TestDefaultHome(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	os.Mkdir(filepath.Join(home, ".browserfriend"), 0o700)
+
 	if err := os.WriteFile(filepath.Join(home, ".browserfriend", "settings.json"), []byte(`{"guard": "maybe"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -87,13 +95,16 @@ func TestDefaultHome(t *testing.T) {
 // A flag it does not know exits 2 with the usage, as flag.ExitOnError did; -h shows the usage and exits 0.
 func TestFlags(t *testing.T) {
 	var stderr bytes.Buffer
+
 	err := run([]string{"--port", "1"}, strings.NewReader(""), io.Discard, &stderr)
+
 	var code exitCode
 	if !errors.As(err, &code) || code.Error() != "exit status 2" || !strings.Contains(stderr.String(), "flag provided but not defined: -port") || !strings.Contains(stderr.String(), "-home") {
 		t.Errorf("unknown flag: %v\n%s", err, stderr.String())
 	}
 
 	stderr.Reset()
+
 	if err := run([]string{"-h"}, strings.NewReader(""), io.Discard, &stderr); err != nil || !strings.Contains(stderr.String(), "-home") {
 		t.Errorf("-h: %v\n%s", err, stderr.String())
 	}
@@ -105,6 +116,7 @@ func TestWorkerWithoutProgram(t *testing.T) {
 	cmd := exec.Command(os.Args[0], codemode.WorkerCommand)
 	cmd.Stdin = strings.NewReader("")
 	out, err := cmd.CombinedOutput()
+
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), "no program to run") {
 		t.Errorf("worker: %v %s", err, out)

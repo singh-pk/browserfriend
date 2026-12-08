@@ -121,6 +121,7 @@ func (f *fakeBrowser) serveWebSocket(connection *websocket.Conn) {
 		f.mutex.Lock()
 		f.methods = append(f.methods, message.Method)
 		f.params = append(f.params, message.Params)
+
 		answer := map[string]any{"id": message.ID, "sessionId": message.SessionID}
 		if message.Method == f.refuse {
 			answer["error"] = map[string]any{"code": -32000, "message": "refused"}
@@ -141,10 +142,12 @@ func (f *fakeBrowser) result(method string, params map[string]any) map[string]an
 	switch method {
 	case "Target.createTarget": // a new page; closeTarget leaves it listed, as Chrome can for a moment
 		f.created++
+
 		id := "T" + strconv.Itoa(f.created)
 		if f.pages == nil {
 			f.pages = map[string]string{}
 		}
+
 		pageURL, _ := params["url"].(string)
 		f.pages[id] = pageURL
 		answer["targetId"] = id
@@ -164,15 +167,18 @@ func (f *fakeBrowser) result(method string, params map[string]any) map[string]an
 		for id, pageURL := range f.pages {
 			targetInfos = append(targetInfos, map[string]any{"targetId": id, "type": "page", "url": pageURL})
 		}
+
 		answer["targetInfos"] = targetInfos
 	case "SystemInfo.getProcessInfo":
 		answer["processInfo"] = []any{map[string]any{"type": "renderer", "id": f.pid + 1}, map[string]any{"type": "browser", "id": f.pid}}
 	case "Runtime.evaluate":
 		expression, _ := params["expression"].(string)
+
 		var value any
 		if f.evaluate != nil {
 			value = f.evaluate(expression)
 		}
+
 		answer["result"] = map[string]any{"type": "string", "value": value}
 	}
 
@@ -191,6 +197,7 @@ func (f *fakeBrowser) set(change func()) {
 func (f *fakeBrowser) config(config Config) Config {
 	config.Port = f.port
 	config.Browser = "no-such-browser"
+
 	return config
 }
 
@@ -216,6 +223,7 @@ func (f *fakeBrowser) paramsOf(method string) []map[string]any {
 	defer f.mutex.Unlock()
 
 	var matching []map[string]any
+
 	for i, called := range f.methods {
 		if called == method {
 			matching = append(matching, f.params[i])
@@ -230,6 +238,7 @@ func temporaryConfig(t *testing.T) Config {
 	t.Helper()
 
 	home := t.TempDir()
+
 	return Config{
 		Name:        "the test browser",
 		ProfileDir:  filepath.Join(home, "chrome-profile"),
@@ -245,6 +254,7 @@ func quietConfig(t *testing.T) Config {
 
 	config := temporaryConfig(t)
 	config.Port = closedPort(t)
+
 	return config
 }
 
@@ -270,6 +280,7 @@ func silentListener(t *testing.T) int {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { listener.Close() })
 
 	go func() {
@@ -288,6 +299,7 @@ func silentListener(t *testing.T) int {
 // fakeExecutable writes a shell script standing in for Chrome.
 func fakeExecutable(t *testing.T, script string) string {
 	t.Helper()
+
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script stands in for the browser")
 	}
@@ -316,7 +328,9 @@ echo "DevTools listening on ws://127.0.0.1:$port/devtools/browser/0b6c1f2e-1234"
 	folder := filepath.Dir(executable)
 
 	done := make(chan struct{})
+
 	t.Cleanup(func() { close(done) })
+
 	go func() {
 		for {
 			select {
@@ -338,6 +352,7 @@ echo "DevTools listening on ws://127.0.0.1:$port/devtools/browser/0b6c1f2e-1234"
 
 			fake.serve(t, listener)
 			os.WriteFile(filepath.Join(folder, "up"), nil, 0o600)
+
 			return
 		}
 	}()
@@ -358,6 +373,7 @@ func fakeHolder(t *testing.T, profile string, args ...string) *exec.Cmd {
 
 	command := fakeProcess(t, profile, args...)
 	lockTo(t, profile, command.Process.Pid)
+
 	return command
 }
 
@@ -376,6 +392,7 @@ func lockLink(t *testing.T, profile, target string) {
 	os.MkdirAll(profile, 0o755)
 	lock := filepath.Join(profile, "SingletonLock")
 	os.Remove(lock)
+
 	if err := os.Symlink(target, lock); err != nil {
 		t.Skip("no symlinks here:", err)
 	}
@@ -385,6 +402,7 @@ func lockLink(t *testing.T, profile, target string) {
 // it runs (here a folder that is not empty): the profile is held by something that cannot be checked.
 func holdLockfile(t *testing.T, profile string) {
 	t.Helper()
+
 	if err := os.MkdirAll(filepath.Join(profile, "lockfile", "held"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -400,15 +418,18 @@ func fakeProcess(t *testing.T, profile string, args ...string) *exec.Cmd {
 // Cleanup. It returns once setup has run.
 func waiting(t *testing.T, setup string, args ...string) *exec.Cmd {
 	t.Helper()
+
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell process stands in for the browser; Chrome's lock on Windows names no process")
 	}
 
 	command := exec.Command("/bin/sh", append([]string{"-c", setup + "; echo ready; read x", "sh"}, args...)...)
+
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -417,12 +438,15 @@ func waiting(t *testing.T, setup string, args ...string) *exec.Cmd {
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
+
 	if line, err := bufio.NewReader(stdout).ReadString('\n'); err != nil || line != "ready\n" {
 		t.Fatalf("the fake process did not start: %q %v", line, err)
 	}
 
 	done := make(chan struct{})
+
 	go func() { command.Wait(); close(done) }()
+
 	t.Cleanup(func() { command.Process.Kill(); stdin.Close(); <-done })
 
 	return command

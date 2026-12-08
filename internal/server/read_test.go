@@ -10,6 +10,7 @@ func TestSorted(t *testing.T) {
 	if got := fmt.Sprint(sorted([]string{"t10", "t2", "t1", "t9"})); got != "[t1 t2 t9 t10]" {
 		t.Errorf("sorted: %s", got)
 	}
+
 	if got := sorted([]string{}); len(got) != 0 {
 		t.Errorf("sorted empty: %v", got)
 	}
@@ -26,17 +27,22 @@ func TestReadInChrome(t *testing.T) {
 	snap := session.code(`return bf.snapshot({full: true})`, false)
 	has(t, "snapshot", snap, "# Books", "[Next page](e", "[textbox: Name](e", "[combobox: Size = \"Small\"](e", "[checkbox: Gift](e", "[button: Order](e",
 		"Great reads.", "Free delivery.", "Footer", "removed text aimed at AI agents")
+
 	if strings.Contains(snap, "swordfish") || strings.Contains(snap, "system prompt") {
 		t.Errorf("hidden or injected text reached the agent:\n%s", snap)
 	}
+
 	if strings.Contains(snap, "more below") {
 		t.Errorf("a full snapshot says there is more:\n%s", snap)
 	}
+
 	view := session.code(`return bf.snapshot()`, false)
 	has(t, "view", view, "# Books", "(more below: scroll, or snapshot({full: true}))")
+
 	if strings.Contains(view, "Footer") {
 		t.Errorf("the view snapshot has the page's end:\n%s", view)
 	}
+
 	has(t, "links", session.code(`return bf.snapshot({links: true})`, false), " /next)")
 
 	csv := session.code(`return bf.query({js: "return [...document.querySelectorAll('li.b')].map(li => ({title: li.querySelector('.t').innerText, price: li.querySelector('.p').innerText}))"})`, false)

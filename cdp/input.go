@@ -31,7 +31,9 @@ func (t *Tab) input(ctx context.Context, method string, params any) error {
 	for try := 0; ; try++ {
 		inputCtx, cancel := context.WithTimeout(ctx, humanize.Milliseconds(t.browser.Timing().InputAckMs))
 		err := t.Call(inputCtx, method, params, nil)
+
 		cancel()
+
 		if err == nil || ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
@@ -42,7 +44,9 @@ func (t *Tab) input(ctx context.Context, method string, params any) error {
 
 		showCtx, cancelShow := context.WithTimeout(ctx, 5*time.Second)
 		err = t.Show(showCtx)
+
 		cancelShow()
+
 		if errors.Is(err, ErrHidden) {
 			return err
 		}
@@ -125,6 +129,7 @@ func (t *Tab) Click(ctx context.Context, x, y float64) error {
 // Wheel scrolls by deltaY pixels in a few uneven steps at the pointer.
 func (t *Tab) Wheel(ctx context.Context, deltaY float64) error {
 	timing := t.browser.Timing()
+
 	steps := int(math.Max(1, math.Min(6, math.Abs(deltaY)/120)))
 	for i := 0; i < steps; i++ {
 		delta := deltaY / float64(steps) * (1 + (rand.Float64()*2-1)*timing.WheelSpread)
@@ -171,6 +176,7 @@ func definitionOf(char rune) (keyDefinition, bool) {
 	}
 
 	definition, ok := punctuation[char]
+
 	return definition, ok
 }
 
@@ -254,6 +260,7 @@ func (t *Tab) Press(ctx context.Context, name string) error {
 	}
 
 	definition := named[name]
+
 	text := ""
 	if name == "Enter" {
 		text = "\r"

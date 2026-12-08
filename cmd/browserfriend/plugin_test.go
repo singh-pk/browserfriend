@@ -24,19 +24,24 @@ func TestLaunch(t *testing.T) {
 	if err != nil {
 		t.Skip("no node")
 	}
+
 	dir := t.TempDir()
+
 	executable := filepath.Join(dir, "browserfriend")
 	if output, err := exec.Command("go", "build", "-o", executable, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v %s", err, output)
 	}
+
 	bin, _ := os.ReadFile(executable)
 	sum := sha256.Sum256(bin)
 	arch := map[string]string{"amd64": "amd64", "arm64": "arm64"}[runtime.GOARCH]
 	platform, extension := runtime.GOOS+"-"+arch, map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 
 	var gets atomic.Int32
+
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gets.Add(1)
+
 		switch r.URL.Path {
 		case "/good/browserfriend-" + platform + extension:
 			w.Write(bin)
@@ -52,6 +57,7 @@ func TestLaunch(t *testing.T) {
 		pluginDir := t.TempDir()
 		launcher, _ := os.ReadFile("../../plugin/launch.js")
 		os.WriteFile(filepath.Join(pluginDir, "launch.js"), launcher, 0o644)
+
 		release, _ := json.Marshal(map[string]any{"version": version, "url": site.URL + "/" + from + "/", "sha256": map[string]string{platform: hex.EncodeToString(sum[:])}})
 		os.WriteFile(filepath.Join(pluginDir, "release.json"), release, 0o644)
 
@@ -59,6 +65,7 @@ func TestLaunch(t *testing.T) {
 		cmd := exec.Command(node, filepath.Join(pluginDir, "launch.js"), "--home", filepath.Join(home, "bf"))
 		cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "BF_BIN=")
 		cmd.Stderr = t.Output()
+
 		return mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), &mcp.CommandTransport{Command: cmd}, nil)
 	}
 
@@ -67,12 +74,15 @@ func TestLaunch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("start %d: %v", i, err)
 		}
+
 		tools, err := client.ListTools(t.Context(), nil)
 		if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "bf" {
 			t.Fatalf("tools: %v %v", tools, err)
 		}
+
 		client.Close()
 	}
+
 	if downloads := gets.Load(); downloads != 1 {
 		t.Errorf("downloads: %d, want 1", downloads)
 	}
@@ -81,7 +91,9 @@ func TestLaunch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	client.Close()
+
 	if bins, _ := os.ReadDir(filepath.Join(dir, "home", ".browserfriend", "bin")); len(bins) != 1 || bins[0].Name() != "v9.10.0" || gets.Load() != 2 {
 		t.Errorf("after the update: %v, %d downloads", bins, gets.Load())
 	}
@@ -89,6 +101,7 @@ func TestLaunch(t *testing.T) {
 	if _, err := launch("v9.9.8", "tampered"); err == nil || gets.Load() != 3 {
 		t.Fatalf("a tampered binary ran (or was never fetched): %v", err)
 	}
+
 	if _, err := os.Stat(filepath.Join(dir, "home", ".browserfriend", "bin", "v9.9.8")); !os.IsNotExist(err) {
 		t.Errorf("a tampered binary was kept: %v", err)
 	}
@@ -105,16 +118,19 @@ type manifest struct {
 func TestVersionsAgree(t *testing.T) {
 	read := func(path string) manifest {
 		var parsed manifest
+
 		data, err := os.ReadFile(filepath.Join("../..", path))
 		if err == nil {
 			err = json.Unmarshal(data, &parsed)
 		}
+
 		if err != nil {
 			t.Fatal(err)
 		}
 
 		return parsed
 	}
+
 	npm := read("package.json")
 	if bin := npm.Bin["browserfriend"]; bin != "plugin/launch.js" {
 		t.Errorf("package.json bin is %q, not the launcher", bin)

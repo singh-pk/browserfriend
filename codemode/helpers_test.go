@@ -34,6 +34,7 @@ func TestMain(m *testing.M) {
 
 			out := &sender{writer: os.Stdout}
 			out.send(message{Operation: operationCall, ID: 1, Name: "send", Args: json.RawMessage(`{}`)})
+
 			reply, _ := reader.next()
 			encoded, _ := json.Marshal(reply.Text)
 			out.send(message{Operation: operationDone, Text: string(encoded)})
@@ -75,11 +76,13 @@ func fakeEnv(counts *counters) Env {
 			case "send":
 				return errors.New("send is not available")
 			}
+
 			return errors.New("no function " + name)
 		},
 		Help: func(name string) (string, error) { return "help for " + name, nil },
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			counts.calls.Add(1)
+
 			switch name {
 			case "fail":
 				return "", errors.New("it failed: bad id")
@@ -98,6 +101,7 @@ func fakeEnv(counts *counters) Env {
 				case <-time.After(30 * time.Millisecond):
 				case <-ctx.Done():
 				}
+
 				counts.running.Add(-1)
 			}
 
@@ -113,6 +117,7 @@ type runner func(ctx context.Context, env Env, limits Limits, code string) (json
 
 func inWorker(t testing.TB) runner {
 	testWorker := worker(t, WorkerCommand)
+
 	return func(ctx context.Context, env Env, limits Limits, code string) (json.RawMessage, error) {
 		return Isolated(ctx, env, limits, code, testWorker)
 	}
@@ -121,7 +126,9 @@ func inWorker(t testing.TB) runner {
 // runCode runs code in this process on a fresh fakeEnv under testLimits.
 func runCode(t *testing.T, code string) (string, error) {
 	t.Helper()
+
 	out, err := Run(context.Background(), fakeEnv(&counters{}), testLimits, code)
+
 	return string(out), err
 }
 
@@ -129,6 +136,7 @@ func runCode(t *testing.T, code string) (string, error) {
 func isolated(t *testing.T, limits Limits, code string) (string, error) {
 	t.Helper()
 	out, err := Isolated(context.Background(), fakeEnv(&counters{}), limits, code, worker(t, WorkerCommand))
+
 	return string(out), err
 }
 
@@ -136,6 +144,7 @@ func errString(err error) string {
 	if err == nil {
 		return ""
 	}
+
 	return err.Error()
 }
 
@@ -181,6 +190,7 @@ var programs = []struct{ code, out, err string }{
 // checkPrograms runs every one of programs and checks what it gives.
 func checkPrograms(t *testing.T, run runner) {
 	t.Helper()
+
 	for _, program := range programs {
 		out, err := run(context.Background(), fakeEnv(&counters{}), testLimits, program.code)
 		if program.err == "" && (err != nil || string(out) != program.out) || program.err != "" && !strings.Contains(errString(err), program.err) {
@@ -193,9 +203,12 @@ func checkPrograms(t *testing.T, run runner) {
 // ones, and checks the results in order and that at most testLimits.Parallel calls ran at once.
 func checkBatch(t *testing.T, run runner) {
 	t.Helper()
+
 	var counts counters
+
 	limits := testLimits
 	limits.Calls = 100
+
 	out, err := run(context.Background(), fakeEnv(&counts), limits,
 		`return rf.batch([["echo", {i: 0}], ["fail", {}], ["send", {}], ["slow", {}], ["slow", {}], ["slow", {}], ["slow", {}], ["slow", {}], ["slow"]])`)
 	if err != nil {
@@ -220,8 +233,12 @@ func checkBatch(t *testing.T, run runner) {
 // after the limit.
 func checkNoLateCalls(t *testing.T, run runner) {
 	t.Helper()
-	var counts counters
-	var late atomic.Int32
+
+	var (
+		counts counters
+		late   atomic.Int32
+	)
+
 	env := fakeEnv(&counts)
 
 	inner := env.Call
@@ -229,6 +246,7 @@ func checkNoLateCalls(t *testing.T, run runner) {
 		if ctx.Err() != nil {
 			late.Add(1)
 		}
+
 		return inner(ctx, name, args)
 	}
 

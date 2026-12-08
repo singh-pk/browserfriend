@@ -34,7 +34,7 @@ mise install
 |---|---|
 | `mise run test` | Vet and unit tests |
 | `mise run chrome` | Tests that drive a real headless Chrome |
-| `mise run lint` | go.mod tidy, gofumpt, unused code, staticcheck for every OS; must print nothing |
+| `mise run lint` | go.mod tidy, gofumpt, blank lines (wsl), unused code, staticcheck for every OS; must print nothing |
 | `mise run check` | Everything CI runs, plus the race detector |
 
 **Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
@@ -64,7 +64,7 @@ Packages outside `internal/` can be imported by other projects, so keep their ex
 
 - **Small and readable.** The least code that does the job, with one way to do each thing.
 - **Whole words in names.** A name says what the thing is: `timing`, not `tm`; `deadline`, not `dl`; `control`, not `ctl`. Short names are only Go's usual ones: `ctx`, `err`, `ok`, `i` and `j` for loop indexes, `t` and `b` in tests, one- or two-letter method receivers, and `x` and `y` for coordinates. Acronyms such as URL, ID, JSON and CDP are fine.
-- **Room to read.** A blank line separates the steps of a function: setting up, each loop or check that does its own job, and the result. Lines inside one step stay together.
+- **Room to read.** A blank line separates the steps of a function: setting up, each loop or check that does its own job, and the result. Lines inside one step stay together. [wsl](https://github.com/bombsimon/wsl) checks this in `mise run lint`; `wsl -fix ./...` adds the missing lines.
 - **Few dependencies.** A new one needs a strong reason; prefer the standard library and what `go.mod` already has.
 - **Documented.** Every exported name has a doc comment. Comments say why, briefly.
 - **Helpful errors.** Errors the agent sees are plain sentences that say what to do next.

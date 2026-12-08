@@ -10,6 +10,7 @@ import (
 // A session opens its tab where asked, and closing it twice closes the tab once.
 func TestSessionOpenAndClose(t *testing.T) {
 	t.Parallel()
+
 	if Background != 0 || Front != 1 || Window != 2 {
 		t.Fatal("Where values changed")
 	}
@@ -27,14 +28,17 @@ func TestSessionOpenAndClose(t *testing.T) {
 		}
 
 		create := fake.calls("Target.createTarget")
+
 		params := create[len(create)-1].Params
 		if params["background"] != test.background || params["newWindow"] != test.newWindow {
 			t.Errorf("where %d: create params %v", test.where, params)
 		}
 
 		before := len(fake.calls("Target.closeTarget"))
+
 		session.Close()
 		session.Close()
+
 		if count := len(fake.calls("Target.closeTarget")) - before; count != 1 {
 			t.Errorf("where %d: %d closeTarget for two Close calls", test.where, count)
 		}
@@ -48,6 +52,7 @@ func TestSessionClosesWithItsContext(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
+
 	session, err := Open(ctx, fake.address, Front, &Tabs{})
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +86,7 @@ func TestOpenFailureClosesConnection(t *testing.T) {
 
 	fake := newFake(t, nil)
 	fake.server.Close()
+
 	if _, err := Open(testContext(t), fake.address, Background, &Tabs{}); err == nil {
 		t.Error("opened a session on a closed server")
 	}

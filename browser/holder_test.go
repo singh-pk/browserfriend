@@ -28,16 +28,19 @@ func TestHolder(t *testing.T) {
 	}
 
 	lockTo(t, profile, os.Getpid()) // a live process, not started on the profile
+
 	if _, held := holder(profile); held != noHolder {
 		t.Errorf("a pid given to another program: %v", held)
 	}
 
 	lockLink(t, profile, "old-host-name-"+strconv.Itoa(holding.Process.Pid))
+
 	if pid, held := holder(profile); held != ourHolder || pid != holding.Process.Pid {
 		t.Errorf("a lock naming the computer's old host name, held by the live browser here: %d %v", pid, held)
 	}
 
 	lockTo(t, profile, 2147483646)
+
 	if _, held := holder(profile); held != noHolder {
 		t.Errorf("a process that is gone: %v", held)
 	}
@@ -50,11 +53,13 @@ func TestHolderLockfile(t *testing.T) {
 
 	profile := t.TempDir()
 	os.WriteFile(filepath.Join(profile, "lockfile"), nil, 0o600)
+
 	if _, held := holder(profile); held != noHolder || exists(filepath.Join(profile, "lockfile")) {
 		t.Errorf("a stale lockfile: %v", held)
 	}
 
 	holdLockfile(t, profile)
+
 	if pid, held := holder(profile); held != unknownHolder || pid != 0 {
 		t.Errorf("a held lockfile: %d %v", pid, held)
 	}
@@ -68,7 +73,9 @@ func TestHolderLookupFails(t *testing.T) {
 
 	profile := t.TempDir()
 	lockTo(t, profile, os.Getpid())
+
 	failing := func(int) ([]string, bool, error) { return nil, false, errors.New("ps: not found") }
+
 	pid, held := holderWith(profile, failing)
 	if held != unknownHolder || pid != 0 {
 		t.Fatalf("lookup failed: pid %d state %v", pid, held)
@@ -77,6 +84,7 @@ func TestHolderLookupFails(t *testing.T) {
 	if action := DecidePort(PortState{Locked: held == unknownHolder, OursAlive: held == ourHolder}); action != Refuse {
 		t.Errorf("decided %v, want Refuse", action)
 	}
+
 	if action := DecidePort(PortState{Busy: true, Locked: true}); action != Refuse {
 		t.Errorf("busy port, unknown holder: %v", action)
 	}
@@ -86,15 +94,18 @@ func TestHolderLookupFails(t *testing.T) {
 // arguments may be unreadable) is not the browser: the profile is free and the browser launches.
 func TestHolderReusedBySystemProcess(t *testing.T) {
 	t.Parallel()
+
 	if runtime.GOOS == "windows" || os.Getuid() == 0 {
 		t.Skip("needs a process of another user")
 	}
 
 	config := quietConfig(t)
 	lockTo(t, config.ProfileDir, 1)
+
 	if pid, held := holder(config.ProfileDir); held != noHolder || pid != 0 {
 		t.Errorf("pid 1 taken for the holder: %d %v", pid, held)
 	}
+
 	if state := probePort(config); DecidePort(state) != Launch {
 		t.Errorf("decided %v on %+v, want Launch", DecidePort(state), state)
 	}
@@ -149,6 +160,7 @@ func TestOwnsProfile(t *testing.T) {
 
 func TestIsHelper(t *testing.T) {
 	t.Parallel()
+
 	for _, test := range []struct {
 		args []string
 		want bool
@@ -204,9 +216,11 @@ func TestHelpersOn(t *testing.T) {
 	helper := fakeProcess(t, profile, "--type=renderer")
 	fakeProcess(t, profile+" 2", "--type=renderer")
 	waiting(t, ":", "--type=renderer", "--user-data-dir="+profile+"/inner")
+
 	if got := helpersOn(profile); !slices.Equal(got, []int{helper.Process.Pid}) {
 		t.Fatalf("helpers on the profile: %v, want only %d", got, helper.Process.Pid)
 	}
+
 	if browserOn(profile) || exited(0, profile) {
 		t.Error("a helper alone counts as the browser, or as nothing")
 	}
@@ -215,6 +229,7 @@ func TestHelpersOn(t *testing.T) {
 	if !browserOn(profile) || exited(browser.Process.Pid, profile) {
 		t.Error("the browser on the profile was not seen")
 	}
+
 	if !exited(0, t.TempDir()) || !exited(2147483646, t.TempDir()) {
 		t.Error("a profile with no process on it")
 	}
@@ -231,15 +246,18 @@ func TestEndHelpers(t *testing.T) {
 	}
 
 	helper := fakeProcess(t, config.ProfileDir, "--type=renderer")
+
 	browser := fakeProcess(t, config.ProfileDir)
 	if err := endHelpers(config); err != nil || !alive(t, helper.Process.Pid) {
 		t.Fatalf("with the browser on the profile: %v", err)
 	}
 
 	browser.Process.Kill()
+
 	if !waitFor(2*time.Second, func() bool { return !browserOn(config.ProfileDir) }) {
 		t.Fatal("the browser did not end")
 	}
+
 	if err := endHelpers(config); err != nil || alive(t, helper.Process.Pid) {
 		t.Errorf("left helper: %v", err)
 	}

@@ -71,24 +71,29 @@ type Driver struct {
 // little off centre, as a hand would land.
 func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64, error) {
 	covered := 0
+
 	for try := 0; try < 24; try++ {
 		var box []float64
 		if err := d.Tab.Eval(ctx, rectJS, &box); err != nil {
 			return 0, 0, err
 		}
+
 		if len(box) < 6 {
 			return 0, 0, fmt.Errorf("the element went away")
 		}
 
 		x, y, width, height, viewWidth, viewHeight := box[0], box[1], box[2], box[3], box[4], box[5]
+
 		centerY := y + height/2
 		if centerY > viewHeight*0.15 && centerY < viewHeight*0.85 || y >= 0 && y+height <= viewHeight && height > 0 {
 			pointX, pointY := land(x, y, width, height, salt)
+
 			var hit bool
 			if covered < 3 && d.Tab.Eval(ctx, js("hit", pointX, pointY), &hit) == nil && !hit {
 				// Something is drawn over it (a cookie banner, a sticky bar): move it towards the
 				// other end of the window.
 				covered++
+
 				dy := centerY - viewHeight*0.3
 				if centerY < viewHeight/2 {
 					dy = centerY - viewHeight*0.7
@@ -97,9 +102,11 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 				if err := d.Tab.Wheel(ctx, max(-700, min(700, dy))); err != nil {
 					return 0, 0, err
 				}
+
 				if err := d.Tab.ScrollEnd(ctx); err != nil {
 					return 0, 0, err
 				}
+
 				continue
 			}
 
@@ -130,6 +137,7 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 // document no longer has it.
 func (d Driver) ClickRef(ctx context.Context, ref string) (bool, error) {
 	rect := js("refRect", ref)
+
 	var box []float64
 	if err := d.Tab.Eval(ctx, rect, &box); err != nil || len(box) < 6 {
 		return false, err

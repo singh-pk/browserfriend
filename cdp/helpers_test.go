@@ -102,6 +102,7 @@ func (f *fakeChrome) serve(socket *websocket.Conn) {
 		if handle != nil {
 			response, ok = handle(message)
 		}
+
 		if !ok {
 			response = defaultReply(message)
 		}
@@ -134,6 +135,7 @@ func (f *fakeChrome) answer(message fakeMessage, response reply) {
 	}
 
 	f.send(out)
+
 	if response.after != nil {
 		response.after()
 	}
@@ -163,11 +165,13 @@ func evaluated(value any) reply {
 
 func (f *fakeChrome) send(value any) {
 	encoded, _ := json.Marshal(value)
+
 	f.mutex.Lock()
 	connection := f.connection
 	f.mutex.Unlock()
 	f.writeMu.Lock()
 	defer f.writeMu.Unlock()
+
 	websocket.Message.Send(connection, string(encoded))
 }
 
@@ -179,6 +183,7 @@ func (f *fakeChrome) event(session, method string, params any) {
 func (f *fakeChrome) close() {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
+
 	f.connection.Close()
 }
 
@@ -238,6 +243,7 @@ func (f *fakeChrome) waitFor(method string, count int) []fakeMessage {
 // waitForConnection makes sure the server side has the connection (Connect returns before serve runs).
 func (f *fakeChrome) waitForConnection(t *testing.T, browser *Browser) {
 	t.Helper()
+
 	if err := browser.Call(testContext(t), "Test.hello", nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +253,9 @@ func (f *fakeChrome) waitForConnection(t *testing.T, browser *Browser) {
 // with the person's own tab USER. gone closes a tab as the person would, by hand.
 func pageWorld(t *testing.T) (fake *fakeChrome, gone func(id string)) {
 	t.Helper()
+
 	var mutex sync.Mutex
+
 	created, open := 0, map[string]bool{}
 	fake = newFake(t, func(message fakeMessage) (reply, bool) {
 		mutex.Lock()
@@ -258,6 +266,7 @@ func pageWorld(t *testing.T) (fake *fakeChrome, gone func(id string)) {
 			created++
 			id := fmt.Sprintf("T%d", created)
 			open[id] = true
+
 			return reply{result: map[string]any{"targetId": id}}, true
 		case "Target.attachToTarget":
 			return reply{result: map[string]any{"sessionId": "S" + message.Params["targetId"].(string)}}, true
@@ -269,8 +278,10 @@ func pageWorld(t *testing.T) (fake *fakeChrome, gone func(id string)) {
 			for id := range open {
 				targetInfos = append(targetInfos, map[string]any{"targetId": id, "type": "page"})
 			}
+
 			return reply{result: map[string]any{"targetInfos": targetInfos}}, true
 		}
+
 		return reply{}, false
 	})
 
@@ -291,6 +302,7 @@ func connect(t *testing.T, fake *fakeChrome) *Browser {
 
 func connectWith(t *testing.T, fake *fakeChrome, tabs *Tabs) *Browser {
 	t.Helper()
+
 	browser, err := Connect(context.Background(), fake.address, tabs)
 	if err != nil {
 		t.Fatal(err)
@@ -309,6 +321,7 @@ func newTab(t *testing.T, fake *fakeChrome) (*Browser, *Tab) {
 	t.Helper()
 	browser := connect(t, fake)
 	browser.SetTiming(fast)
+
 	tab, err := browser.NewTab(context.Background(), true)
 	if err != nil {
 		t.Fatal(err)
@@ -320,8 +333,10 @@ func newTab(t *testing.T, fake *fakeChrome) (*Browser, *Tab) {
 // testContext is a context that ends 5 s from now or with the test.
 func testContext(t *testing.T) context.Context {
 	t.Helper()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(cancel)
+
 	return ctx
 }
 
@@ -349,6 +364,7 @@ func findChrome() string {
 // which imports this package.)
 func headless(t *testing.T) *Browser {
 	t.Helper()
+
 	if os.Getenv("BF_CDP_TEST") != "1" {
 		t.Skip("set BF_CDP_TEST=1 to run against a throwaway headless Chrome")
 	}
@@ -362,6 +378,7 @@ func headless(t *testing.T) *Browser {
 	// nothing polls.
 	profile := t.TempDir()
 	command := exec.Command(executable, "--headless=new", "--remote-debugging-port=0", "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "about:blank")
+
 	stderr, err := command.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -372,6 +389,7 @@ func headless(t *testing.T) *Browser {
 	}
 
 	ready := make(chan string, 1)
+
 	go func() {
 		scanner := bufio.NewScanner(stderr)
 		for scanner.Scan() {
@@ -407,6 +425,7 @@ func chromeTab(t *testing.T) (*Browser, *Tab, context.Context) {
 	browser := headless(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
+
 	tab, err := browser.NewTab(ctx, false)
 	if err != nil {
 		t.Fatal(err)

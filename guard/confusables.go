@@ -38,6 +38,7 @@ type folded struct {
 
 func fold(original string) folded {
 	quick := true
+
 	for _, r := range original {
 		if r >= 0x80 {
 			if _, ok := lookalike[r]; ok || unicode.Is(unicode.Mn, r) {
@@ -46,35 +47,43 @@ func fold(original string) folded {
 			}
 		}
 	}
+
 	if quick {
 		return folded{text: original}
 	}
 
 	var builder strings.Builder
+
 	offsets := make([]int, 0, len(original)+1)
 	emit := func(piece string, at int) {
 		builder.WriteString(piece)
+
 		for range len(piece) {
 			offsets = append(offsets, at)
 		}
 	}
+
 	var out folded
+
 	i := 0
 	for i < len(original) {
 		r, size := utf8.DecodeRuneInString(original[i:])
 		if !wordRune(r) {
 			emit(original[i:i+size], i)
 			i += size
+
 			continue
 		}
 
 		j := i
 		hasASCII, hasMapped, allMapped, otherScript, wideWord, hasMark := false, false, true, false, false, false
+
 		for j < len(original) {
 			r, size := utf8.DecodeRuneInString(original[j:])
 			if !wordRune(r) {
 				break
 			}
+
 			switch _, ok := lookalike[r]; {
 			case r < 0x80:
 				if unicode.IsLetter(r) {
@@ -89,16 +98,20 @@ func fold(original string) folded {
 			case unicode.IsLetter(r):
 				allMapped = false
 			}
+
 			j += size
 		}
+
 		word := original[i:j]
 
 		// Fold a word made of ASCII and lookalikes, or a Latin word broken up by combining marks ("i̇gnore").
 		if !(hasMapped && allMapped) && !(hasMark && hasASCII) {
 			emit(word, i)
 			i = j
+
 			continue
 		}
+
 		if hasMapped && (hasASCII && otherScript || wideWord) {
 			out.disguised = append(out.disguised, word)
 		}
@@ -112,13 +125,16 @@ func fold(original string) folded {
 			default:
 				emit(original[k:k+size], k)
 			}
+
 			k += size
 		}
+
 		i = j
 	}
 
 	offsets = append(offsets, len(original))
 	out.text, out.offsets = builder.String(), offsets
+
 	return out
 }
 
@@ -127,5 +143,6 @@ func (f folded) back(span [2]int) [2]int {
 	if f.offsets == nil {
 		return span
 	}
+
 	return [2]int{f.offsets[span[0]], f.offsets[span[1]]}
 }

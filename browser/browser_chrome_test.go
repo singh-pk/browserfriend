@@ -27,6 +27,7 @@ func TestBusyPortInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
+
 	taken := listener.Addr().(*net.TCPAddr).Port
 	settings, profile := testSession(t, taken)
 
@@ -34,10 +35,12 @@ func TestBusyPortInChrome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	moved := settings.config().Port
 	if moved == taken || !strings.Contains(webSocket, ":"+strconv.Itoa(moved)+"/") || !browser.Owned(settings.config()) {
 		t.Fatalf("not moved off the taken port %d: now %d, ws %s", taken, moved, webSocket)
 	}
+
 	if connection, err := net.Dial("tcp", listener.Addr().String()); err != nil {
 		t.Fatal("the other program lost its port")
 	} else {
@@ -54,10 +57,12 @@ func TestBusyPortInChrome(t *testing.T) {
 	if err := syscall.Kill(first, syscall.SIGSTOP); err != nil {
 		t.Fatal(err)
 	}
+
 	fresh, err := browser.Ensure(settings.config())
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if fresh == webSocket || settings.config().Port != moved || lockPID(profile) == first || alive(first) && strings.Contains(commandLine(first), profile) {
 		t.Fatalf("hung browser not replaced: ws %s (was %s), port %d, pid %d (was %d)", fresh, webSocket, settings.config().Port, lockPID(profile), first)
 	}
@@ -66,16 +71,20 @@ func TestBusyPortInChrome(t *testing.T) {
 	if err := browser.Close(settings.config()); err != nil {
 		t.Fatal(err)
 	}
+
 	theirs := browsertest.Throwaway(t)
 	parsed, _ := url.Parse(theirs)
 	theirPort, _ := strconv.Atoi(parsed.Port())
 	settings.setPort(theirPort)
+
 	if _, err := browser.Ensure(settings.config()); err != nil {
 		t.Fatal(err)
 	}
+
 	if settings.config().Port == theirPort || !browser.Owned(settings.config()) {
 		t.Fatalf("not moved off the person's Chrome: port %d", settings.config().Port)
 	}
+
 	if !answers(theirPort) {
 		t.Fatal("the person's Chrome was closed")
 	}

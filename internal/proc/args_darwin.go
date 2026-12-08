@@ -39,12 +39,15 @@ var system = darwin{
 // then checks argument by argument.
 func candidates(directory string) []int {
 	output, _ := exec.Command("/usr/bin/pgrep", "-f", regexp.QuoteMeta(directory)).Output()
+
 	var pids []int
+
 	for _, field := range strings.Fields(string(output)) {
 		if pid, err := strconv.Atoi(field); err == nil {
 			pids = append(pids, pid)
 		}
 	}
+
 	return pids
 }
 
@@ -59,13 +62,16 @@ func (d darwin) args(pid int) ([]string, bool, error) {
 		if again, againErr := d.state(pid); againErr == nil && !again.alive {
 			return nil, false, nil // it ended in between
 		}
+
 		if status.uid != d.uid {
 			return nil, true, nil // another user's process (a system daemon): never this user's browser
 		}
+
 		return nil, false, err
 	}
 
 	args, err := parseProcessArguments(raw)
+
 	return args, err == nil, err
 }
 
@@ -78,12 +84,14 @@ type processState struct {
 // state asks ps whether pid is running and not a zombie, and whose it is.
 func (d darwin) state(pid int) (processState, error) {
 	output, err := d.ps(pid)
+
 	fields := strings.Fields(string(output))
 	if len(fields) == 0 {
 		var exitError *exec.ExitError
 		if err == nil || errors.As(err, &exitError) {
 			return processState{}, nil // ps found no such process
 		}
+
 		return processState{}, err
 	}
 
@@ -96,10 +104,12 @@ func (d darwin) state(pid int) (processState, error) {
 	if len(fields) < 2 {
 		return processState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, output)
 	}
+
 	uid, err := strconv.Atoi(fields[1])
 	if err != nil {
 		return processState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, output)
 	}
+
 	return processState{alive: true, uid: uid}, nil
 }
 
@@ -112,10 +122,12 @@ func parseProcessArguments(raw []byte) ([]string, error) {
 
 	count := int(binary.LittleEndian.Uint32(raw[:4]))
 	rest := raw[4:]
+
 	pathEnd := bytes.IndexByte(rest, 0)
 	if pathEnd < 0 {
 		return nil, errors.New("unreadable process arguments")
 	}
+
 	rest = rest[pathEnd:]
 	for len(rest) > 0 && rest[0] == 0 {
 		rest = rest[1:]
@@ -127,8 +139,10 @@ func parseProcessArguments(raw []byte) ([]string, error) {
 		if end < 0 {
 			return nil, errors.New("unreadable process arguments")
 		}
+
 		args = append(args, string(rest[:end]))
 		rest = rest[end+1:]
 	}
+
 	return args, nil
 }

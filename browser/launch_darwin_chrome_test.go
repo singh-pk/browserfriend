@@ -25,6 +25,7 @@ func frontApp() (serial, name string) {
 
 	serial = strings.TrimSpace(string(output))
 	info, _ := exec.Command("lsappinfo", "info", "-only", "name", serial).Output()
+
 	return serial, strings.SplitN(strings.TrimSpace(string(info)), "\n", 2)[0]
 }
 
@@ -36,6 +37,7 @@ func watchFront(start string, stop <-chan struct{}) <-chan []string {
 
 	go func() {
 		var took []string
+
 		for {
 			select {
 			case <-stop:
@@ -56,6 +58,7 @@ func watchFront(start string, stop <-chan struct{}) <-chan []string {
 // until checks condition until it holds, for at most 15 s (each check takes a moment by itself).
 func until(t *testing.T, what string, condition func() bool) {
 	t.Helper()
+
 	for deadline := time.Now().Add(15 * time.Second); !condition(); {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
@@ -90,16 +93,21 @@ func TestNeverTakesFocus(t *testing.T) {
 	if front == "" {
 		t.Skip("lsappinfo could not say which app is active")
 	}
+
 	stop := make(chan struct{})
+
 	took := watchFront(front, stop)
 	defer func() {
 		close(stop)
+
 		if apps := <-took; len(apps) > 0 {
 			t.Errorf("became the active app while %s was in front: %v", name, apps)
 		}
 	}()
+
 	still := func(step string) {
 		t.Helper()
+
 		if serial, now := frontApp(); serial != front {
 			t.Errorf("%s made %s the active app (was %s)", step, now, name)
 		}
@@ -109,10 +117,12 @@ func TestNeverTakesFocus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	still("launching the browser")
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+
 	connection, err := cdp.Connect(ctx, webSocket, &cdp.Tabs{})
 	if err != nil {
 		t.Fatal(err)
@@ -120,20 +130,24 @@ func TestNeverTakesFocus(t *testing.T) {
 	defer connection.Close()
 
 	pages := func() int { return len(must(browsertest.Pages(webSocket))) }
+
 	tab, err := connection.NewPage(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	until(t, "the first page", func() bool { return pages() == 1 })
 	still("opening a tab with no window open")
 
 	if _, err := connection.NewPage(ctx); err != nil {
 		t.Fatal(err)
 	}
+
 	until(t, "the second page", func() bool { return pages() == 2 })
 	still("opening a second page (its own window)")
 
 	connection.SetTiming(cdp.Timing{Pace: 0, InputAckMs: 8000})
+
 	for _, page := range []string{
 		`<button onclick="window.open('about:blank','p','popup,width=300,height=300')" style="width:400px;height:400px">x</button>`,
 		`<a href="about:blank" target="_blank" style="display:block;width:400px;height:400px">x</a>`,
@@ -141,10 +155,13 @@ func TestNeverTakesFocus(t *testing.T) {
 		if err := tab.Navigate(ctx, "data:text/html,"+page); err != nil {
 			t.Fatal(err)
 		}
+
 		before := pages()
+
 		if err := tab.Click(ctx, 100, 100); err != nil {
 			t.Fatal(err)
 		}
+
 		until(t, "the page the click opens", func() bool { return pages() == before+1 })
 		still("a click that opens " + page[:10])
 	}
@@ -153,6 +170,7 @@ func TestNeverTakesFocus(t *testing.T) {
 	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); {
 		frontApp()
 	}
+
 	still("the moments after")
 }
 
@@ -160,5 +178,6 @@ func must[T any](value T, err error) T {
 	if err != nil {
 		panic(err)
 	}
+
 	return value
 }

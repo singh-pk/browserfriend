@@ -21,6 +21,7 @@ import (
 // Require skips the test unless BF_CDP_TEST=1: it drives a real Chrome.
 func Require(t testing.TB) {
 	t.Helper()
+
 	if os.Getenv("BF_CDP_TEST") != "1" {
 		t.Skip("set BF_CDP_TEST=1 to run against a throwaway headless Chrome")
 	}
@@ -35,6 +36,7 @@ func Chrome(t testing.TB) string {
 	if executable == "" {
 		executable = browser.Find(browser.Config{})
 	}
+
 	if executable == "" {
 		t.Skip("no Chrome found")
 	}
@@ -59,6 +61,7 @@ func Throwaway(t testing.TB) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := proctest.Start(t, command, profile); err != nil {
 		t.Fatal(err)
 	}
@@ -76,12 +79,14 @@ func Throwaway(t testing.TB) string {
 // Chrome is installed.
 func FakeBrowser(t testing.TB) string {
 	t.Helper()
+
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script stands in for the browser")
 	}
 
 	executable := Chrome(t)
 	path := filepath.Join(t.TempDir(), "chrome")
+
 	script := "#!/bin/sh\nexec " + strconv.Quote(executable) + " --headless=new \"$@\"\n"
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -107,6 +112,7 @@ func Pages(webSocket string) (map[string]string, error) {
 	}
 
 	pages := map[string]string{}
+
 	for _, target := range targets {
 		if target.Type == "page" {
 			pages[string(target.ID)] = target.URL

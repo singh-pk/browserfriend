@@ -41,6 +41,7 @@ func (s *session) config() browser.Config {
 
 	config := s.base
 	config.Port = s.port
+
 	return config
 }
 
@@ -67,11 +68,14 @@ func testSession(t *testing.T, port int) (*session, string) {
 	}
 
 	profile := settings.base.ProfileDir
+
 	t.Cleanup(func() {
 		browser.Close(settings.config())
+
 		if pid := lockPID(profile); pid > 0 && strings.Contains(commandLine(pid), profile) { // still there: the test's own browser
 			syscall.Kill(pid, syscall.SIGKILL)
 		}
+
 		proctest.Gone(t, profile) // after a kill, the helpers end a moment later
 	})
 
@@ -86,6 +90,7 @@ func lockPID(profile string) int {
 	}
 
 	pid, _ := strconv.Atoi(target[strings.LastIndex(target, "-")+1:])
+
 	return pid
 }
 
@@ -97,6 +102,7 @@ func commandLine(pid int) string {
 	}
 
 	output, _ := exec.Command("/bin/ps", "-ww", "-o", "args=", "-p", strconv.Itoa(pid)).Output()
+
 	return string(output)
 }
 
@@ -116,16 +122,19 @@ func freePort(t *testing.T) int {
 	}
 
 	t.Fatal("no free port in 20000-29999")
+
 	return 0
 }
 
 // answers reports whether a browser's debugging endpoint answers on port.
 func answers(port int) bool {
 	client := http.Client{Timeout: 2 * time.Second}
+
 	response, err := client.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/json/version")
 	if err != nil {
 		return false
 	}
+
 	response.Body.Close()
 
 	return response.StatusCode == 200
@@ -144,5 +153,6 @@ func inUse(profile string) bool {
 func webSocketPort(webSocket string) int {
 	parsed, _ := url.Parse(webSocket)
 	port, _ := strconv.Atoi(parsed.Port())
+
 	return port
 }

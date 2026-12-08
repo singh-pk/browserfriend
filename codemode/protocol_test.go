@@ -13,6 +13,7 @@ import (
 // short or garbled.
 func TestLines(t *testing.T) {
 	t.Parallel()
+
 	long := strings.Repeat("x", 200<<10) // past the reader's 64 KB buffer
 	reader := newLines(strings.NewReader(`{"op":"call","id":7,"name":"echo","args":{"a":1}}`+"\n"+`{"op":"done","text":"`+long+`"}`+"\n"), 0)
 
@@ -42,10 +43,14 @@ func TestLines(t *testing.T) {
 // sender writes each message whole on its own line, even from many goroutines at once.
 func TestSender(t *testing.T) {
 	t.Parallel()
+
 	pipeReader, pipeWriter := io.Pipe()
 	out := &sender{writer: pipeWriter}
+
 	const messages = 50
+
 	text := strings.Repeat("y", 100<<10)
+
 	var waitGroup sync.WaitGroup
 
 	for i := range messages {
@@ -60,14 +65,17 @@ func TestSender(t *testing.T) {
 
 	reader := newLines(pipeReader, 0)
 	seen := map[int64]bool{}
+
 	for {
 		received, err := reader.next()
 		if err == io.EOF {
 			break
 		}
+
 		if err != nil || received.Text != text || seen[received.ID] {
 			t.Fatalf("message %d: %v", received.ID, err)
 		}
+
 		seen[received.ID] = true
 	}
 

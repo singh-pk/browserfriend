@@ -51,8 +51,10 @@ func openInBackground(runOpen func(args []string) ([]byte, error), bundle string
 	waitFor(wait, func() bool {
 		stderr, _ := os.ReadFile(file)
 		webSocket = devToolsURLIn(stderr)
+
 		return webSocket != ""
 	})
+
 	if webSocket == "" {
 		return "", fmt.Sprintf("Browser started but its debugging port did not answer within %d seconds (its messages are in %s).", int(wait/time.Second), file)
 	}

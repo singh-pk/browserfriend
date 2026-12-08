@@ -12,8 +12,10 @@ import (
 // same arguments, whatever they hold, and On's first pass lists the process.
 func TestArgsWindows(t *testing.T) {
 	t.Parallel()
+
 	want := []string{`--user-data-dir=C:\p\acct 2`, `say "hi"`, `ends in \`, `a\\"b`, "", "ünïcödé ✓"}
 	pid := stand(t, want...)
+
 	args, alive, err := Args(pid)
 	if err != nil || !alive || len(args) == 0 || !slices.Equal(args[1:], want) {
 		t.Errorf("Args = %q %v %v, want %q after the program", args, alive, err, want)
@@ -29,6 +31,7 @@ func TestArgsWindows(t *testing.T) {
 func TestArgsWindowsEnded(t *testing.T) {
 	t.Parallel()
 	pid := stand(t, "--user-data-dir=ended")
+
 	handle, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
 	if err != nil {
 		t.Fatal(err)
@@ -39,9 +42,11 @@ func TestArgsWindowsEnded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if err := process.Kill(); err != nil {
 		t.Fatal(err)
 	}
+
 	if event, err := windows.WaitForSingleObject(handle, 10_000); err != nil || event != windows.WAIT_OBJECT_0 {
 		t.Fatalf("the process did not end: %v %v", event, err)
 	}

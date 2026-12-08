@@ -20,17 +20,21 @@ func TestClose(t *testing.T) {
 	if err := Close(config); err == nil || fake.called("Browser.close") {
 		t.Fatalf("closed a browser it did not open: %v", err)
 	}
+
 	if !IsRunning(config).Running {
 		t.Fatal("the other browser stopped")
 	}
 
 	recordSession(config, fake.webSocket)
+
 	if err := Close(config); err != nil {
 		t.Fatal(err)
 	}
+
 	if !fake.called("Browser.close") || IsRunning(config).Running {
 		t.Fatal("own browser not closed")
 	}
+
 	if err := Close(config); err != nil {
 		t.Errorf("an already closed browser: %v", err)
 	}
@@ -42,6 +46,7 @@ func TestCloseRefusesAnother(t *testing.T) {
 	t.Parallel()
 
 	fake := newFakeBrowser(t)
+
 	config := fake.config(temporaryConfig(t))
 	if err := Close(config); err == nil || !strings.HasPrefix(err.Error(), "the browser on "+URL(config)+" is not the test browser") || fake.closed.Load() {
 		t.Errorf("close of another browser: %v", err)
@@ -49,6 +54,7 @@ func TestCloseRefusesAnother(t *testing.T) {
 
 	recordSession(config, fake.webSocket)
 	fake.set(func() { fake.webSocket = "" })
+
 	if err := Close(config); err == nil || !strings.Contains(err.Error(), "is not the test browser") || fake.called("Browser.close") {
 		t.Errorf("close of a browser with no debugging address: %v", err)
 	}
@@ -87,6 +93,7 @@ func TestCloseStopsAHungBrowser(t *testing.T) {
 	t.Parallel()
 
 	config := quietConfig(t)
+
 	hung := fakeHolder(t, config.ProfileDir)
 	if err := Close(config); err != nil {
 		t.Fatal(err)
@@ -95,6 +102,7 @@ func TestCloseStopsAHungBrowser(t *testing.T) {
 	if !waitFor(2*time.Second, func() bool { return !alive(t, hung.Process.Pid) }) {
 		t.Error("the hung browser still runs")
 	}
+
 	if _, held := holder(config.ProfileDir); held != noHolder {
 		t.Error("the profile is still held")
 	}
@@ -109,6 +117,7 @@ func TestCloseStopsAHungBrowserAfterARename(t *testing.T) {
 	hung := fakeProcess(t, config.ProfileDir)
 	helper := fakeProcess(t, config.ProfileDir, "--type=renderer")
 	lockLink(t, config.ProfileDir, "old-host-name-"+strconv.Itoa(hung.Process.Pid))
+
 	if err := Close(config); err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +139,7 @@ func TestCloseEndsOneThatWillNotClose(t *testing.T) {
 		fake.set(func() { fake.hung = true })
 		config := fake.config(temporaryConfig(t))
 		recordSession(config, fake.webSocket)
+
 		holding := fakeHolder(t, config.ProfileDir)
 		if err := Close(config); err != nil {
 			t.Fatal(err)
@@ -138,6 +148,7 @@ func TestCloseEndsOneThatWillNotClose(t *testing.T) {
 		if !fake.called("Browser.close") {
 			t.Error("not asked to close first")
 		}
+
 		if alive(t, holding.Process.Pid) {
 			t.Error("the browser still runs")
 		}
@@ -165,6 +176,7 @@ func TestCloseEndsLeftHelpers(t *testing.T) {
 	config := quietConfig(t)
 	helper := fakeProcess(t, config.ProfileDir, "--type=renderer")
 	other := fakeProcess(t, config.ProfileDir+" 2", "--type=renderer")
+
 	inner := waiting(t, ":", "--type=renderer", "--user-data-dir="+config.ProfileDir+"/inner")
 	if err := Close(config); err != nil {
 		t.Fatal(err)
@@ -173,9 +185,11 @@ func TestCloseEndsLeftHelpers(t *testing.T) {
 	if alive(t, helper.Process.Pid) {
 		t.Error("the left helper still runs")
 	}
+
 	if !alive(t, other.Process.Pid) {
 		t.Error("a helper on another profile was ended")
 	}
+
 	if !alive(t, inner.Process.Pid) {
 		t.Error("a helper on a profile inside this folder was ended")
 	}
@@ -187,6 +201,7 @@ func TestCloseLeavesAStartingBrowser(t *testing.T) {
 
 	config := quietConfig(t)
 	starting := fakeProcess(t, config.ProfileDir)
+
 	zygote := fakeProcess(t, config.ProfileDir, "--type=zygote")
 	if err := Close(config); err != nil {
 		t.Fatal(err)
@@ -206,6 +221,7 @@ func TestCloseRefusesAnUncheckableHolder(t *testing.T) {
 	other := waiting(t, ":")
 	helper := fakeProcess(t, config.ProfileDir, "--type=renderer")
 	lockTo(t, config.ProfileDir, other.Process.Pid)
+
 	if err := Close(config); err == nil || !strings.Contains(err.Error(), "does not answer") {
 		t.Fatalf("got %v", err)
 	}
@@ -222,6 +238,7 @@ func TestCloseWithAProfileLock(t *testing.T) {
 	t.Parallel()
 
 	const refused = "the test browser does not answer: quit it and try again"
+
 	for _, test := range []struct {
 		name   string
 		lock   func(t *testing.T, profile string)
@@ -237,6 +254,7 @@ func TestCloseWithAProfileLock(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+
 			if runtime.GOOS == "windows" && strings.Contains(test.name, "a lock ") {
 				t.Skip("Chrome on Windows holds a lockfile, not a SingletonLock link")
 			}

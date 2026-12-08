@@ -12,6 +12,7 @@ import (
 // further.
 func TestResultJSON(t *testing.T) {
 	t.Parallel()
+
 	env := fakeEnv(&counters{})
 	limits := testLimits
 	limits.Result = 1 << 20
@@ -47,7 +48,9 @@ func TestResultJSON(t *testing.T) {
 // more is refused, whatever the value holds.
 func TestResultLimitExact(t *testing.T) {
 	t.Parallel()
+
 	env := fakeEnv(&counters{})
+
 	for _, value := range []string{
 		`"x".repeat(998)`,
 		`["x".repeat(500), "y".repeat(490)]`,
@@ -58,12 +61,14 @@ func TestResultLimitExact(t *testing.T) {
 		`[{toJSON() { return "longer than it looks" }}]`,
 	} {
 		code := "return " + value
+
 		full, err := runCode(t, code)
 		if err != nil {
 			t.Fatalf("%s: %v", value, err)
 		}
 
 		limits := testLimits
+
 		limits.Result = len(full)
 		if out, err := Run(context.Background(), env, limits, code); err != nil || string(out) != full {
 			t.Errorf("%s at its own size (%d): %s, %v", value, len(full), out, err)
@@ -79,9 +84,11 @@ func TestResultLimitExact(t *testing.T) {
 // A value too big is refused as soon as it passes the limit, without writing the rest.
 func TestResultTooBigStopsEarly(t *testing.T) {
 	t.Parallel()
+
 	limits := testLimits
 	limits.Time = time.Minute
 	start := time.Now()
+
 	_, err := Run(context.Background(), fakeEnv(&counters{}), limits, `return new Array(5e6).fill("x")`)
 	if err == nil || !strings.Contains(err.Error(), "over the 1 KB limit") {
 		t.Errorf("huge result: %v", err)
@@ -93,8 +100,10 @@ func TestResultTooBigStopsEarly(t *testing.T) {
 // Writing the result stops at the time limit too.
 func TestResultStopsAtTheTimeLimit(t *testing.T) {
 	t.Parallel()
+
 	limits := testLimits
 	limits.Time = 200 * time.Millisecond
+
 	_, err := Run(context.Background(), fakeEnv(&counters{}), limits, `return {toJSON() { while (true) {} }}`)
 	if err == nil || !strings.Contains(err.Error(), "ran out of time (200ms)") {
 		t.Errorf("stuck toJSON: %v", err)
@@ -104,6 +113,7 @@ func TestResultStopsAtTheTimeLimit(t *testing.T) {
 // Arguments go to a function as their JSON, within the same depth limit.
 func TestArgsJSON(t *testing.T) {
 	t.Parallel()
+
 	for code, want := range map[string]string{
 		`return rf.echo({a: undefined, b: [undefined], d: new Date(0)})`: `{"b":[null],"d":"1970-01-01T00:00:00.000Z"}`,
 		`return rf.echo({t: {toJSON() { return 1 }}})`:                   `{"t":1}`,

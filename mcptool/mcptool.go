@@ -7,7 +7,6 @@ package mcptool
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -65,14 +64,6 @@ func New(config Config) *Tool {
 	return &Tool{config: config, functions: map[string]*function{}}
 }
 
-// failure is an error whose message is shown as it is.
-type failure string
-
-func (f failure) Error() string { return string(f) }
-
-// Shown is an error whose message the model reads as it is, with no "Error: " before it.
-func Shown(message string) error { return failure(message) }
-
 // ok is data as compact JSON (the model reads every byte), or a string as its own text.
 func ok(data any) *mcp.CallToolResult {
 	text, isString := data.(string)
@@ -90,8 +81,10 @@ func fail(message string) *mcp.CallToolResult {
 // compactJSON is value as compact JSON, without the HTML escaping JSON.stringify doesn't do either.
 func compactJSON(value any) string {
 	var builder strings.Builder
+
 	encoder := json.NewEncoder(&builder)
 	encoder.SetEscapeHTML(false)
+
 	if err := encoder.Encode(value); err != nil {
 		panic(err)
 	}
@@ -99,8 +92,8 @@ func compactJSON(value any) string {
 	return strings.TrimSuffix(builder.String(), "\n")
 }
 
-// Text is a result's first text.
-func Text(result *mcp.CallToolResult) string {
+// text is a result's first text.
+func text(result *mcp.CallToolResult) string {
 	if result != nil && len(result.Content) > 0 {
 		if content, ok := result.Content[0].(*mcp.TextContent); ok {
 			return content.Text
@@ -110,7 +103,8 @@ func Text(result *mcp.CallToolResult) string {
 	return ""
 }
 
-// Add registers a function. Its arguments decode into In; a handler's panic fails the call.
+// Add registers a function. Its arguments decode into In. A handler's error is shown to the model as
+// its message, so say what to do next; a handler's panic fails only its call.
 func Add[In any](tool *Tool, definition Func, handle func(ctx context.Context, in In) (any, error)) {
 	if !validName(definition.Name) {
 		panic(fmt.Sprintf("mcptool.Add: %q is not a function name (lowercase letters, digits and _)", definition.Name))
@@ -123,7 +117,7 @@ func Add[In any](tool *Tool, definition Func, handle func(ctx context.Context, i
 	run := func(ctx context.Context, args json.RawMessage) (result *mcp.CallToolResult) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				result = fail(fmt.Sprintf("Error: %v", recovered))
+				result = fail(fmt.Sprintf("internal error: %v", recovered))
 			}
 		}()
 
@@ -136,22 +130,12 @@ func Add[In any](tool *Tool, definition Func, handle func(ctx context.Context, i
 
 		data, err := handle(ctx, in)
 		if err != nil {
-			return fail(errText(err))
+			return fail(err.Error())
 		}
 
 		return ok(data)
 	}
 	tool.functions[definition.Name] = &function{Func: definition, resolved: resolve(definition.Name, definition.Schema), run: run}
-}
-
-// errText is a handler's error as the model reads it.
-func errText(err error) string {
-	var shown failure
-	if errors.As(err, &shown) {
-		return string(shown)
-	}
-
-	return "Error: " + err.Error()
 }
 
 // lookup is the registered function the model names (with the global before it or not), or nil.

@@ -11,6 +11,7 @@ import (
 // session's profile is ever closed.
 func TestDecidePort(t *testing.T) {
 	t.Parallel()
+
 	for _, test := range []struct {
 		name  string
 		state PortState
@@ -40,6 +41,7 @@ func TestProbePort(t *testing.T) {
 	t.Parallel()
 
 	config := temporaryConfig(t)
+
 	config.Port = silentListener(t)
 	if state := probePort(config); !state.Busy || state.Answers || state.OursAlive || DecidePort(state) != MovePort {
 		t.Errorf("plain listener: %+v", state)
@@ -52,17 +54,20 @@ func TestProbePort(t *testing.T) {
 
 	fake := newFakeBrowser(t)
 	recordSession(config, fake.webSocket)
+
 	if state := probePort(fake.config(config)); !state.Answers || !state.Owned || state.webSocket != fake.webSocket || DecidePort(state) != Reuse {
 		t.Errorf("own browser: %+v", state)
 	}
 
 	fake.set(func() { fake.webSocket = "" })
+
 	if state := probePort(fake.config(config)); !state.Busy || state.Answers || state.Owned {
 		t.Errorf("browser with no debugging address: %+v", state)
 	}
 
 	config.Port = closedPort(t)
 	os.Remove(filepath.Join(config.ProfileDir, "SingletonLock"))
+
 	if state := probePort(config); state.Busy || DecidePort(state) != Launch {
 		t.Errorf("free port: %+v", state)
 	}
@@ -75,6 +80,7 @@ func TestMoveToFreePort(t *testing.T) {
 
 	config := temporaryConfig(t)
 	saved := 0
+
 	config.SavePort = func(port int) error { saved = port; return nil }
 	if err := moveToFreePort(&config); err != nil || config.Port == 9333 || config.Port != saved {
 		t.Errorf("moved to %d, saved %d: %v", config.Port, saved, err)
@@ -82,6 +88,7 @@ func TestMoveToFreePort(t *testing.T) {
 
 	config.Port = 9333
 	readOnly := errors.New("settings are read-only")
+
 	config.SavePort = func(int) error { return readOnly }
 	if err := moveToFreePort(&config); err != readOnly || config.Port != 9333 {
 		t.Errorf("unsaved move: port %d, %v", config.Port, err)

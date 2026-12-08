@@ -24,14 +24,18 @@ var (
 // past the time limit.
 func (r *run) stringify(value goja.Value, limit int) (string, error) {
 	size, root := 0, true
+
 	var stop error
 	// open are the objects whose members are being written, outermost first; last is the value the
 	// replacer passed on last, whose members come next when it is an object.
-	var open []goja.Value
-	var last goja.Value
+	var (
+		open []goja.Value
+		last goja.Value
+	)
 
 	replacer := r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
 		item := call.Argument(1)
+
 		if r.ctx.Err() != nil {
 			stop = errStopped
 		} else {
@@ -44,6 +48,7 @@ func (r *run) stringify(value goja.Value, limit int) (string, error) {
 			}
 
 			last = nil
+
 			depth := len(open) // how deep item sits: its holder's own depth, and one more for an object
 			if _, ok := item.(*goja.Object); ok {
 				last, depth = item, depth+1
@@ -51,6 +56,7 @@ func (r *run) stringify(value goja.Value, limit int) (string, error) {
 
 			size += r.jsonBytes(call.This, call.Argument(0), item, root)
 			root = false
+
 			switch {
 			case size > limit:
 				stop = errTooBig
@@ -67,6 +73,7 @@ func (r *run) stringify(value goja.Value, limit int) (string, error) {
 	})
 
 	text, err := r.json(goja.Undefined(), value, replacer)
+
 	if stop != nil {
 		return "", stop
 	}
@@ -76,6 +83,7 @@ func (r *run) stringify(value goja.Value, limit int) (string, error) {
 		if errors.As(err, &interrupted) {
 			return "", errStopped
 		}
+
 		return "", err
 	}
 
@@ -95,12 +103,14 @@ func (r *run) jsonBytes(holder, key, value goja.Value, root bool) int {
 	omitted := value == nil || goja.IsUndefined(value) || isFunction || isSymbol
 
 	size := 0
+
 	if holderObject, ok := holder.(*goja.Object); ok && !root {
 		switch {
 		case holderObject.ClassName() == "Array":
 			if key.String() != "0" {
 				size++ // the comma before every element but the first
 			}
+
 			if omitted {
 				return size + 4 // a left-out value is null in an array
 			}

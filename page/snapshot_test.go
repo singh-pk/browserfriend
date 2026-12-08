@@ -20,7 +20,9 @@ import (
 // without their role, and their target only when asked for.
 func TestSnapshotText(t *testing.T) {
 	t.Parallel()
+
 	var snapshot Snapshot
+
 	err := json.Unmarshal([]byte(`{"lines": [
 		["Go ", {"ref": "e1", "role": "link", "name": "About", "href": "/about"}, " now"],
 		[{"ref": "e2", "role": "textbox", "name": "Name", "value": "say \"hi\"", "state": "disabled"}],
@@ -34,6 +36,7 @@ func TestSnapshotText(t *testing.T) {
 	if got := snapshot.Text(false); got != want {
 		t.Errorf("Text(false) =\n%s\nwant\n%s", got, want)
 	}
+
 	if got := snapshot.Text(true); !strings.HasPrefix(got, "Go [About](e1 /about) now\n") || !strings.HasSuffix(got, "[Bare](e3)\n") {
 		t.Errorf("Text(true) =\n%s", got)
 	}
@@ -47,6 +50,7 @@ func TestSnapshotGolden(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
 	ctx, tab := chromeTab(t)
+
 	site := httptest.NewServer(http.FileServer(http.Dir("testdata")))
 	defer site.Close()
 
@@ -54,6 +58,7 @@ func TestSnapshotGolden(t *testing.T) {
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("no fixtures: %v", err)
 	}
+
 	for _, file := range pages {
 		name := strings.TrimSuffix(filepath.Base(file), ".html")
 		t.Run(name, func(t *testing.T) {
@@ -69,12 +74,15 @@ func TestSnapshotGolden(t *testing.T) {
 				if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
 					t.Fatal(err)
 				}
+
 				return
 			}
+
 			want, err := os.ReadFile(golden)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if got != string(want) {
 				t.Errorf("%s differs (rerun with -update if the change is meant):\n--- got\n%s--- want\n%s", golden, got, want)
 			}
@@ -85,12 +93,15 @@ func TestSnapshotGolden(t *testing.T) {
 // readBoth is the page in the tab read the two ways a model asks for it: the viewport, then all of it.
 func readBoth(ctx context.Context, t *testing.T, tab *cdp.Tab) string {
 	t.Helper()
+
 	var builder strings.Builder
+
 	for _, full := range []bool{false, true} {
 		snapshot, err := TakeSnapshot(ctx, tab, full)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		fmt.Fprintf(&builder, "== full %v: url %s, title %q, captcha %v, more %v\n%s", full, snapshot.URL, snapshot.Title, snapshot.Captcha, snapshot.More, snapshot.Text(full))
 	}
 

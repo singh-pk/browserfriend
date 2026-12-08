@@ -37,6 +37,7 @@ const maxFindings = 12
 // Scan checks text with the built-in rules and any extra ones.
 func Scan(text string, extra ...Rule) Report {
 	report := Report{Verdict: pass}
+
 	visible, hidden := stripInvisible(text)
 	for _, check := range []struct {
 		count      int
@@ -61,10 +62,12 @@ func Scan(text string, extra ...Rule) Report {
 			report.Verdict = block
 			break
 		}
+
 		report.Verdict = warn
 	}
 
 	report.Sanitized = removeSpans(visible, cut)
+
 	return report
 }
 
@@ -80,15 +83,18 @@ func (rep *Report) match(text string, rules []Rule) [][2]int {
 	}
 
 	var cut [][2]int
+
 	for _, rule := range rules {
 		for _, foldedSpan := range rule.find(foldedText.text) {
 			span := foldedText.back(foldedSpan)
 			rep.add(Finding{Rule: rule.ID, Severity: rule.Severity, Category: rule.Category, Snippet: snippet(text, span[0], span[1])})
+
 			if rule.Severity == block {
 				cut = append(cut, sentenceAround(text, span[0], span[1]))
 			}
 		}
 	}
+
 	return cut
 }
 
@@ -103,6 +109,7 @@ func plural(count int, what string) string {
 	if count == 1 {
 		return "1 " + what
 	}
+
 	return strconv.Itoa(count) + " " + what + "s"
 }
 
@@ -112,9 +119,11 @@ func snippet(text string, start, end int) string {
 	for i := 0; i < 20 && low > 0; i++ {
 		low = previousRune(text, low)
 	}
+
 	for i := 0; i < 20 && high < len(text); i++ {
 		high = nextRune(text, high)
 	}
+
 	if end-start > 80 {
 		low, high = start, start
 		for i := 0; i < 80 && high < len(text); i++ {
@@ -128,6 +137,7 @@ func snippet(text string, start, end int) string {
 			low += space + 1
 		}
 	}
+
 	if high < len(text) && high > end {
 		if space := strings.LastIndexAny(text[end:high], " \n"); space >= 0 {
 			high = end + space
@@ -142,6 +152,7 @@ func previousRune(text string, i int) int {
 	for i > 0 && text[i]&0xC0 == 0x80 {
 		i--
 	}
+
 	return i
 }
 
@@ -150,6 +161,7 @@ func nextRune(text string, i int) int {
 	for i < len(text) && text[i]&0xC0 == 0x80 {
 		i++
 	}
+
 	return i
 }
 
@@ -161,6 +173,7 @@ func sentenceAround(text string, start, end int) [2]int {
 		if character == '\n' || (character == '.' || character == '!' || character == '?') && low < len(text) && (text[low] == ' ' || text[low] == '\n') {
 			break
 		}
+
 		low--
 	}
 
@@ -170,6 +183,7 @@ func sentenceAround(text string, start, end int) [2]int {
 		if character == '\n' {
 			break
 		}
+
 		high++
 		if (character == '.' || character == '!' || character == '?') && (high == len(text) || text[high] == ' ' || text[high] == '\n') {
 			break
@@ -179,9 +193,11 @@ func sentenceAround(text string, start, end int) [2]int {
 	for low < start && text[low]&0xC0 == 0x80 {
 		low++
 	}
+
 	for high < len(text) && text[high]&0xC0 == 0x80 {
 		high++
 	}
+
 	return [2]int{low, high}
 }
 
@@ -192,20 +208,27 @@ func removeSpans(text string, spans [][2]int) string {
 	}
 
 	slices.SortFunc(spans, func(first, second [2]int) int { return first[0] - second[0] })
+
 	var builder strings.Builder
+
 	last := 0
 	for _, span := range spans {
 		if builder.Len() > 0 && span[0] <= last { // touches the span just cut
 			last = max(last, span[1])
 			continue
 		}
+
 		builder.WriteString(text[last:span[0]])
+
 		if lead := strings.TrimRight(text[:span[0]], " "); lead != "" && !strings.HasSuffix(lead, "\n") {
 			builder.WriteString(" ")
 		}
+
 		builder.WriteString(removed)
+
 		last = span[1]
 	}
+
 	builder.WriteString(text[last:])
 
 	return strings.TrimSpace(strings.ReplaceAll(builder.String(), "  ", " "))

@@ -17,6 +17,7 @@ func closedIDs(fake *fakeChrome, skip int) []string {
 	}
 
 	slices.Sort(out)
+
 	return out
 }
 
@@ -27,6 +28,7 @@ func TestOpenedTabsClosedWhenTheProcessEnds(t *testing.T) {
 	t.Parallel()
 	fake, _ := pageWorld(t)
 	tabs := &Tabs{}
+
 	browser, err := Connect(testContext(t), fake.address, tabs)
 	if err != nil {
 		t.Fatal(err)
@@ -38,11 +40,13 @@ func TestOpenedTabsClosedWhenTheProcessEnds(t *testing.T) {
 	busy, _ := browser.NewTab(ctx, true) // T2: still attached
 	done, _ := browser.NewTab(ctx, true) // T3: closed by its own work
 	done.Close(ctx)
+
 	if _, err := browser.Attach(ctx, "USER"); err != nil { // the person's own tab
 		t.Fatal(err)
 	}
 
 	browser.Close()
+
 	second, err := Connect(testContext(t), fake.address, tabs)
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +55,9 @@ func TestOpenedTabsClosedWhenTheProcessEnds(t *testing.T) {
 	defer second.Close()
 
 	before := len(fake.calls("Target.closeTarget"))
+
 	CloseOpened(ctx, second)
+
 	if got := closedIDs(fake, before); !slices.Equal(got, []string{"T1", string(busy.TargetID)}) {
 		t.Errorf("process end closed %v", got)
 	}
@@ -65,7 +71,9 @@ func TestOpenedTabsClosedWhenTheProcessEnds(t *testing.T) {
 // own browser's tabs, and a tab of a browser that restarted at the same address is forgotten.
 func TestTabsSharedByBrowsers(t *testing.T) {
 	t.Parallel()
+
 	const browserA, browserB = "ws://127.0.0.1:1001/devtools/browser/a1", "ws://127.0.0.1:1002/devtools/browser/b1"
+
 	registry := &Tabs{}
 	registry.add(browserA, "A1", true)
 	registry.add(browserA, "A2", false)
@@ -83,6 +91,7 @@ func TestTabsSharedByBrowsers(t *testing.T) {
 
 	got := registry.take(browserA)
 	slices.Sort(got)
+
 	if !slices.Equal(got, []target.ID{"A1", "A2"}) {
 		t.Errorf("a took %v", got)
 	}
@@ -101,21 +110,25 @@ func TestTabsSharedByBrowsers(t *testing.T) {
 // one browser: its tabs are closed whichever spelling the closing connection used.
 func TestTabsLoopbackSpellings(t *testing.T) {
 	t.Parallel()
+
 	registry := &Tabs{}
 	registry.add("ws://localhost:1001/devtools/browser/a1", "A1", true)
 	registry.add("ws://[::1]:1001/devtools/browser/a1", "A2", false)
+
 	if !registry.busy("ws://127.0.0.1:1001/devtools/browser/a1", map[target.ID]bool{"A1": true}) {
 		t.Error("a shown tab opened through localhost was not seen through 127.0.0.1")
 	}
 
 	got := registry.take("ws://127.0.0.1:1001/devtools/browser/a1")
 	slices.Sort(got)
+
 	if !slices.Equal(got, []target.ID{"A1", "A2"}) {
 		t.Errorf("took %v", got)
 	}
 
 	// Another port, or another machine, is another browser.
 	registry.add("ws://localhost:1001/devtools/browser/a1", "A3", false)
+
 	if got := registry.take("ws://127.0.0.1:1002/devtools/browser/a1"); len(got) != 0 {
 		t.Errorf("another port took %v", got)
 	}
@@ -126,6 +139,7 @@ func TestTabsLoopbackSpellings(t *testing.T) {
 
 	// Addresses that do not parse are keys of their own: they never share a host.
 	registry.add("ws://[a", "U1", false)
+
 	if got := registry.take("ws://[b"); len(got) != 0 {
 		t.Errorf("another unparsed address took %v", got)
 	}
@@ -159,6 +173,7 @@ func TestBrowserKey(t *testing.T) {
 func TestCloseOpenedRefused(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, refuse("Target.closeTarget", "No target with given id found"))
+
 	browser, _ := newTab(t, fake)
 	if got := CloseOpened(testContext(t), browser); len(got) != 0 {
 		t.Errorf("reported closed: %v", got)
@@ -176,6 +191,7 @@ func TestCloseOpenedRefused(t *testing.T) {
 // The zero registry loads URLs as they are; NewTabs loads them through its rewrite.
 func TestTabsURL(t *testing.T) {
 	t.Parallel()
+
 	if got := (&Tabs{}).url("https://a.test/"); got != "https://a.test/" {
 		t.Errorf("zero registry: %s", got)
 	}

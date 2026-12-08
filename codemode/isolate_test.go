@@ -18,6 +18,7 @@ func TestIsolatedMatchesRun(t *testing.T) {
 
 	for _, program := range programs {
 		want, wantErr := Run(context.Background(), fakeEnv(&counters{}), testLimits, program.code)
+
 		got, err := Isolated(context.Background(), fakeEnv(&counters{}), testLimits, program.code, testWorker)
 		if string(got) != string(want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
 			t.Errorf("%q: in a worker %s, %v; in this process %s, %v", program.code, got, err, want, wantErr)
@@ -41,6 +42,7 @@ func TestIsolatedNoCallsAfterTheTimeLimit(t *testing.T) {
 // starts.
 func TestIsolatedGlobal(t *testing.T) {
 	t.Parallel()
+
 	env := fakeEnv(&counters{})
 	env.Global = "ex"
 	testWorker := worker(t, WorkerCommand)
@@ -50,6 +52,7 @@ func TestIsolatedGlobal(t *testing.T) {
 	}
 
 	testWorker.Start = nil // it must not be needed
+
 	for _, bad := range badGlobals {
 		env.Global = bad
 		if _, err := Isolated(context.Background(), env, testLimits, `return 1`, testWorker); err == nil || !strings.Contains(err.Error(), "not a free JavaScript name") {
@@ -61,8 +64,10 @@ func TestIsolatedGlobal(t *testing.T) {
 // What the program gets wrong in a worker is an Error, and the next program runs as usual.
 func TestIsolatedSurvives(t *testing.T) {
 	t.Parallel()
+
 	limits := testLimits
 	limits.Time = time.Minute
+
 	const deep = "let a = []; for (let i = 0; i < 2e5; i++) a = [a]; "
 
 	for code, want := range map[string]string{
@@ -87,6 +92,7 @@ func TestIsolatedSurvives(t *testing.T) {
 // character as \u0001): over the cap they are refused with a clear error, never a broken worker.
 func TestArgsCountedAsWritten(t *testing.T) {
 	t.Parallel()
+
 	limits := testLimits
 	limits.Time = time.Minute
 
@@ -114,9 +120,11 @@ func TestArgsCountedAsWritten(t *testing.T) {
 // soon after; a cancelled caller kills it at once.
 func TestIsolatedTimeLimit(t *testing.T) {
 	t.Parallel()
+
 	env := fakeEnv(&counters{})
 	limits := testLimits
 	limits.Time = 300 * time.Millisecond
+
 	start := time.Now()
 	if _, err := Isolated(context.Background(), env, limits, `while (true) {}`, worker(t, WorkerCommand)); err == nil || !strings.Contains(err.Error(), "ran out of time (300ms)") || time.Since(start) > 2*time.Second {
 		t.Errorf("loop: %v after %s", err, time.Since(start))
@@ -129,6 +137,7 @@ func TestIsolatedTimeLimit(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(200*time.Millisecond, cancel)
+
 	start = time.Now()
 	if _, err := Isolated(ctx, env, testLimits, `while (true) {}`, worker(t, WorkerCommand)); err == nil || !strings.Contains(err.Error(), "cancelled") || time.Since(start) > 2*time.Second {
 		t.Errorf("cancelled: %v after %s", err, time.Since(start))
@@ -139,7 +148,9 @@ func TestIsolatedTimeLimit(t *testing.T) {
 // cannot call (the server checks every call itself).
 func TestIsolatedWorkerGoneWrong(t *testing.T) {
 	t.Parallel()
+
 	var counts counters
+
 	env := fakeEnv(&counts)
 
 	for args, want := range map[string]string{
@@ -149,6 +160,13 @@ func TestIsolatedWorkerGoneWrong(t *testing.T) {
 		if _, err := Isolated(context.Background(), env, testLimits, `return 1`, worker(t, args)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", args, err, want)
 		}
+	}
+
+	// One that exits before taking the program still says why: this program outgrows the pipe, so
+	// sending it fails once the worker is gone.
+	large := "return 1 // " + strings.Repeat("x", 1<<20)
+	if _, err := Isolated(context.Background(), env, testLimits, large, worker(t, "worker-garbles")); err == nil || !strings.Contains(err.Error(), "not the protocol") {
+		t.Errorf("worker gone before the program: %v", err)
 	}
 
 	out, err := Isolated(context.Background(), env, testLimits, `return 1`, worker(t, "worker-rogue"))
@@ -164,16 +182,20 @@ func TestIsolatedWorkerGoneWrong(t *testing.T) {
 // Starting a worker costs a few tens of milliseconds a program (the test binary here; go test -v shows it).
 func TestIsolatedOverhead(t *testing.T) {
 	t.Parallel()
+
 	const runs = 10
+
 	env := fakeEnv(&counters{})
 
 	measure := func(run runner) time.Duration {
 		start := time.Now()
+
 		for range runs {
 			if _, err := run(context.Background(), env, testLimits, `return rf.echo({a: 1})`); err != nil {
 				t.Fatal(err)
 			}
 		}
+
 		return time.Since(start) / runs
 	}
 
@@ -188,8 +210,10 @@ func TestIsolatedOverhead(t *testing.T) {
 // The server answers lookup, help and call, takes done as the result, and refuses anything else.
 func TestServe(t *testing.T) {
 	t.Parallel()
+
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
+
 	limits := testLimits
 	limits.Calls = 1
 
@@ -231,6 +255,7 @@ func TestServe(t *testing.T) {
 		},
 	} {
 		var replied strings.Builder
+
 		server := &serverSide{env: fakeEnv(&counters{}), limits: limits, out: &sender{writer: &replied}, slots: make(chan struct{}, 1)}
 
 		ctx := test.ctx
@@ -240,6 +265,7 @@ func TestServe(t *testing.T) {
 
 		result, err := server.serve(ctx, newLines(strings.NewReader(test.in), maxLine))
 		server.calls.Wait()
+
 		if got := string(result) + errString(err); !strings.Contains(got, test.out) || err != nil && result != nil {
 			t.Errorf("%s: %s %v, want %s", test.name, result, err, test.out)
 		}
@@ -249,6 +275,7 @@ func TestServe(t *testing.T) {
 		slices.Sort(replies)
 		want := strings.SplitAfter(test.replies, "\n")
 		slices.Sort(want)
+
 		if !slices.Equal(replies, want) {
 			t.Errorf("%s: replied\n%s\nwant\n%s", test.name, replied.String(), test.replies)
 		}
@@ -278,6 +305,7 @@ func TestCrashed(t *testing.T) {
 // The worker's stderr keeps its first and last stderrKeep bytes and drops the middle.
 func TestStderrLog(t *testing.T) {
 	t.Parallel()
+
 	var log stderrLog
 
 	head, middle, tail := strings.Repeat("h", stderrKeep-1), strings.Repeat("m", 3*stderrKeep), strings.Repeat("t", stderrKeep)

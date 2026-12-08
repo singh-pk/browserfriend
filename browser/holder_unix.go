@@ -29,8 +29,10 @@ func stopProcess(config Config, pid int) error {
 
 	syscall.Kill(pid, syscall.SIGTERM)
 	syscall.Kill(pid, syscall.SIGCONT)
+
 	if !waitFor(10*time.Second, browserGone) {
 		kill(pid)
+
 		if !waitFor(3*time.Second, browserGone) {
 			return errors.New(config.title() + " does not answer and would not close: quit it and try again")
 		}

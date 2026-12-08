@@ -34,9 +34,12 @@ func Close(config Config) error {
 			if !ok {
 				return true // unreadable: assume in use
 			}
+
 			process, err := os.FindProcess(pid)
+
 			return err == nil && process.Signal(syscall.Signal(0)) == nil
 		}
+
 		return lockfileHeld(profile)
 	}
 
@@ -45,9 +48,11 @@ func Close(config Config) error {
 		if pid, held := holder(profile); held == ourHolder {
 			return stopProcess(config, pid)
 		}
+
 		if inUse() { // held, but not by a process checked to run on it (Windows, no process table)
 			return errors.New(config.name() + " does not answer: quit it and try again")
 		}
+
 		return endHelpers(config)
 	}
 
@@ -56,6 +61,7 @@ func Close(config Config) error {
 	}
 
 	pid := browserPID(running.webSocket) // asked first: Chrome frees its port and lock a moment before it exits
+
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
@@ -64,6 +70,7 @@ func Close(config Config) error {
 			if !IsRunning(config).Running && !inUse() && exited(pid, profile) {
 				return nil
 			}
+
 			if clock.Sleep(ctx, 250*time.Millisecond) != nil {
 				break
 			}
@@ -73,6 +80,7 @@ func Close(config Config) error {
 	if holderPID, held := holder(profile); held == ourHolder {
 		return stopProcess(config, holderPID)
 	}
+
 	if !IsRunning(config).Running && !inUse() {
 		return endHelpers(config)
 	}

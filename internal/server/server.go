@@ -7,6 +7,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -114,6 +115,7 @@ func objectSchema(required []string, properties mcptool.Object) mcptool.Object {
 	if properties == nil {
 		properties = mcptool.Object{}
 	}
+
 	if properties["tab"] == nil {
 		properties["tab"] = tabArg
 	}
@@ -135,6 +137,7 @@ func (s *Server) Close() {
 	if connection != nil && !connection.Closed() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+
 		cdp.CloseOpened(ctx, connection)
 		connection.Close()
 	}
@@ -152,6 +155,7 @@ func (s *Server) config() browser.Config {
 			s.mutex.Lock()
 			s.sessionSettings.Browser.Port = port
 			s.mutex.Unlock()
+
 			return savePort(s.options.Home, port)
 		},
 	}
@@ -162,6 +166,7 @@ func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 	s.mutex.Lock()
 	connection := s.connection
 	s.mutex.Unlock()
+
 	if connection != nil && !connection.Closed() {
 		return connection, nil
 	}
@@ -170,6 +175,7 @@ func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	connection, err = cdp.Connect(ctx, webSocketURL, s.registry)
 	if err != nil {
 		return nil, err
@@ -177,8 +183,10 @@ func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	connection.SetTiming(s.sessionSettings.Timing)
 	s.connection, s.attached = connection, map[string]*cdp.Tab{}
+
 	return connection, nil
 }
 
@@ -193,15 +201,18 @@ func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 	if id == "" {
 		id = s.currentTab
 	}
+
 	tab, target := s.attached[id], s.targetIDs[id]
 	s.mutex.Unlock()
 
 	if target == "" {
 		if id == "" {
-			return nil, "", mcptool.Shown("no tab is open: open a page first")
+			return nil, "", errors.New("no tab is open: open a page first")
 		}
-		return nil, "", mcptool.Shown("there is no tab " + id + ": tabs() lists the open ones")
+
+		return nil, "", errors.New("there is no tab " + id + ": tabs() lists the open ones")
 	}
+
 	if tab == nil {
 		if tab, err = connection.Tab(ctx, target); err != nil {
 			return nil, "", fmt.Errorf("tab %s: %w", id, err)
@@ -211,6 +222,7 @@ func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 	s.mutex.Lock()
 	s.attached[id], s.currentTab = tab, id
 	s.mutex.Unlock()
+
 	return tab, id, nil
 }
 
@@ -224,8 +236,10 @@ func (s *Server) note(format string, args ...any) {
 func (s *Server) events() []any {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	notes := s.notes
 	s.notes = nil
+
 	return notes
 }
 
@@ -242,6 +256,7 @@ func (s *Server) status(ctx context.Context, tab *cdp.Tab, id string) (status, e
 	}
 
 	var hrefAndTitle []string
+
 	err := tab.Eval(ctx, "[location.href, document.title]", &hrefAndTitle)
 	if err != nil || len(hrefAndTitle) < 2 {
 		return status{Tab: id}, err
@@ -259,8 +274,10 @@ func (s *Server) settle(ctx context.Context, tab *cdp.Tab, id string) (any, erro
 // pace waits until a page load on address's site is due, then sets when the next one is.
 func (s *Server) pace(ctx context.Context, address string) error {
 	host := siteOf(address)
+
 	s.mutex.Lock()
 	wait := time.Until(s.nextLoad[host])
+
 	gap := s.sessionSettings.SiteGap
 	if s.captchaSites[host] {
 		gap = s.sessionSettings.CaptchaGap
@@ -276,6 +293,7 @@ func (s *Server) pace(ctx context.Context, address string) error {
 	s.mutex.Lock()
 	s.nextLoad[host] = time.Now().Add(humanize.Span(humanize.Global(), gap))
 	s.mutex.Unlock()
+
 	return nil
 }
 

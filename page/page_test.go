@@ -32,6 +32,7 @@ func newFake() *fakeTab {
 // call splits a script into the helper it calls and its arguments.
 func call(expr string) (string, []any) {
 	const prefix = "return pageTools."
+
 	i := strings.LastIndex(expr, prefix)
 	if i < 0 {
 		panic("unknown script: " + expr[:min(80, len(expr))])
@@ -39,6 +40,7 @@ func call(expr string) (string, []any) {
 
 	name, argsJSON, _ := strings.Cut(expr[i+len(prefix):], "(")
 	argsJSON = strings.TrimSuffix(argsJSON, "); })()")
+
 	var args []any
 	if err := json.Unmarshal([]byte("["+argsJSON+"]"), &args); err != nil {
 		panic(fmt.Sprintf("bad args in %q: %v", expr[i:], err))
@@ -49,12 +51,14 @@ func call(expr string) (string, []any) {
 
 func (f *fakeTab) Eval(ctx context.Context, expr string, out any) error {
 	name, args := call(expr)
+
 	f.log = append(f.log, "eval:"+name)
 	if err := f.evalErr[name]; err != nil {
 		return err
 	}
 
 	var answer any
+
 	switch handler := f.handlers[name]; {
 	case handler != nil:
 		answer = handler(args)
@@ -100,6 +104,7 @@ func (f *fakeTab) ScrollEnd(ctx context.Context) error {
 // inputs is the log without the evals: what a person watching would see.
 func (f *fakeTab) inputs() []string {
 	var out []string
+
 	for _, entry := range f.log {
 		if !strings.HasPrefix(entry, "eval:") && entry != "move" && entry != "scrollend" {
 			out = append(out, entry)
@@ -133,10 +138,13 @@ func box(ys ...float64) func([]any) any {
 
 func TestClickRef(t *testing.T) {
 	t.Parallel()
+
 	ctx := context.Background()
+
 	t.Run("scrolls a far element into view and clicks inside it", func(t *testing.T) {
 		fake := newFake()
 		fake.handlers["refRect"] = box(2000, 2000, 1300, 600)
+
 		ok, err := Driver{Tab: fake}.ClickRef(ctx, "e1")
 		if err != nil || !ok {
 			t.Fatal(ok, err)
@@ -150,15 +158,18 @@ func TestClickRef(t *testing.T) {
 
 		var x, y float64
 		fmt.Sscanf(inputs[2], "click:%g,%g", &x, &y)
+
 		if x < 100 || x > 300 || y < 600 || y > 630 {
 			t.Errorf("click (%v, %v) outside the box", x, y)
 		}
+
 		if !fake.did("move") {
 			t.Error("pointer never moved into the window")
 		}
 	})
 	t.Run("no such element", func(t *testing.T) {
 		fake := newFake()
+
 		fake.handlers["refRect"] = func([]any) any { return nil }
 		if ok, err := (Driver{Tab: fake}).ClickRef(ctx, "e3"); ok || err != nil || len(fake.inputs()) != 0 {
 			t.Errorf("%v %v %v", ok, err, fake.inputs())
@@ -171,6 +182,7 @@ func TestClickRef(t *testing.T) {
 			if calls++; calls > 1 {
 				return nil
 			}
+
 			return inView
 		}
 
@@ -181,6 +193,7 @@ func TestClickRef(t *testing.T) {
 	t.Run("moves away from an overlay", func(t *testing.T) {
 		fake := newFake()
 		hits := 0
+
 		fake.handlers["hit"] = func([]any) any { hits++; return hits > 1 }
 		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
@@ -193,6 +206,7 @@ func TestClickRef(t *testing.T) {
 	})
 	t.Run("gives up on an overlay after three tries", func(t *testing.T) {
 		fake := newFake()
+
 		fake.handlers["hit"] = func([]any) any { return false }
 		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
@@ -204,6 +218,7 @@ func TestClickRef(t *testing.T) {
 	})
 	t.Run("never comes into view", func(t *testing.T) {
 		fake := newFake()
+
 		fake.handlers["refRect"] = box(5000)
 		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err == nil || err.Error() != "could not scroll it into view" {
 			t.Errorf("err = %v", err)
@@ -211,6 +226,7 @@ func TestClickRef(t *testing.T) {
 	})
 	t.Run("wide boxes are hit near the left", func(t *testing.T) {
 		fake := newFake()
+
 		fake.handlers["refRect"] = func([]any) any { return []float64{0, 300, 1000, 100, 1200, 800} }
 		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
@@ -218,12 +234,14 @@ func TestClickRef(t *testing.T) {
 
 		var x, y float64
 		fmt.Sscanf(fake.inputs()[0], "click:%g,%g", &x, &y)
+
 		if x < 40 || x > 200 {
 			t.Errorf("x = %v", x)
 		}
 	})
 	t.Run("errors pass through", func(t *testing.T) {
 		boom := errors.New("boom")
+
 		for _, testCase := range []struct {
 			name string
 			set  func(*fakeTab)
@@ -235,6 +253,7 @@ func TestClickRef(t *testing.T) {
 		} {
 			fake := newFake()
 			testCase.set(fake)
+
 			if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); !errors.Is(err, boom) {
 				t.Errorf("%s: %v", testCase.name, err)
 			}
@@ -242,7 +261,9 @@ func TestClickRef(t *testing.T) {
 
 		cancelledCtx, cancel := context.WithCancel(ctx)
 		cancel()
+
 		fake := newFake()
+
 		fake.handlers["refRect"] = box(2000)
 		if _, err := (Driver{Tab: fake}).ClickRef(cancelledCtx, "e1"); !errors.Is(err, context.Canceled) {
 			t.Errorf("a cancelled scroll: %v", err)
@@ -255,6 +276,7 @@ func TestClickRef(t *testing.T) {
 func TestClickRefInChrome(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
+
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `<div style="height:2500px"></div>
 <a id="r" href="#" onclick="document.title='clicked:'+this.textContent;return false">second</a>`)
@@ -265,6 +287,7 @@ func TestClickRefInChrome(t *testing.T) {
 	if err := tab.Navigate(ctx, site.URL); err != nil {
 		t.Fatal(err)
 	}
+
 	var ref string
 	if err := tab.Eval(ctx, "(() => { "+lib+"return pageTools.ref(document.getElementById('r')); })()", &ref); err != nil {
 		t.Fatal(err)
@@ -274,6 +297,7 @@ func TestClickRefInChrome(t *testing.T) {
 	if ok, err := driver.ClickRef(ctx, ref); err != nil || !ok {
 		t.Fatalf("ClickRef = %v, %v", ok, err)
 	}
+
 	var title string
 	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "clicked:second" {
 		t.Fatalf("title = %q, %v (the link below the fold was not clicked)", title, err)
@@ -282,6 +306,7 @@ func TestClickRefInChrome(t *testing.T) {
 	if err := tab.Eval(ctx, "document.getElementById('r').remove()", nil); err != nil {
 		t.Fatal(err)
 	}
+
 	if ok, err := driver.ClickRef(ctx, ref); err != nil || ok {
 		t.Fatalf("ClickRef on a removed element = %v, %v", ok, err)
 	}
@@ -289,6 +314,7 @@ func TestClickRefInChrome(t *testing.T) {
 
 func TestFraction(t *testing.T) {
 	t.Parallel()
+
 	keys := []string{"", "first_name", "email", "Submit", "e12", "q1opt"}
 	for _, key := range keys {
 		for salt := 0; salt < 4; salt++ {
@@ -296,6 +322,7 @@ func TestFraction(t *testing.T) {
 			if value < 0 || value >= 1 {
 				t.Errorf("fraction(%q, %d) = %v, out of [0,1)", key, salt, value)
 			}
+
 			if value != fraction(key, salt) {
 				t.Errorf("fraction(%q, %d) not stable", key, salt)
 			}
@@ -306,10 +333,12 @@ func TestFraction(t *testing.T) {
 	if fraction("first_name", 1) == fraction("first_name", 2) && fraction("email", 1) == fraction("email", 2) {
 		t.Error("salt does not change the fraction")
 	}
+
 	seen := map[float64]bool{}
 	for _, key := range keys {
 		seen[fraction(key, 1)] = true
 	}
+
 	if len(seen) < 3 {
 		t.Errorf("fraction barely varies across keys: %v", seen)
 	}
@@ -317,6 +346,7 @@ func TestFraction(t *testing.T) {
 	if x, y := land(500, 300, 100, 40, "e4"); x < 500 || x > 600 || y < 300 || y > 340 {
 		t.Errorf("land (%v, %v) outside the box", x, y)
 	}
+
 	x1, y1 := land(500, 300, 100, 40, "e4")
 	if x2, y2 := land(500, 300, 100, 40, "e4"); x1 != x2 || y1 != y2 {
 		t.Error("land not stable")
@@ -325,10 +355,12 @@ func TestFraction(t *testing.T) {
 
 func TestJSBuildsCall(t *testing.T) {
 	t.Parallel()
+
 	script := js("refRect", "e2")
 	if !strings.HasPrefix(script, "(() => { const pageTools = window.__bfPage") || !strings.HasSuffix(script, `return pageTools.refRect("e2"); })()`) {
 		t.Errorf("unexpected script shape: ...%s", script[len(script)-80:])
 	}
+
 	if got := js("hit", 12.5, 300.0); !strings.HasSuffix(got, `return pageTools.hit(12.5, 300); })()`) {
 		t.Errorf("float args: ...%s", got[len(got)-40:])
 	}
@@ -337,6 +369,7 @@ func TestJSBuildsCall(t *testing.T) {
 	// spliced into the code.
 	hostile := "a\"); alert(1); (\"\\</script>\u2028"
 	got := js("refRect", hostile)
+
 	want, _ := json.Marshal(hostile)
 	if !strings.HasSuffix(got, `return pageTools.refRect(`+string(want)+`); })()`) {
 		t.Errorf("hostile arg not JSON-encoded: ...%s", got[len(got)-80:])

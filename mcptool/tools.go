@@ -34,8 +34,10 @@ type codeInput struct {
 func (t *Tool) describe() string {
 	var builder strings.Builder
 	builder.WriteString(t.config.Intro)
+
 	for _, name := range t.names() {
-		builder.WriteString(line(t.functions[name]) + "\n")
+		function := t.functions[name]
+		builder.WriteString(function.Name + "(" + signature(function.Schema, false) + ") — " + function.Summary + "\n")
 	}
 
 	return strings.TrimSpace(builder.String())
@@ -51,15 +53,17 @@ func (t *Tool) env() codemode.Env {
 			if t.lookup(name) == nil {
 				return t.unknown(name)
 			}
+
 			return nil
 		},
 		Help: t.Help,
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			result := t.call(ctx, name, args)
 			if result.IsError {
-				return "", errors.New(Text(result))
+				return "", errors.New(text(result))
 			}
-			return Text(result), nil
+
+			return text(result), nil
 		},
 	}
 }
@@ -68,7 +72,7 @@ func (t *Tool) env() codemode.Env {
 func (t *Tool) RunProgram(ctx context.Context, code string) (result *mcp.CallToolResult) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			result = fail(fmt.Sprintf("Error: %v", recovered))
+			result = fail(fmt.Sprintf("internal error: %v", recovered))
 		}
 	}()
 
@@ -109,16 +113,21 @@ func table(out json.RawMessage) (string, bool) {
 	}
 
 	keys := orderedKeys(out)
+
 	var builder strings.Builder
+
 	writer := csv.NewWriter(&builder)
 	writer.Write(keys)
+
 	for _, row := range rows {
 		values, ok := record(row, keys)
 		if !ok {
 			return "", false
 		}
+
 		writer.Write(values)
 	}
+
 	writer.Flush()
 
 	return builder.String(), true
@@ -161,9 +170,11 @@ func orderedKeys(out json.RawMessage) []string {
 	decoder.Token() // {
 
 	var keys []string
+
 	for decoder.More() {
 		key, _ := decoder.Token()
 		keys = append(keys, key.(string))
+
 		var skip json.RawMessage
 		decoder.Decode(&skip)
 	}

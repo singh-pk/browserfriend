@@ -21,6 +21,7 @@ var update = flag.Bool("update", false, "rewrite testdata/description.golden")
 // change to what the model reads, so it must be deliberate (go test -run Description -update).
 func TestDescription(t *testing.T) {
 	client := connect(t, newServer(t, t.TempDir()))
+
 	tools, err := client.ListTools(t.Context(), nil)
 	if err != nil || len(tools.Tools) != 1 {
 		t.Fatalf("tools: %v %v", tools, err)
@@ -37,6 +38,7 @@ func TestDescription(t *testing.T) {
 	for _, content := range result.Content {
 		help.WriteString(content.(*mcp.TextContent).Text)
 	}
+
 	got := tools.Tools[0].Description + "\n\n" + help.String() + "\n"
 
 	file := filepath.Join("testdata", "description.golden")
@@ -45,10 +47,12 @@ func TestDescription(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
 	want, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if got != string(want) {
 		t.Errorf("the description changed (go test -run Description -update if meant):\n%s", got)
 	}
@@ -64,27 +68,34 @@ func TestPace(t *testing.T) {
 
 	took := func(address string) time.Duration {
 		t.Helper()
+
 		start := time.Now()
+
 		if err := server.pace(ctx, address); err != nil {
 			t.Fatal(err)
 		}
+
 		return time.Since(start)
 	}
 
 	if waited := took("https://a.test/1"); waited > 40*time.Millisecond {
 		t.Errorf("first load on a site waited %v", waited)
 	}
+
 	if waited := took("https://www.a.test/2"); waited < 60*time.Millisecond {
 		t.Errorf("second load on the site waited only %v", waited)
 	}
+
 	if waited := took("https://b.test/"); waited > 40*time.Millisecond {
 		t.Errorf("another site waited %v", waited)
 	}
 
 	server.sawCaptcha("https://b.test/challenge")
 	took("https://b.test/") // b's gap so far was the site gap; from here on it is the captcha gap
+
 	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
+
 	if err := server.pace(short, "https://b.test/"); err != context.DeadlineExceeded {
 		t.Errorf("after a captcha: %v, want the wait to outlast the call", err)
 	}
@@ -108,9 +119,11 @@ func TestEvents(t *testing.T) {
 	server := newServer(t, t.TempDir())
 	server.note("%s: one", "t1")
 	server.note("two")
+
 	if got := fmt.Sprint(server.events()); got != "[t1: one two]" {
 		t.Errorf("events: %s", got)
 	}
+
 	if got := server.events(); got != nil {
 		t.Errorf("events again: %v", got)
 	}
@@ -121,6 +134,7 @@ func TestEvents(t *testing.T) {
 func TestConfig(t *testing.T) {
 	home := t.TempDir()
 	server := newServer(t, home)
+
 	config := server.config()
 	if config.ProfileDir != filepath.Join(home, "profile") || config.Port != 9230 || config.Browser != "chrome" {
 		t.Fatalf("config: %+v", config)
@@ -129,9 +143,11 @@ func TestConfig(t *testing.T) {
 	if err := config.SavePort(9333); err != nil {
 		t.Fatal(err)
 	}
+
 	if server.config().Port != 9333 {
 		t.Error("the session kept the old port")
 	}
+
 	if settings, err := load(home); err != nil || settings.Browser.Port != 9333 {
 		t.Errorf("settings.json: %v %v", settings.Browser.Port, err)
 	}
@@ -140,6 +156,7 @@ func TestConfig(t *testing.T) {
 func TestNewRefusesBadSettings(t *testing.T) {
 	home := t.TempDir()
 	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"guard": "maybe"}`), 0o600)
+
 	if _, err := New(Options{Home: home}); err == nil || !strings.Contains(err.Error(), "guard is") {
 		t.Errorf("New: %v", err)
 	}
@@ -163,6 +180,7 @@ func TestTabsInChrome(t *testing.T) {
 	if err != nil || len(tools.Tools) != 1 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
+
 	out := session.code(`bf.open({url: `+fmt.Sprintf("%q", site)+`}); const ref = /\[Next page\]\((e\d+)\)/.exec(bf.snapshot())[1]; bf.click({ref}); return bf.snapshot()`, false)
 	has(t, "one program", out, "Second page")
 }

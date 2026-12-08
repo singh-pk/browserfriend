@@ -57,6 +57,7 @@ func TestActInChrome(t *testing.T) {
 	if err := os.WriteFile(cv, []byte("hello"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	program := fmt.Sprintf(`const ref = bf.query({js: "return ref(f)"}); bf.upload({ref, files: [%q]}); return bf.query({js: "return f.files[0].name"})`, cv)
 	has(t, "upload", session.code(program, false), "cv.txt")
 	session.function("upload", map[string]any{"ref": "e999", "files": []string{cv}}, true)

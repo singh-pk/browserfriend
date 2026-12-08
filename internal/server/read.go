@@ -47,6 +47,7 @@ func (s *Server) addReads(tool *mcptool.Tool) {
 // tabs lists the session's tabs in order, dropping those that are gone.
 func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
 	s.mutex.Lock()
+
 	ids := make([]string, 0, len(s.targetIDs))
 	for id := range s.targetIDs {
 		ids = append(ids, id)
@@ -54,6 +55,7 @@ func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
 	s.mutex.Unlock()
 
 	out := []status{}
+
 	for _, id := range sorted(ids) {
 		tab, _, err := s.tab(ctx, id)
 		if err != nil {
@@ -61,8 +63,10 @@ func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
 			delete(s.targetIDs, id)
 			delete(s.attached, id)
 			s.mutex.Unlock()
+
 			continue
 		}
+
 		tabStatus, _ := s.status(ctx, tab, id)
 		out = append(out, tabStatus)
 	}
@@ -87,6 +91,7 @@ func (s *Server) snapshot(ctx context.Context, arguments args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	snapshot, err := page.TakeSnapshot(ctx, tab, arguments.Full)
 	if err != nil {
 		return nil, err
@@ -113,7 +118,7 @@ func (s *Server) query(ctx context.Context, arguments args) (any, error) {
 
 	result, err := page.Query(ctx, tab, arguments.Script)
 	if err != nil {
-		return nil, mcptool.Shown(err.Error())
+		return nil, err
 	}
 
 	return s.screen(id, result)

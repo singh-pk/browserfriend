@@ -102,6 +102,7 @@ func Run(ctx context.Context, env Env, limits Limits, code string) (out json.Raw
 
 	vm := goja.New()
 	vm.SetMaxCallStackSize(maxCallStack)
+
 	state := &run{ctx: ctx, vm: vm, env: env, limits: limits}
 	if err := state.setup(); err != nil {
 		return nil, err
@@ -109,6 +110,7 @@ func Run(ctx context.Context, env Env, limits Limits, code string) (out json.Raw
 
 	stop := context.AfterFunc(ctx, func() { vm.Interrupt(ctx.Err()) })
 	defer stop()
+
 	value, err := vm.RunProgram(program)
 	if err != nil {
 		return nil, state.thrown(err)
@@ -133,6 +135,7 @@ func Run(ctx context.Context, env Env, limits Limits, code string) (out json.Raw
 // function is synchronous, so nothing waits on a timer.
 func compile(code string) (*goja.Program, error) {
 	program, err := goja.Compile(programFile, "(async function () {"+code+"\n})()", false)
+
 	var syntaxError *goja.CompilerSyntaxError
 	switch {
 	case err == nil:
@@ -147,9 +150,11 @@ func compile(code string) (*goja.Program, error) {
 
 // thrown is the Error for what stopped the program as it ran.
 func (r *run) thrown(err error) *Error {
-	var interrupted *goja.InterruptedError
-	var overflow *goja.StackOverflowError
-	var exception *goja.Exception
+	var (
+		interrupted *goja.InterruptedError
+		overflow    *goja.StackOverflowError
+		exception   *goja.Exception
+	)
 	switch {
 	case errors.As(err, &interrupted):
 		return stopped(r.ctx, r.limits)
@@ -165,6 +170,7 @@ func (r *run) thrown(err error) *Error {
 // result is the program's returned value as JSON, within the result limit.
 func (r *run) result(value goja.Value) (json.RawMessage, error) {
 	text := "null"
+
 	if value != nil && !goja.IsUndefined(value) {
 		stringified, err := r.stringify(value, r.limits.Result)
 		switch {
@@ -220,12 +226,14 @@ type run struct {
 func (r *run) setup() error {
 	jsonObject := r.vm.Get("JSON").ToObject(r.vm)
 	parse, parseOK := goja.AssertFunction(jsonObject.Get("parse"))
+
 	stringify, stringifyOK := goja.AssertFunction(jsonObject.Get("stringify"))
 	if !parseOK || !stringifyOK {
 		return &Error{Msg: "JSON is missing"}
 	}
 
 	r.parse, r.json = parse, stringify
+
 	return r.vm.Set(r.env.Global, r.vm.NewDynamicObject(&globalObject{run: r, functions: map[string]goja.Value{}}))
 }
 
@@ -243,6 +251,7 @@ func (o *globalObject) Get(key string) goja.Value {
 	}
 
 	var function goja.Value
+
 	switch key {
 	case "batch":
 		function = o.run.vm.ToValue(o.run.batch)
@@ -253,6 +262,7 @@ func (o *globalObject) Get(key string) goja.Value {
 	}
 
 	o.functions[key] = function
+
 	return function
 }
 
@@ -321,6 +331,7 @@ func (r *run) count(calls int) error {
 	}
 
 	r.calls += calls
+
 	return nil
 }
 
@@ -364,7 +375,9 @@ func (r *run) batch(call goja.FunctionCall) goja.Value {
 	}
 
 	var waitGroup sync.WaitGroup
+
 	slots := make(chan struct{}, max(1, r.limits.Parallel))
+
 	for i := range jobs {
 		job := &jobs[i]
 		if job.err != nil {
@@ -374,6 +387,7 @@ func (r *run) batch(call goja.FunctionCall) goja.Value {
 		waitGroup.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
+
 			if job.err = r.ctx.Err(); job.err != nil { // the time ran out while it waited its turn
 				return
 			}
@@ -381,6 +395,7 @@ func (r *run) batch(call goja.FunctionCall) goja.Value {
 			job.text, job.err = r.env.Call(r.ctx, job.name, job.args)
 		})
 	}
+
 	waitGroup.Wait()
 
 	out := make([]any, len(jobs))
@@ -391,6 +406,7 @@ func (r *run) batch(call goja.FunctionCall) goja.Value {
 		} else {
 			object.Set("ok", r.value(job.text))
 		}
+
 		out[i] = object
 	}
 
@@ -417,6 +433,7 @@ func (r *run) jobs(argument goja.Value) []job {
 		}
 
 		job := &jobs[i]
+
 		job.name = name.String()
 		if job.err = r.env.Lookup(job.name); job.err == nil {
 			job.args, job.err = r.args(job.name, pair.Get("1"))

@@ -23,6 +23,7 @@ var version = "dev"
 
 func main() {
 	err := run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
+
 	var code exitCode
 	switch {
 	case errors.As(err, &code):
@@ -44,11 +45,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		if code := codemode.Serve(stdin, stdout, version, os.Exit); code != 0 {
 			return exitCode(code)
 		}
+
 		return nil
 	}
 
 	flags := flag.NewFlagSet("browserfriend", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+
 	home := flags.String("home", "", "folder for the browser profile and settings.json (default ~/.browserfriend)")
 	switch err := flags.Parse(args); {
 	case errors.Is(err, flag.ErrHelp):
@@ -62,6 +65,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		if err != nil {
 			return err
 		}
+
 		*home = filepath.Join(userHome, ".browserfriend")
 	}
 
@@ -69,6 +73,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+
 	if executable, err = filepath.EvalSymlinks(executable); err != nil {
 		return err
 	}
@@ -81,6 +86,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
 	session.Register(mcpServer)
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 

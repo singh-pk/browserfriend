@@ -17,6 +17,7 @@ func TestHeadlessNeedsPrefix(t *testing.T) {
 	t.Parallel()
 
 	temporaryFolder := t.TempDir()
+
 	executable := filepath.Join(t.TempDir(), "missing-chrome")
 	for _, prefix := range []string{"", "../x-", "a/b-", `a\b-`} {
 		if _, _, err := Headless(context.Background(), executable, temporaryFolder, prefix); err == nil || !strings.Contains(err.Error(), "prefix") {
@@ -27,12 +28,15 @@ func TestHeadlessNeedsPrefix(t *testing.T) {
 	if _, _, err := Headless(context.Background(), executable, "", "product-print-"); err == nil || !strings.Contains(err.Error(), "temporary folder") {
 		t.Errorf("no temporary folder: %v", err)
 	}
+
 	if _, _, err := Headless(context.Background(), executable, filepath.Join(temporaryFolder, "missing"), "product-print-"); err == nil {
 		t.Error("started in a temporary folder that does not exist")
 	}
+
 	if _, _, err := Headless(context.Background(), executable, temporaryFolder, "product-print-"); err == nil {
 		t.Error("a missing browser started")
 	}
+
 	if entries, _ := os.ReadDir(temporaryFolder); len(entries) != 0 {
 		t.Errorf("left behind: %v", entries)
 	}
@@ -46,6 +50,7 @@ func TestHeadlessStartsAndStops(t *testing.T) {
 	fake := newFakeBrowser(t)
 	temporaryFolder := t.TempDir()
 	executable := fakeExecutable(t, `echo "$@" > "$(dirname "$0")/args"; echo "DevTools listening on `+fake.webSocket+`" >&2`)
+
 	webSocket, stop, err := Headless(context.Background(), executable, temporaryFolder, "product-print-")
 	if err != nil || webSocket != fake.webSocket {
 		t.Fatalf("headless: %q %v", webSocket, err)
@@ -65,9 +70,11 @@ func TestHeadlessStartsAndStops(t *testing.T) {
 
 	stop()
 	stop()
+
 	if !fake.called("Browser.close") {
 		t.Error("not asked to close")
 	}
+
 	if entries, _ := os.ReadDir(temporaryFolder); len(entries) != 0 {
 		t.Errorf("left behind: %v", entries)
 	}
@@ -90,12 +97,14 @@ func TestHeadlessFails(t *testing.T) {
 
 			temporaryFolder := t.TempDir()
 			executable := fakeExecutable(t, test.script)
+
 			ctx, cancel := context.WithTimeout(context.Background(), test.wait)
 			defer cancel()
 
 			if _, _, err := Headless(ctx, executable, temporaryFolder, "product-print-"); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("err %v, want %q", err, test.want)
 			}
+
 			if entries, _ := os.ReadDir(temporaryFolder); len(entries) != 0 {
 				t.Errorf("left behind: %v", entries)
 			}
@@ -111,6 +120,7 @@ func TestAskToClose(t *testing.T) {
 	if !askToClose(context.Background(), fake.webSocket) || !fake.called("Browser.close") {
 		t.Error("the browser was not asked")
 	}
+
 	if askToClose(context.Background(), "ws://127.0.0.1:"+strconv.Itoa(closedPort(t))+"/devtools/browser/x") {
 		t.Error("an unreachable browser counted as asked")
 	}
