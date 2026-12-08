@@ -119,7 +119,7 @@
   width: 16px;
   height: 16px;
 }
-.search-btn span {
+.search-btn .label {
   min-width: 5em;
   text-align: left;
 }
@@ -172,7 +172,7 @@
     height: 20px;
     font-size: 0.75rem;
   }
-  .search-btn span,
+  .search-btn .label,
   .search-btn kbd {
     display: none;
   }
