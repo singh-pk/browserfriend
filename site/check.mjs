@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// Checks the built site (_site/, from npm run build) before it is published:
+// Checks the built site (_site/, from bun run build) before it is published:
 //
-//   npm run check
+//   bun run check
 //
-//   1. Boundaries: the npm package and the Go module leave the website out, the plugin's icon is the
-//      brand's (the plugin installs by cloning the repository, so the site must stay small sources), and
-//      colours are written only in src/styles/tokens.css.
+//   1. Colours are written only in src/styles/tokens.css. (What users download, the npm package and the
+//      plugins, is checked by the Go tests: cmd/browserfriend/manifest_test.go.)
 //   2. Every page, in Chrome at 320 and 1280 px wide, served with the site's own _headers (so the Content
 //      Security Policy applies): no console errors or failed requests, nothing wider than the screen, and
 //      no accessibility violations (axe-core).
@@ -15,7 +14,7 @@
 //   6. Size: what each page needs before it shows, compressed, stays within its budget.
 //
 // Needs Chrome (or set CHROME=/path/to/chrome). Exits 1 on any failure.
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,33 +33,11 @@ const fail = (where, message) => failures.push(`${where}: ${message}`);
 const read = (file) => readFileSync(join(OUT, file), "utf8");
 
 if (!existsSync(join(OUT, "index.html"))) {
-  console.error("No _site/: run npm run build first.");
+  console.error("No _site/: run bun run build first.");
   process.exit(2);
 }
 
-/* ---------- 1. Boundaries ---------- */
-
-const packOutput = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-  cwd: ROOT,
-  encoding: "utf8",
-  stdio: ["ignore", "pipe", "ignore"],
-});
-const packedFiles = JSON.parse(packOutput)[0].files.map((entry) => entry.path);
-
-for (const file of packedFiles) {
-  if (/^(site|_site|assets)\//.test(file)) fail("npm package", `includes ${file}`);
-}
-
-if (!readFileSync(join(ROOT, "site/go.mod"), "utf8").includes("module ")) {
-  fail("site/go.mod", "missing: the Go module would include the website");
-}
-
-const pluginIcon = readFileSync(join(ROOT, "plugin/assets/icon.png"));
-const brandIcon = readFileSync(join(ROOT, "assets/brand/icon-512.png"));
-
-if (!pluginIcon.equals(brandIcon)) {
-  fail("plugin/assets/icon.png", "differs from assets/brand/icon-512.png (node assets/brand/render.mjs)");
-}
+/* ---------- 1. Colours ---------- */
 
 // Colours are written once, in src/styles/tokens.css; every other stylesheet uses var(--…).
 const stylesheets = readdirSync("src/styles", { recursive: true }).filter((name) => name.endsWith(".css"));

@@ -4,7 +4,7 @@ The site shares its approach with its siblings, Interview Magnet and Snowfence: 
 
 ## Colour
 
-Every colour is a token, written once in `src/styles/tokens.css`. Other stylesheets use only the tokens (`npm run check` fails on a raw colour anywhere else), and `src/lib/tokens.mjs` reads them for what CSS can't reach: the link-preview cards, the code colours and the web manifest.
+Every colour is a token, written once in `src/styles/tokens.css`. Other stylesheets use only the tokens (`bun run check` fails on a raw colour anywhere else), and `src/lib/tokens.mjs` reads them for what CSS can't reach: the link-preview cards, the code colours and the web manifest.
 
 | Token                         | Value                           | Means                                                            |
 | ----------------------------- | ------------------------------- | ---------------------------------------------------------------- |
@@ -26,7 +26,7 @@ How colour is used, as on Interview Magnet:
 
 Buttons are stickers: 12 px corners, a 2 px ink outline and a hard 4 px ink shadow down and to the right (3 px for the small nav button). They rise toward the pointer on hover and press flat when clicked. The main one is blue, the other white.
 
-Light theme only. Text meets WCAG AA; `npm run check` runs axe on every page.
+Light theme only. Text meets WCAG AA; `bun run check` runs axe on every page.
 
 ## Shape and space
 

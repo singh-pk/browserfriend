@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Draws browserfriend's X header (1500 × 500) with headless Chrome, in the link-preview cards' style:
 //
-//   node assets/social/render.mjs
+//   bun assets/social/render.mjs
 //
 // X lays the profile picture over the lower left of the header, so the words start right of it.
 // Like the brand PNGs, the result is committed: Chrome versions render it slightly differently.

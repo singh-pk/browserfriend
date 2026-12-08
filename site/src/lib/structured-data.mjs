@@ -1,7 +1,7 @@
 // The structured data (JSON-LD) search and answer engines read: one graph per page with the site, the
 // page and its maker, plus what each page adds: the app on the home page, an article and breadcrumbs in
 // the docs, and the questions and answers on the FAQ.
-import { NPM, REPO, SITE, X_CREATOR, X_SITE, xProfile } from "./config.mjs";
+import { GITHUB_OWNER, NPM, REPO, SITE, X_CREATOR, X_SITE, xProfile } from "./config.mjs";
 import { plainText } from "./markdown.mjs";
 import { cardFile, meta } from "./seo.mjs";
 
@@ -41,7 +41,7 @@ export function pageGraph({ path, title, description }, items = []) {
         "@id": MAKER_ID,
         name: `@${X_CREATOR}`,
         url: xProfile(X_CREATOR),
-        sameAs: [xProfile(X_CREATOR), "https://github.com/singh-pk"],
+        sameAs: [xProfile(X_CREATOR), GITHUB_OWNER],
       },
       ...items,
     ],
