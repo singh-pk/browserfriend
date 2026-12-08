@@ -63,8 +63,14 @@ func TestBusyPortInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if fresh == webSocket || settings.config().Port != moved || lockPID(profile) == first || alive(first) && strings.Contains(commandLine(first), profile) {
-		t.Fatalf("hung browser not replaced: ws %s (was %s), port %d, pid %d (was %d)", fresh, webSocket, settings.config().Port, lockPID(profile), first)
+	// The port may have moved again: on a busy computer the hung browser's port can still be taken for a
+	// moment after it has ended, and a taken port is moved off.
+	if fresh == webSocket || lockPID(profile) == first || !owned(settings.config()) {
+		t.Fatalf("hung browser not replaced: ws %s (was %s), pid %d (was %d)", fresh, webSocket, lockPID(profile), first)
+	}
+
+	if alive(first) && strings.Contains(commandLine(first), profile) {
+		t.Fatalf("the hung browser %d still runs on the profile", first)
 	}
 
 	// The person's own Chrome on the port: left running, the session moves again.
