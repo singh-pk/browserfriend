@@ -12,7 +12,7 @@ description = "tests that drive a real headless Chrome"
 run = "BF_CDP_TEST=1 go test -count=1 ./..."
 
 [tasks.lint]
-description = "tidy go.mod, gofumpt formatting, blank lines (wsl), unused code, staticcheck on every OS: each must print nothing"
+description = "tidy go.mod, package.json's copies, gofumpt formatting, blank lines (wsl), unused code, staticcheck on every OS: each must print nothing"
 run = '''
 set -e
 bin=$(mktemp -d)
@@ -24,6 +24,8 @@ GOBIN=$bin go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
 # Each check must print nothing on stdout; stderr (such as go's download messages) is not a failure.
 quiet() { out=$("$@") || exit 1; [ -z "$out" ] || { echo "$1:"; echo "$out"; exit 1; }; }
 quiet go mod tidy -diff
+# package.json's copies (mise run manifests) must already say what it says.
+mise run manifests --check
 quiet $bin/gofumpt -l $(git ls-files '*.go')
 for os in darwin linux windows; do
   GOOS=$os quiet $bin/deadcode -test ./...
@@ -61,10 +63,19 @@ mise run manifests
 
 [tasks.manifests]
 description = "copy package.json's version, description, addresses, licence and keywords into both plugins, the marketplace and .github/repository.json"
+usage = 'flag "--check" help="change nothing; fail if a copy differs from package.json"'
 run = '''
 set -eu
-# package.json is the one place these are written; go test fails if a copy differs (TestManifestsAgree).
-update() { f=$1; shift; jq --slurpfile p package.json "$@" "$f" > "$f.new" && mv "$f.new" "$f"; }
+# package.json is the one place these are written; mise run lint runs this with --check.
+stale=
+update() {
+  f=$1; shift
+  jq --slurpfile p package.json "$@" "$f" > "$f.new"
+  if [ "${usage_check:-false}" != true ]; then mv "$f.new" "$f"
+  elif cmp -s "$f" "$f.new"; then rm "$f.new"
+  else echo "$f differs from package.json: run mise run manifests"; rm "$f.new"; stale=1
+  fi
+}
 common='$p[0] as $p | ($p.repository.url | sub("^git\\+"; "") | sub("\\.git$"; "")) as $repo | ($repo | capture("github.com/(?<o>[^/]+)/").o) as $owner'
 update plugin/.claude-plugin/plugin.json "$common | .version = \$p.version | .description = \$p.description | .author.name = \$owner
   | .homepage = \$p.homepage | .repository = \$repo | .license = \$p.license | .keywords = \$p.keywords"
@@ -73,6 +84,7 @@ update plugin/.codex-plugin/plugin.json "$common | .version = \$p.version | .des
   | .interface.developerName = \$owner | .interface.websiteURL = \$p.homepage"
 update .claude-plugin/marketplace.json "$common | .owner.name = \$owner | .plugins[0].description = \$p.description"
 update .github/repository.json "$common | .description = \$p.description | .homepage = \$p.homepage"
+[ -z "$stale" ]
 '''
 
 [tasks.github]

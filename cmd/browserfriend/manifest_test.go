@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -36,96 +35,12 @@ func readJSON(t *testing.T, path string, into any) {
 	}
 }
 
-// npmPackage is what package.json says about the project: the one place it is written.
+// npmPackage is the part of package.json that decides what the npm package ships.
 type npmPackage struct {
-	Name        string
-	Version     string
-	Description string
-	Homepage    string
-	License     string
-	Keywords    []string
-	Repository  struct{ URL string }
-	Bin         map[string]string
-	Files       []string
-}
-
-// repository is the GitHub address package.json names, without git+ and .git.
-func (npm npmPackage) repository() string {
-	return strings.TrimSuffix(strings.TrimPrefix(npm.Repository.URL, "git+"), ".git")
-}
-
-// owner is the repository's GitHub account.
-func (npm npmPackage) owner() string {
-	return strings.Split(strings.TrimPrefix(npm.repository(), "https://github.com/"), "/")[0]
-}
-
-// Both plugins, the marketplace and the GitHub settings copy package.json (mise run manifests), and
-// release.json pins its version: every copy says the same, so changing package.json alone can't leave one
-// behind.
-func TestManifestsAgree(t *testing.T) {
-	var npm npmPackage
-
-	readJSON(t, "package.json", &npm)
-
-	type author struct{ Name string }
-
-	type plugin struct {
-		Version     string
-		Description string
-		Author      author
-		Homepage    string
-		Repository  string
-		License     string
-		Keywords    []string
-		Interface   struct{ DeveloperName, WebsiteURL string }
-	}
-
-	var claude, codex plugin
-
-	readJSON(t, "plugin/.claude-plugin/plugin.json", &claude)
-	readJSON(t, "plugin/.codex-plugin/plugin.json", &codex)
-
-	var marketplace struct {
-		Owner   author
-		Plugins []struct{ Description string }
-	}
-
-	readJSON(t, ".claude-plugin/marketplace.json", &marketplace)
-
-	var github struct{ Description, Homepage string }
-
-	readJSON(t, ".github/repository.json", &github)
-
-	var release struct{ Version string }
-
-	readJSON(t, "plugin/release.json", &release)
-
-	wantClaude := plugin{
-		Version: npm.Version, Description: npm.Description, Author: author{npm.owner()}, Homepage: npm.Homepage,
-		Repository: npm.repository(), License: npm.License, Keywords: npm.Keywords,
-	}
-	wantCodex := plugin{
-		Version: npm.Version, Description: npm.Description, Author: author{npm.owner()}, Homepage: npm.Homepage,
-		License: npm.License, Keywords: npm.Keywords,
-	}
-	wantCodex.Interface.DeveloperName = npm.owner()
-	wantCodex.Interface.WebsiteURL = npm.Homepage
-
-	for _, check := range []struct {
-		path      string
-		got, want any
-	}{
-		{"plugin/.claude-plugin/plugin.json", claude, wantClaude},
-		{"plugin/.codex-plugin/plugin.json", codex, wantCodex},
-		{".claude-plugin/marketplace.json owner", marketplace.Owner, author{npm.owner()}},
-		{".claude-plugin/marketplace.json description", marketplace.Plugins[0].Description, npm.Description},
-		{".github/repository.json", github, struct{ Description, Homepage string }{npm.Description, npm.Homepage}},
-		{"plugin/release.json", release.Version, "v" + npm.Version},
-	} {
-		if !reflect.DeepEqual(check.got, check.want) {
-			t.Errorf("%s differs from package.json (run mise run manifests):\n got %+v\nwant %+v", check.path, check.got, check.want)
-		}
-	}
+	Name    string
+	Version string
+	Bin     map[string]string
+	Files   []string
 }
 
 // headline is the claim of how many times fewer tokens browserfriend uses than the other two servers.
@@ -189,8 +104,9 @@ func TestTokenSavingsAgree(t *testing.T) {
 	within("Chrome DevTools MCP", devtools, measured[3], measured[4])
 }
 
-// What users download leaves the website out: the npm package ships only the launcher and its pinned
-// release, the plugins' folder holds only what a plugin needs, and the Go module stops at site/.
+// What users download leaves the website out: the npm package ships only the launcher and the release it
+// pins (the same version as package.json), the plugins' folder holds only what a plugin needs, and the Go
+// module stops at site/. (The plugins' manifests are package.json's copies, checked by mise run lint.)
 func TestDownloadsLeaveSiteOut(t *testing.T) {
 	var npm npmPackage
 
@@ -202,6 +118,14 @@ func TestDownloadsLeaveSiteOut(t *testing.T) {
 
 	if want := []string{"plugin/launch.js", "plugin/release.json"}; !slices.Equal(npm.Files, want) {
 		t.Errorf("package.json files are %q, want only %q", npm.Files, want)
+	}
+
+	var release struct{ Version string }
+
+	readJSON(t, "plugin/release.json", &release)
+
+	if release.Version != "v"+npm.Version {
+		t.Errorf("plugin/release.json pins %s, package.json is %s (mise run release-files)", release.Version, npm.Version)
 	}
 
 	pluginFiles := []string{

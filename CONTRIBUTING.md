@@ -35,7 +35,7 @@ mise install
 |---|---|
 | `mise run test` | Vet and unit tests |
 | `mise run chrome` | Tests that drive a real headless Chrome |
-| `mise run lint` | go.mod tidy, gofumpt, blank lines (wsl), unused code, staticcheck for every OS; must print nothing |
+| `mise run lint` | go.mod tidy, `package.json`'s copies, gofumpt, blank lines (wsl), unused code, staticcheck for every OS; must print nothing |
 | `mise run check` | Everything CI runs, plus the race detector and the real-Chrome tests |
 | `mise run site` | The website at http://localhost:4321, rebuilt as you edit |
 | `mise run site-check` | Build the website and check it, as CI does |
@@ -101,7 +101,7 @@ The site stays out of what users download: the Go module skips `site/` (it has i
 
 ## One place for each fact
 
-`package.json` is the one place for the version, description, addresses, licence and keywords. `mise run manifests` copies them into both plugins, the marketplace and `.github/repository.json`, and the website reads them from `package.json` itself. The token savings are written in the README's tagline, from the [benchmark](docs/comparison.md); every other place that states them must say the same. `go test` fails if any copy differs.
+`package.json` is the one place for the version, description, addresses, licence and keywords. `mise run manifests` copies them into both plugins, the marketplace and `.github/repository.json`, and the website reads them from `package.json` itself. The token savings are written in the README's tagline, from the [benchmark](docs/comparison.md); every other place that states them must say the same. `mise run lint` fails if a copy differs, and `go test` if a statement of the savings does.
 
 ## Releases
 
