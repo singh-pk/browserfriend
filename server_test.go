@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -180,39 +181,64 @@ func TestConfig(t *testing.T) {
 	}
 }
 
-// Options.Browser replaces the browser in the home folder, Console following the console feature; a
-// session with it reads a page in that browser and leaves the home folder without a profile. Run with
-// BF_CDP_TEST=1.
+// Options.Browser replaces the browser in the home folder, Console following the console feature: a
+// session with it reads a page in that browser and leaves the home folder without a profile. Its port is
+// taken, so the browser moves; the session's later calls follow the port SavePort saved, and closing the
+// browser closes it there. Run with BF_CDP_TEST=1.
 func TestBrowserOptionInChrome(t *testing.T) {
 	browsertest.Require(t)
 
 	home, elsewhere := t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"timing": {"pace": 0}, "features": {"console": true}}`), 0o600)
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	taken, err := net.Listen("tcp", "127.0.0.1:0") // another program on the port, answering nothing
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer taken.Close()
 
-	port := listener.Addr().(*net.TCPAddr).Port
-	listener.Close()
+	go func() {
+		for {
+			connection, err := taken.Accept()
+			if err != nil {
+				return
+			}
 
-	var saved []int
+			defer connection.Close()
+		}
+	}()
+
+	takenPort := taken.Addr().(*net.TCPAddr).Port
+
+	var mutex sync.Mutex // the embedding program's saved settings
 
 	given := browser.Config{
-		ProfileDir: filepath.Join(elsewhere, "profile"), SessionFile: filepath.Join(elsewhere, "session"), Port: port,
-		Executable: browsertest.FakeBrowser(t), SavePort: func(port int) error { saved = append(saved, port); return nil },
+		ProfileDir: filepath.Join(elsewhere, "profile"), SessionFile: filepath.Join(elsewhere, "session"), Port: takenPort,
+		Executable: browsertest.FakeBrowser(t),
+	}
+	given.SavePort = func(port int) error {
+		mutex.Lock()
+		given.Port = port
+		mutex.Unlock()
+
+		return nil
+	}
+	current := func() browser.Config {
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		return given
 	}
 
 	executable, _ := os.Executable()
 
-	server, err := New(Options{Home: home, Worker: codemode.Command(executable, "test"), Browser: &given})
+	server, err := New(Options{Home: home, Worker: codemode.Command(executable, "test"), Browser: current})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	config := server.browserConfig()
-	if config.ProfileDir != given.ProfileDir || config.SessionFile != given.SessionFile || config.Port != port || !config.Console || config.SavePort == nil {
+	if config.ProfileDir != given.ProfileDir || config.SessionFile != given.SessionFile || config.Port != takenPort || !config.Console {
 		t.Fatalf("config: %+v", config)
 	}
 
@@ -222,13 +248,6 @@ func TestBrowserOptionInChrome(t *testing.T) {
 	defer site.Close()
 
 	session := &session{t, connect(t, server), server}
-	t.Cleanup(func() {
-		server.Close()
-
-		if err := browser.Close(server.browserConfig()); err != nil {
-			t.Error(err)
-		}
-	})
 
 	if text := session.code(`bf.open({url: "`+site.URL+`"}); return bf.snapshot()`, false); !strings.Contains(text, "Read") {
 		t.Fatalf("snapshot: %s", text)
@@ -242,8 +261,15 @@ func TestBrowserOptionInChrome(t *testing.T) {
 		t.Errorf("the home folder has a profile: %v", err)
 	}
 
-	if len(saved) != 0 {
-		t.Errorf("the port moved: %v", saved)
+	moved := server.browserConfig()
+	if moved.Port == takenPort || browser.WebSocketURL(moved) == "" {
+		t.Fatalf("the session did not follow the move off port %d: %+v", takenPort, moved)
+	}
+
+	server.Close()
+
+	if err := browser.Close(server.browserConfig()); err != nil || browser.WebSocketURL(moved) != "" {
+		t.Errorf("close on the moved port: %v", err)
 	}
 }
 

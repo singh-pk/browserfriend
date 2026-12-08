@@ -37,10 +37,12 @@ import (
 type Options struct {
 	Home   string
 	Worker codemode.Worker
-	// Browser, when set, is the browser the session drives in place of the one in Home: its profile,
-	// session file, port, program, and SavePort, which keeps a port the browser moved to. Home still
-	// holds settings.json, whose browser part is then unused; Console follows the console feature.
-	Browser *browser.Config
+	// Browser, when set, gives the browser the session drives in place of the one in Home: its profile,
+	// session file, port, program, and SavePort, which keeps a port the browser moved to. The session
+	// calls it each time it needs the browser, so it must return the current settings, including a
+	// port SavePort saved, and be safe to call from any goroutine. Home still holds settings.json, whose
+	// browser part is then unused; Console follows the console feature.
+	Browser func() browser.Config
 	// Rewrite, when set, changes each address a tab loads (cdp.Tabs.Rewrite).
 	Rewrite func(address string) string
 }
@@ -216,7 +218,7 @@ func (s *Session) browserConfig() browser.Config {
 	s.mutex.Unlock()
 
 	if s.options.Browser != nil {
-		config := *s.options.Browser
+		config := s.options.Browser()
 		config.Console = features.Console
 
 		return config
