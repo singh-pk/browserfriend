@@ -27,7 +27,7 @@
   // Controls that hold a value, shown after their name.
   const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'slider', 'spinbutton']);
 
-  // Buttons whose value is their caption, and the caption an input shows when it has no value.
+  // Button inputs whose value is their caption, and the caption one shows when it has no value.
   const CAPTIONED_INPUTS = new Set(['submit', 'button', 'reset']);
   const DEFAULT_CAPTIONS = { submit: 'Submit', reset: 'Reset' };
 
@@ -103,10 +103,12 @@
   }
 
   // The words a button input shows: its value, else the browser's own caption; an image shows its alt.
+  // A <button> shows its content, not its value.
   function caption(element) {
-    if (element.tagName === 'INPUT' && element.type === 'image') return clean(element.alt);
+    if (element.tagName !== 'INPUT') return '';
+    if (element.type === 'image') return clean(element.alt);
     if (!CAPTIONED_INPUTS.has(element.type)) return '';
-    return clean(element.value) || (element.tagName === 'INPUT' && DEFAULT_CAPTIONS[element.type]) || '';
+    return clean(element.value) || DEFAULT_CAPTIONS[element.type] || '';
   }
 
   function valueOf(element) {
