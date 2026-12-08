@@ -2,15 +2,16 @@
    18px corners, 24px in); drawings sit on the flat cobalt wash with an ink edge. */
 
 /* Hero */
-.hero { padding-top: clamp(40px, 7vw, 88px); text-align: center; }
-.eyebrow { display: inline-flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); font-size: 0.8438rem; color: var(--ink2); }
-.eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: breathe 2.8s ease-in-out infinite; }
-.eyebrow .ver { padding: 2px 8px; border-radius: 999px; background: var(--well); font: 500 0.75rem var(--mono); color: var(--ink2); }
-@keyframes breathe { 50% { box-shadow: 0 0 0 6px var(--accent-soft); } }
-.hero h1 { max-width: 14ch; margin: 22px auto 0; font-size: clamp(2.625rem, 1.2rem + 5.2vw, 5.25rem); line-height: .98; letter-spacing: -0.05em; }
-.hero h1 .serif { letter-spacing: -0.03em; }
-.lede { max-width: 42rem; margin: 22px auto 0; font-size: clamp(1.0625rem, 1rem + .35vw, 1.1875rem); color: var(--ink2); text-wrap: balance; }
-.ctas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 30px; }
+.hero { padding-top: clamp(28px, 5vw, 56px); text-align: center; }
+.eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px 0 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); font-size: 0.875rem; font-weight: 500; color: var(--ink2); text-decoration: none; transition: color var(--t2), box-shadow var(--t2); }
+.eyebrow:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
+.eyebrow .ver { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--well); color: var(--ink); font: 500 0.75rem var(--mono); letter-spacing: .02em; box-shadow: inset 0 0 0 1px var(--line); }
+.eyebrow .arr { transition: transform var(--t2) var(--ease); }
+.eyebrow:hover .arr { transform: translateX(3px); }
+.hero h1 { max-width: 22ch; margin: 22px auto 0; font-size: clamp(2.5rem, 1.1rem + 4.2vw, 4.375rem); line-height: 1; letter-spacing: -0.045em; }
+.hero h1 .serif { letter-spacing: -0.02em; }
+.lede { max-width: 38rem; margin: 20px auto 0; font-size: clamp(1.0625rem, 1rem + .3vw, 1.1875rem); line-height: 1.55; color: var(--ink2); text-wrap: balance; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 28px; }
 
 /* The drawing sits half on the wash, which runs the width of the screen. */
 .stage { margin-top: clamp(40px, 6vw, 64px); background: linear-gradient(to bottom, transparent 42%, var(--scene) 42%); border-bottom: 1px solid var(--line); }

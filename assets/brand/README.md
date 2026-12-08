@@ -2,7 +2,7 @@
 
 | File | What it is | Used by |
 |---|---|---|
-| `logo.svg` | The logo: Pip's browser window on a cobalt tile | The site's favicon and header |
+| `logo.svg` | The logo: Pip's browser window on an ultramarine tile | The site's favicon and header |
 | `app-icon.svg` | The same, full bleed, for platforms that round the corners themselves | Source of the two PNGs below |
 | `icon-512.png` | `logo.svg` at 512 px | The README; copied to `plugin/assets/icon.png` for the plugins |
 | `apple-touch-icon.png`, `icon-32.png` | `app-icon.svg` at 180 and 32 px | The site |

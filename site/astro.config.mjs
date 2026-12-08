@@ -12,13 +12,13 @@ const font = (name, cssVariable, file, variant, fallbacks) => ({ provider: fontP
 // grey for comments. See DESIGN.md.
 const theme = {
   name: "browserfriend", type: "light",
-  colors: { "editor.background": "#ffffff", "editor.foreground": "#121a33" },
+  colors: { "editor.background": "#ffffff", "editor.foreground": "#0d1230" },
   tokenColors: [
-    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#6b7088", fontStyle: "italic" } },
-    { scope: ["keyword", "storage", "constant.language", "support.type.property-name", "entity.name.tag"], settings: { foreground: "#1f43b0" } },
-    { scope: ["string", "string.quoted", "markup.inline.raw"], settings: { foreground: "#6a3fa0" } },
-    { scope: ["constant.numeric", "constant.other"], settings: { foreground: "#1f43b0" } },
-    { scope: ["entity.name.function", "support.function", "variable.function"], settings: { foreground: "#121a33", fontStyle: "bold" } },
+    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#63687f", fontStyle: "italic" } },
+    { scope: ["keyword", "storage", "constant.language", "support.type.property-name", "entity.name.tag"], settings: { foreground: "#1c2d94" } },
+    { scope: ["string", "string.quoted", "markup.inline.raw"], settings: { foreground: "#9a2a52" } },
+    { scope: ["constant.numeric", "constant.other"], settings: { foreground: "#1c2d94" } },
+    { scope: ["entity.name.function", "support.function", "variable.function"], settings: { foreground: "#0d1230", fontStyle: "bold" } },
   ],
 };
 
