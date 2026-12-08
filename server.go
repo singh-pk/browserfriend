@@ -38,6 +38,7 @@ type Options struct {
 // args are every function's arguments: each function's schema says which it takes.
 type args struct {
 	Tab          string   `json:"tab"`
+	ID           string   `json:"id"`
 	Ref          string   `json:"ref"`
 	URL          string   `json:"url"`
 	Script       string   `json:"js"`
@@ -104,6 +105,10 @@ func (s *Session) AddTo(tool *mcptool.Tool) {
 
 	if s.sessionSettings.Features.Session {
 		s.addHandoff(tool)
+	}
+
+	if s.sessionSettings.Features.Network {
+		s.addNetwork(tool)
 	}
 }
 
@@ -231,6 +236,11 @@ func (s *Session) browser(ctx context.Context) (*cdp.Browser, error) {
 	defer s.mutex.Unlock()
 
 	connection.SetTiming(s.sessionSettings.Timing)
+
+	if s.sessionSettings.Features.Network {
+		connection.RecordRequests()
+	}
+
 	s.connection, s.attached = connection, map[string]*cdp.Tab{}
 
 	return connection, nil
@@ -302,6 +312,12 @@ func (s *Session) note(format string, args ...any) {
 func (s *Session) events() []any {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
+	for id, tab := range s.attached {
+		if failed := tab.Failed(); failed > 0 {
+			s.notes = append(s.notes, fmt.Sprintf("%s: requests failed: %d (requests() lists them)", id, failed))
+		}
+	}
 
 	notes := s.notes
 	s.notes = nil

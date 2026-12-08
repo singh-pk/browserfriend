@@ -35,10 +35,14 @@ type Tab struct {
 	typing         *humanize.Typist // typing session, see typist
 
 	dialogs []string // dialogs the page opened, answered automatically
+
+	requests []Request // the latest network requests, when the connection records them
+	failed   int       // requests that failed since Failed was last called
 }
 
 // NewTab opens a blank tab of its own (in the background when asked) and attaches to it. Only the
-// Page domain is enabled (load events and frames); never Runtime. A foreground tab is the visible tab
+// Page domain is enabled (load events and frames), and Network when the connection records requests;
+// never Runtime. A foreground tab is the visible tab
 // of the browser's current window but does not raise the window or take the person's focus.
 func (b *Browser) NewTab(ctx context.Context, background bool) (*Tab, error) {
 	params := map[string]any{"url": "about:blank", "background": background}
@@ -98,6 +102,13 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	if err := tab.Call(ctx, "Page.enable", nil, nil); err != nil {
 		tab.detach(ctx)
 		return nil, err
+	}
+
+	if b.recording.Load() {
+		if err := tab.Call(ctx, "Network.enable", map[string]any{"maxTotalBufferSize": 16 << 20, "maxResourceBufferSize": 4 << 20}, nil); err != nil {
+			tab.detach(ctx)
+			return nil, err
+		}
 	}
 
 	// Tabs open without taking the person's focus, and Chrome holds keys, clicks and scrolls for a page
@@ -185,6 +196,8 @@ func (t *Tab) dispatch() {
 
 				t.Call(ctx, "Page.handleJavaScriptDialog", map[string]any{"accept": dialog.Type == page.DialogTypeAlert}, nil)
 			}()
+		case "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed":
+			t.record(received.Method, received.Params)
 		case "Page.frameNavigated":
 			var navigation page.EventFrameNavigated
 			if jsonv2.Unmarshal(received.Params, &navigation, chromedp.DefaultUnmarshalOptions) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {

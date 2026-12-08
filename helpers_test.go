@@ -96,14 +96,24 @@ type session struct {
 }
 
 // start starts a session, with the features named turned on, and a site: / is the shop, /next a
-// second page.
+// second page, /fetches a page that fetches /api (JSON) and shows /missing.png (not found).
 func start(t *testing.T, features ...string) (*session, string) {
 	t.Helper()
 	browsertest.Require(t)
 
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/next" {
+		switch r.URL.Path {
+		case "/next":
 			fmt.Fprint(w, `<!doctype html><title>Next</title><p>Second page</p>`)
+			return
+		case "/fetches":
+			fmt.Fprint(w, `<!doctype html><img src="/missing.png"><script>fetch("/api").then(r => r.json()).then(() => document.body.append("fetched"))</script>`)
+			return
+		case "/api":
+			fmt.Fprint(w, `{"items":[1,2,3]}`)
+			return
+		case "/missing.png":
+			http.NotFound(w, r)
 			return
 		}
 
