@@ -4,7 +4,7 @@
 // closing line are written here. index.md, the page for agents, is README.md itself.
 import Base from "../layouts/Base.astro";
 import "../styles/home.css";
-import hero from "../art/hero.svg?raw";
+import HeroRun from "../components/HeroRun.astro";
 import pip from "../art/pip.svg?raw";
 import { REPO, SITE } from "../lib/repo.mjs";
 import { clients, compare, compareIntro, detect, firstAsk, humans, inline, lastRun, needs, release, tagline, tokens, useCases, why } from "../lib/landing.mjs";
@@ -55,9 +55,7 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
       <a class="btn quiet" href="/docs">Read the docs</a>
     </div>
   </div>
-  <div class="stage">
-    <figure class="wrap hero-art"><Fragment set:html={hero} /></figure>
-  </div>
+  <div class="wrap"><HeroRun /></div>
   <div class="wrap works">
     <span>Works with</span>
     <p>{tagline[1].replace(/^Works with /, "").replace(/\.$/, "")}</p>

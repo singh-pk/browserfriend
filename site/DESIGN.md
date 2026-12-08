@@ -42,7 +42,7 @@ Motion is small and confirms something; it never decorates by itself.
 
 - `--t1` 120 ms for presses, `--t2` 200 ms for hovers, `--t3` 600 ms for reveals, all on one ease-out curve.
 - Sections below the fold fade up once as they scroll in, cards in a row a beat apart. Bars in the benchmark grow when they appear.
-- The hero drawing idles: the cursor trail marches, the caret blinks, Pip bobs and blinks, the flag waves.
+- The hero (HeroRun.astro) plays one job once, then holds: the steps arrive in turn, the address is typed key by key, the cursor curves to Continue, the two cards drop in. After that only the caret, the trail, Pip and the flag move. With reduced motion it starts finished.
 - `prefers-reduced-motion: reduce` turns all of it off; content is then shown at rest.
 
 ## Type
