@@ -3,9 +3,9 @@
 
 /* Hero */
 .hero { padding-top: clamp(28px, 5vw, 56px); text-align: center; }
-.eyebrow { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px 0 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); font-size: 0.875rem; font-weight: 500; color: var(--ink2); text-decoration: none; transition: color var(--t2), box-shadow var(--t2); }
+.eyebrow { display: inline-flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 14px 0 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); font-size: 0.875rem; font-weight: 500; color: var(--ink2); text-decoration: none; transition: color var(--t2), box-shadow var(--t2); }
 .eyebrow:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
-.eyebrow .ver { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--well); color: var(--ink); font: 500 0.75rem var(--mono); letter-spacing: .02em; box-shadow: inset 0 0 0 1px var(--line); }
+.eyebrow .ver { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; background: var(--well); color: var(--ink); font: 500 0.75rem var(--mono); letter-spacing: .02em; box-shadow: inset 0 0 0 1px var(--line); }
 .eyebrow .arr { transition: transform var(--t2) var(--ease); }
 .eyebrow:hover .arr { transform: translateX(3px); }
 /* On phones the pill stays one line: smaller words, then no arrow, then no version on the narrowest. */
@@ -26,10 +26,10 @@
 .run { --agent: 400px; --pad: 44px; position: relative; display: grid; grid-template-columns: var(--agent) minmax(0, 1fr); gap: 84px; align-items: start;
   margin: clamp(40px, 6vw, 64px) 0 0; padding: var(--pad) var(--pad) 52px; border: 1.5px solid var(--edge); border-radius: 28px; background: var(--scene); text-align: left; }
 .run .win, .run .moment { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 32px -20px rgba(var(--tint), .4); }
-.run .bar { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; background: var(--well); border-bottom: 1.5px solid var(--edge); font: 0.75rem var(--mono); color: var(--ink); }
+.run .bar { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 14px; background: var(--well); border-bottom: 1.5px solid var(--edge); font: 0.75rem var(--mono); color: var(--ink); }
 .run .dots { display: flex; gap: 5px; }
 .run .dots i { width: 9px; height: 9px; border-radius: 50%; border: 1.3px solid var(--edge); background: var(--surface); }
-.run .url { flex: 1; max-width: 300px; height: 22px; padding: 0 12px; border-radius: 11px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--edge); line-height: 22px; }
+.run .url { flex: 1; max-width: 300px; min-height: 22px; padding: 2px 12px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--edge); line-height: 1.5; }
 .run small { display: block; font-size: 0.75rem; color: var(--ink2); }
 
 .agent .body { display: grid; gap: 16px; padding: 18px; }
@@ -52,7 +52,7 @@
 .page .thumb { width: 38px; height: 38px; border-radius: 8px; border: 1.5px solid var(--edge); background: linear-gradient(to bottom, var(--sun) 0 30%, #e6c79a 30% 36%, var(--sun) 36% 64%, #e6c79a 64% 70%, var(--sun) 70%); }
 .page .in { margin-left: auto; white-space: nowrap; padding: 2px 9px; border-radius: 999px; border: 1.5px solid var(--edge); background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 600; box-shadow: 1.5px 1.5px 0 var(--edge); }
 .page .h { margin: 8px 0 0; font-weight: 600; font-size: 1.0625rem; }
-.page .field { display: flex; align-items: center; width: min(100%, 300px); height: 38px; padding: 0 12px; border-radius: 9px; border: 1.5px solid var(--ink3); font-size: 0.9375rem; white-space: pre; }
+.page .field { display: flex; align-items: center; width: min(100%, 300px); min-height: 38px; padding: 0 12px; border-radius: 9px; border: 1.5px solid var(--ink3); font-size: 0.9375rem; white-space: pre; }
 .page .field.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .page .field.ph { color: var(--ink2); }
 .page .caret { width: 2px; height: 18px; margin-left: 1px; background: var(--accent); }
@@ -247,7 +247,7 @@
 .rows li > span > a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .rows small { display: block; margin-top: 2px; font-size: 0.8438rem; line-height: 1.45; color: var(--ink2); }
 /* The verdict is a small sticker, like the buttons: ink edge, hard shadow, a tick for human. */
-.pill { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 4px; border-radius: 999px; border: 1.5px solid var(--edge); box-shadow: 2px 2px 0 var(--edge); font-size: 0.8125rem; font-weight: 600; line-height: 1; padding-top: 1px; color: #fff; text-decoration: none; transition: transform var(--t1) var(--ease), box-shadow var(--t1) var(--ease); }
+.pill { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 11px 0 4px; border-radius: 999px; border: 1.5px solid var(--edge); box-shadow: 2px 2px 0 var(--edge); font-size: 0.8125rem; font-weight: 600; line-height: 1; padding-top: 1px; color: #fff; text-decoration: none; transition: transform var(--t1) var(--ease), box-shadow var(--t1) var(--ease); }
 .pill::before { content: ""; width: 17px; height: 17px; border-radius: 50%; background: #fff center / 15px no-repeat; }
 .pill.ok { background: var(--accent); }
 .pill.ok::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.3l2.6 2.6L13 6.5' fill='none' stroke='%232b59ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
@@ -291,8 +291,8 @@
   .ctas { margin-top: 22px; gap: 10px; }
   .btn:not(.sm) { min-height: 42px; gap: 8px; padding: 0 16px; border-radius: 11px; font-size: 0.9062rem; box-shadow: 3px 3px 0 var(--edge); }
   .btn:not(.sm) .arr { width: 20px; height: 20px; font-size: 0.75rem; }
-  .eyebrow { height: 28px; padding-right: 12px; font-size: 0.75rem; }
-  .eyebrow .ver { height: 22px; padding: 0 8px; font-size: 0.6875rem; }
+  .eyebrow { min-height: 28px; padding-right: 12px; font-size: 0.75rem; }
+  .eyebrow .ver { min-height: 22px; padding: 0 8px; font-size: 0.6875rem; }
   .hero { padding-top: 22px; }
   .works { padding-top: 22px; }
   .works p { font-size: 0.875rem; }
@@ -327,16 +327,6 @@
   .bar .name, .bar .val { font-size: 0.875rem; }
   .bar .track { height: 12px; }
   .bars .note { padding-top: 12px; font-size: 0.8125rem; }
-  /* The table fits the screen: all three tools side by side, no sideways scroll. */
-  .table table { min-width: 0; font-size: 0.8125rem; }
-  .table col.m { width: 34%; }
-  .table th, .table td { padding: 10px 4px; }
-  .table th:first-child { padding-left: 14px; }
-  .table thead th { padding: 14px 4px 12px; font-size: 0.75rem; }
-  .table .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .table .short { display: inline; }
-  .yes, .no { gap: 5px; font-size: 0.8125rem; }
-  .yes::before, .no::before { width: 14px; height: 14px; background-size: 14px; }
 
   .score { gap: 10px; padding: 22px 18px; }
   .score .n { font-size: 3.5rem; }
@@ -345,7 +335,7 @@
   .rows li { gap: 12px; padding: 10px 8px; }
   .rows li > span > a { display: block; font-size: 0.9062rem; line-height: 1.35; }
   .rows small { font-size: 0.7812rem; }
-  .rows .pill { height: 22px; padding-right: 8px; font-size: 0.6875rem; }
+  .rows .pill { min-height: 22px; padding-right: 8px; font-size: 0.6875rem; }
   .rows .pill::before { width: 14px; height: 14px; background-size: 12px; }
 
   .uses { padding: 6px 0; }
@@ -358,4 +348,17 @@
   .close-card { gap: 16px; padding: 24px 20px; }
   .close-card p { margin-top: 10px; font-size: 0.9688rem; }
   .pip-art { max-width: 160px; }
+}
+
+/* Up to 640px wide the comparison table fits its card: all three tools side by side, no sideways scroll. */
+@media (max-width: 40em) {
+  .table table { min-width: 0; font-size: 0.8125rem; }
+  .table col.m { width: 34%; }
+  .table th, .table td { padding: 10px 4px; }
+  .table th:first-child { padding-left: 14px; }
+  .table thead th { padding: 14px 4px 12px; font-size: 0.75rem; }
+  .table .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table .short { display: inline; }
+  .yes, .no { gap: 5px; font-size: 0.8125rem; }
+  .yes::before, .no::before { width: 14px; height: 14px; background-size: 14px; }
 }
