@@ -19,8 +19,11 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
   ref(element) { const refs = window.__bfRefs || (window.__bfRefs = { all: [], ids: new WeakMap() }); let id = refs.ids.get(element);
     if (id === undefined) { id = refs.all.push(new WeakRef(element)); refs.ids.set(element, id); } return 'e' + id; },
   element(ref) { const element = window.__bfRefs?.all[+String(ref).slice(1) - 1]?.deref(); return element && element.isConnected ? element : null; },
-  // refRect: the box of the element of a ref, kept as the target hit() checks.
-  refRect(ref) { const element = this.element(ref); if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(); return [rect.left, rect.top, rect.width, rect.height, innerWidth, innerHeight]; },
+  // target: the box of element, kept as the target hit() checks; refRect and cssRect measure with it.
+  target(element) { if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(); return [rect.left, rect.top, rect.width, rect.height, innerWidth, innerHeight]; },
+  refRect(ref) { return this.target(this.element(ref)); },
+  // cssRect: the nth visible element matching css (and match, a function of an element, when given).
+  cssRect(css, nth, match) { return this.target([...document.querySelectorAll(css)].filter(element => element.checkVisibility({ visibilityProperty: true }) && (!match || match(element)))[nth]); },
   // hit: whether a click at (x, y) lands on the element refRect last measured, not on a cookie
   // banner, sticky footer or overlay drawn over it.
   hit(x, y) { const target = window.__bfTarget; if (!target) return true; let currentDocument = document, element = currentDocument.elementFromPoint(x, y);
@@ -45,7 +48,7 @@ func js(call string, args ...any) string {
 	return "(() => { " + lib + "return pageTools." + call + "(" + strings.Join(encoded, ", ") + "); })()"
 }
 
-// Tab is what ClickRef needs from a browser tab. *cdp.Tab is the real one; tests use a fake.
+// Tab is what the clicks need from a browser tab. *cdp.Tab is the real one; tests use a fake.
 type Tab interface {
 	Eval(ctx context.Context, expr string, out any) error
 	Click(ctx context.Context, x, y float64) error
@@ -55,20 +58,23 @@ type Tab interface {
 	ScrollEnd(ctx context.Context) error
 }
 
-// into scrolls with the mouse wheel until the element of ref is in the middle of the viewport, or
-// wholly visible, and returns a point inside it a little off centre, as a hand would land.
-func into(ctx context.Context, tab Tab, ref string) (float64, float64, error) {
-	rect := js("refRect", ref)
+// errMissing: the element measure looks for is not on the page.
+var errMissing = errors.New("no such element on the page")
+
+// into scrolls with the mouse wheel until the element measure (a script answering its box) finds is in
+// the middle of the viewport, or wholly visible, and returns a point inside it a little off centre, as a
+// hand would land.
+func into(ctx context.Context, tab Tab, measure string) (float64, float64, error) {
 	covered := 0
 
 	for try := 0; try < 24; try++ {
 		var box []float64
-		if err := tab.Eval(ctx, rect, &box); err != nil {
+		if err := tab.Eval(ctx, measure, &box); err != nil {
 			return 0, 0, err
 		}
 
 		if len(box) < 6 {
-			return 0, 0, errors.New(ref + " is not on the page now: take a new snapshot")
+			return 0, 0, errMissing
 		}
 
 		x, y, width, height, viewWidth, viewHeight := box[0], box[1], box[2], box[3], box[4], box[5]
@@ -124,12 +130,44 @@ func into(ctx context.Context, tab Tab, ref string) (float64, float64, error) {
 // ClickRef clicks the element a snapshot named ref (e12) like a person: it wheels the page until the
 // element is in view and clear of overlays, then clicks a point inside it.
 func ClickRef(ctx context.Context, tab Tab, ref string) error {
-	x, y, err := into(ctx, tab, ref)
+	x, y, err := into(ctx, tab, js("refRect", ref))
+	if errors.Is(err, errMissing) {
+		return errors.New(ref + " is not on the page now: take a new snapshot")
+	}
+
 	if err != nil {
 		return err
 	}
 
 	return tab.Click(ctx, x, y)
+}
+
+// ClickCSS clicks the nth visible element matching css as ClickRef clicks. It reports false when there
+// is no such element.
+func ClickCSS(ctx context.Context, tab Tab, css string, nth int) (bool, error) {
+	return clickMeasured(ctx, tab, js("cssRect", css, nth))
+}
+
+// ClickWhere clicks the first visible element matching css for which match, the source of a JavaScript
+// function of an element (element => ...), returns true, as ClickRef clicks. It reports false when there
+// is none. match runs in the isolated world and is the caller's own code: values in it must be quoted
+// (cdp.QuoteJS).
+func ClickWhere(ctx context.Context, tab Tab, css, match string) (bool, error) {
+	return clickMeasured(ctx, tab, "(() => { "+lib+"const match = ("+match+"\n); return pageTools.cssRect("+cdp.QuoteJS(css)+", 0, match); })()")
+}
+
+// clickMeasured clicks the element measure finds, reporting false when there is none.
+func clickMeasured(ctx context.Context, tab Tab, measure string) (bool, error) {
+	x, y, err := into(ctx, tab, measure)
+	if errors.Is(err, errMissing) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	return true, tab.Click(ctx, x, y)
 }
 
 // land is a random point inside the box a little off centre, as a hand would land.

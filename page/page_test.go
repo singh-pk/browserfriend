@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/singh-pk/browserfriend/browser/browsertest"
+	"github.com/singh-pk/browserfriend/cdp"
 )
 
 // fakeTab is a scripted Tab. Eval works out which helper a script calls (pageTools.<function> from js())
@@ -305,6 +306,52 @@ func TestClickRefInChrome(t *testing.T) {
 
 	if err := ClickRef(ctx, tab, ref); err == nil || !strings.Contains(err.Error(), "is not on the page now") {
 		t.Fatalf("ClickRef on a removed element: %v", err)
+	}
+}
+
+// ClickCSS and ClickWhere in a real Chrome: the nth visible match is clicked (a hidden one is not
+// counted), so is the match a function picks, and no match reports false. Run with BF_CDP_TEST=1.
+func TestClickCSSInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<div style="height:2500px"></div>
+<button style="display:none" onclick="document.title=this.textContent">hidden</button>
+<button onclick="document.title=this.textContent">first</button>
+<button onclick="document.title=this.textContent">second</button>
+<button onclick="document.title=this.textContent" data-who="ada">third</button>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	title := func() string {
+		var title string
+		if err := tab.Eval(ctx, "document.title", &title); err != nil {
+			t.Fatal(err)
+		}
+
+		return title
+	}
+
+	if found, err := ClickCSS(ctx, tab, "button", 1); err != nil || !found || title() != "second" {
+		t.Fatalf("ClickCSS(button, 1) = %v, %v; title %q", found, err, title())
+	}
+
+	if found, err := ClickWhere(ctx, tab, "button", `element => element.dataset.who === `+cdp.QuoteJS("ada")); err != nil || !found || title() != "third" {
+		t.Fatalf("ClickWhere = %v, %v; title %q", found, err, title())
+	}
+
+	if found, err := ClickCSS(ctx, tab, "button", 3); err != nil || found {
+		t.Fatalf("ClickCSS past the visible matches = %v, %v", found, err)
+	}
+
+	if found, err := ClickWhere(ctx, tab, "button", "element => false"); err != nil || found {
+		t.Fatalf("ClickWhere with no match = %v, %v", found, err)
 	}
 }
 
