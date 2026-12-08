@@ -24,7 +24,7 @@ Nothing on the site is a copy. Each page is read from the repository when the si
 | `/llms.txt`                                     | The repository's `llms.txt`, linking to those Markdown pages                                               |
 | `/results/*.json`                               | `detect/results/`                                                                                          |
 
-Only a few lines are written in `site/`: the home page's headline (`Hero.astro`), the six storyboard captions (`Story.astro`) and the closing line (`Closing.astro`), all in `src/components/home/`.
+Only a few lines are written in `site/`, all in `src/components/home/`: the home page's headline (`Hero.astro`), the storyboard captions (`Story.astro`), the closing line (`Closing.astro`), each section's title, and short notes beside the README's words, such as the line under the token chart (`Comparison.astro`) and the install link (`Install.astro`).
 
 The build stops, saying what to fix, if a README section the home page reads is missing or changed shape, if a doc links to a file that doesn't exist, or if a Mermaid diagram changed. A diagram is drawn by hand for the site, in `src/diagrams/<page>.svg`, next to the exact Mermaid source it was drawn from (`<page>.mmd`). Change the Mermaid in the doc, and the build asks you to redraw the picture and copy the new source over.
 
@@ -71,7 +71,7 @@ Pages load the data; components only draw what their props give them, and each i
 
 `bun run check` (after `bun run build`) opens every page in Chrome at 320 and 1280 px, with the site's own security headers, and fails on: a console error or failed request, anything wider than the screen, an accessibility problem found by [axe](https://github.com/dequelabs/axe-core), a broken link or `#anchor`, search that finds nothing, and a page over its size budget. It also checks that no stylesheet but `tokens.css` writes a raw colour. What users download, the npm package and the plugins, is checked by the Go tests, so the site's files can't reach it.
 
-It also runs `seo-audit.mjs`, the same search and answer-engine audit as Interview Magnet's, and prints a score for each group; any failed check fails the build:
+It also runs `seo-audit.mjs`, a search and answer-engine audit, and prints a score for each group; any failed check fails the build:
 
 - **SEO**: titles of 30–65 characters and descriptions of 70–160, unique; canonical addresses; `en-US`; one h1; a complete social card (Open Graph and X) with its own 1200 × 630 picture and alt text that says what it shows; icons and a web manifest; the sitemap, `robots.txt` and a noindex 404.
 - **GEO**: `llms.txt` in the llmstxt.org shape; every link in it and in the Markdown copies resolves; every page links its Markdown copy; AI crawlers allowed by name; 600+ words on the home page before any script runs; the token figures and test counts agree between the page, `index.md` and `llms.txt`.

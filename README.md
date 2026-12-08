@@ -74,11 +74,13 @@ codex plugin marketplace add singh-pk/browserfriend
 codex plugin add browserfriend@browserfriend
 ```
 
-**Cursor, VS Code, Claude Desktop, Windsurf, Cline, or any MCP client**
+**Cursor, VS Code, Claude Desktop, Windsurf, Cline, Zed, or any MCP client**
 
 ```json
 { "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }
 ```
+
+Some clients name the key differently, such as `servers` in VS Code.
 
 Then ask your agent: *"Open news.ycombinator.com and list the top 5 stories."*
 

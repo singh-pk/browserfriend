@@ -36,13 +36,15 @@ To sign in before you ask for anything, open the browser yourself with the site'
 npx browserfriend start https://site.example/login
 ```
 
-Use `browserfriend start` instead if you installed with Go. The window stays open after your agent's session ends. You can also just let your agent open the site, and sign in when it asks you to.
+Use `browserfriend start` instead if you installed with Go. Options such as `--home` can go before or after `start`. The window stays open after your agent's session ends. You can also just let your agent open the site, and sign in when it asks you to.
 
 ## When it needs you
 
 browserfriend doesn't solve captchas. When a page shows one, your agent is told, and it can ask you to solve it in the browser window. browserfriend then waits longer between page loads on that site.
 
 With the [`session` feature](settings.md#features) turned on, your agent can also bring a tab to the front for you, for a captcha, a sign-in or anything else it needs a person for. That tab stays open after the session ends, so you can finish in your own time.
+
+When a page opens a dialog, browserfriend answers it so the page doesn't freeze, and tells your agent what it said. An alert is acknowledged. A confirmation, a prompt or a "leave site?" question is declined, so nothing is agreed to on your behalf.
 
 ## Speed
 
@@ -79,23 +81,23 @@ Sign in to Example
 
 Then it acts on a reference, such as `bf.click({ ref: "e4" })`. A snapshot covers what's on screen unless the agent asks for the whole page, and hidden text never appears in it.
 
-Programs run in a sandbox with no access to your files or the network, only to the browser, and each has limits on time, calls and the size of its result ([settings](settings.md#program-limits)).
+Programs run in a sandbox with no access to your files or the network, only to the browser (`upload` reads the files it's given), and each has limits on time, calls and the size of its result ([settings](settings.md#program-limits)).
 
 ## Functions
 
 | Function | What it does |
 |---|---|
-| `open({ url, tab? })` | Load a page, in a new tab unless `tab` is given |
+| `open({ url, tab? })` | Load a page, in a new tab unless `tab` is given. Only `http` and `https`; `https://` is added when the address has no scheme |
 | `snapshot({ full?, links?, tab? })` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
-| `query({ js, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result |
+| `query({ js, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result. Inside it, `ref(el)` gives an element's reference for `click` and `type` |
 | `click({ ref, tab? })` | Scroll a control into view and click it with the mouse |
 | `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after |
-| `select({ ref, option, tab? })` | Pick a dropdown option by its text |
-| `press({ key, tab? })` | Press Enter, Tab, Escape, an arrow key… |
+| `select({ ref, option, tab? })` | Pick a dropdown option by its text, or the start of it |
+| `press({ key, tab? })` | Press Enter, Tab, Backspace, Escape, Space, an arrow key, Home or End |
 | `scroll({ dy?, tab? })` | Scroll with the mouse wheel, 600 px by default; negative scrolls up |
-| `upload({ ref, files, tab? })` | Attach files from your computer to a file field |
+| `upload({ ref, files, tab? })` | Attach files from your computer to a file field, given by absolute paths |
 | `back({ tab? })` | Go back one page |
-| `wait({ text?, ms?, tab? })` | Wait for text to appear (up to 30 s), or for a time |
+| `wait({ text?, ms?, tab? })` | Wait for text to appear (up to 30 s), or for a time (up to 30000 ms) |
 | `tabs()`, `close({ tab })` | List or close the session's tabs |
 | `settings({ ... })` | Read or change [settings](settings.md) for this session |
 | `check()` | Report what pages can see of the browser, such as signs of automation |
@@ -103,7 +105,9 @@ Programs run in a sandbox with no access to your files or the network, only to t
 | `requests({ tab? })`, `body({ id, tab? })` | A tab's network requests, and a response's content. With the `network` feature |
 | `console()` | What pages printed to their consoles, and their errors. With the `console` feature |
 
-`bf.help(name)` describes a function in full, and `bf.batch([[name, args], ...])` runs several reads at once.
+`open`, `click`, `type`, `select`, `press`, `scroll`, `back`, `wait` and `upload` return where the tab is then: `{ tab, url, title }`. `tabs()` returns a list of those.
+
+`bf.help(name)` describes a function in full. `bf.batch([[name, args], ...])` runs several functions at once, `program.parallel` at a time, and returns `{ ok: result }` or `{ error: message }` for each, in order.
 
 ## Example programs
 

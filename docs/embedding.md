@@ -29,11 +29,13 @@ Write your functions as ordinary tools of an MCP server, with your language's MC
   "global": "app",                       // the tool's name, and what programs call: app.<function>
   "intro": "App finds jobs and applies.", // one line before browserfriend's own intro
   "home": "~/.app/browser",              // the browser profile and settings.json
-  "servers": {                           // as in any MCP client's mcpServers
+  "servers": {                           // command, args and env, as in an MCP client's mcpServers
     "app": { "command": "python", "args": ["-m", "app.server"], "env": {} }
   }
 }
 ```
+
+Each server is a program browserfriend starts: an entry takes only `command`, `args` and `env`. Any other field, such as `cwd` or `url`, is an error, and so is a typo in the file.
 
 Point the MCP client at browserfriend with that file, instead of at your server:
 
@@ -47,7 +49,7 @@ Each of your server's tools becomes a function, `app.<tool>`:
 - **Arguments** are checked against the tool's input schema before the call.
 - **Results:** the tool's text comes back to the program, already parsed if it's JSON. A tool error fails the call with its text.
 - **Limits:** the program limits on time, calls and result size cover your functions too.
-- **Names** must be lowercase letters, digits and `_`, and can't clash with a browserfriend function. If one does, browserfriend says which when it starts.
+- **Names** must start with a lowercase letter and use only lowercase letters, digits and `_`. They can't clash with a browserfriend function: if one does, browserfriend says which when it starts. Don't name a tool `batch` or `help`: programs would reach the built-in functions of those names instead.
 - **Not screened:** the prompt-injection guard screens page text, not your functions' results. If a function returns text from the web, such as a job posting, screen it yourself. Go projects can use the [`guard`](https://pkg.go.dev/github.com/singh-pk/browserfriend/guard) package.
 
 Your functions add no noticeable time: a call takes a fraction of a millisecond more than a browserfriend function.
@@ -74,7 +76,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer session.Close() // closes the tabs this session opened; the browser stays up, signed in
+	defer session.Close() // closes this session's tabs, and the browser if this session started it and nothing is left open for the person
 
 	config := session.Config("app")
 	config.Intro = "App finds jobs and applies. " + config.Intro
@@ -90,7 +92,7 @@ func main() {
 
 `session.Config` gives the tool its settings: browserfriend's intro, the program limits from `settings.json`, and the worker. `session.Import` adds MCP servers' tools, as `--config` does.
 
-If your tool is not an `mcptool.Tool`, `session.Functions()` gives the same functions to register yourself: each has its name, summary, description and input schema, `Act` (it changes a page, the browser or the session's tabs, rather than only reading), and `Run`, which takes the function's JSON arguments.
+If your tool is not an `mcptool.Tool`, `session.Functions()` gives the same functions to register yourself: each has its name, summary, description and input schema, `Act` (it changes a page, the browser or the session's tabs, rather than only reading), and `Run`, which takes the function's JSON arguments. `Run` expects arguments already checked against the input schema, with its defaults filled in, as `mcptool` does. The notes browserfriend adds to a result, such as a failed request or a page error, come through `session.Config(global).Events`.
 
 Each program runs in a separate process with its own memory and time limits, so a runaway program can't take down your server. That process is your own binary, started again with `codemode.WorkerCommand`. Pass the same version to `codemode.Command` and `codemode.Serve`, because a worker from another build is refused.
 
@@ -104,8 +106,8 @@ The functions are built on packages you can also use on their own, for browser w
 
 | Package | What it does |
 |---|---|
-| [`browser`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser) | Starts, finds and closes the session's own Chrome: its profile, port and session file; hands tabs to the person (`Start`, `Finish`); reads its console log |
-| [`cdp`](https://pkg.go.dev/github.com/singh-pk/browserfriend/cdp) | The DevTools client that never enables Runtime, Log, CSS or Console: tabs, scripts in an isolated world, trusted mouse and key input (click, drag, wheel, type), waits, network requests |
+| [`browser`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser) | Starts, finds and closes the session's own Chrome: its profile, port and session file; opens it for the person (`Start`) and ends a session's work in it (`Finish`); reads its console log |
+| [`cdp`](https://pkg.go.dev/github.com/singh-pk/browserfriend/cdp) | The DevTools client that never enables Runtime, Log, CSS or Console: tabs, scripts in an isolated world, trusted mouse and key input (click, drag, wheel, type), waits, network requests, handing a tab to the person (`Browser.Park`) |
 | [`page`](https://pkg.go.dev/github.com/singh-pk/browserfriend/page) | Acts on elements like a person: scrolls one into view and clear of overlays, then clicks or drags it, found by snapshot ref or CSS selector; takes the snapshot, runs DOM queries, puts files on file inputs |
 | [`guard`](https://pkg.go.dev/github.com/singh-pk/browserfriend/guard) | Screens untrusted text for prompt injection and returns a sanitized copy |
 | [`humanize`](https://pkg.go.dev/github.com/singh-pk/browserfriend/humanize) | Draws human timing for typing and pauses |

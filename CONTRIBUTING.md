@@ -36,7 +36,7 @@ mise install
 | `mise run test` | Vet and unit tests |
 | `mise run chrome` | Tests that drive a real headless Chrome |
 | `mise run lint` | go.mod tidy, `package.json`'s copies, gofumpt, blank lines (wsl), unused code, staticcheck for every OS; must print nothing |
-| `mise run check` | Everything CI runs, plus the race detector and the real-Chrome tests |
+| `mise run check` | The Go checks CI runs (lint and tests), plus the race detector and the real-Chrome tests. The site has its own check |
 | `mise run site` | The website at http://localhost:4321, rebuilt as you edit |
 | `mise run site-check` | Build the website and check it, as CI does |
 | `mise run manifests` | Copy `package.json`'s version, description and addresses into the plugins and GitHub settings |
@@ -48,14 +48,14 @@ mise install
 | Path | What it is |
 |---|---|
 | `cmd/browserfriend` | The binary: flags, stdio, the program worker |
-| `browser` | Finds, starts, reuses and closes the server's own Chrome |
-| `cdp` | The DevTools protocol client: tabs, isolated worlds, human-paced input |
+| `browser` | Finds, starts, reuses and closes the session's own Chrome; opens it for the person (`Start`), ends a session's work in it (`Finish`), reads its console log |
+| `cdp` | The DevTools protocol client: tabs, isolated worlds, human-paced input, network requests, dialogs, handing a tab to the person |
 | `page` | What the agent reads: the snapshot (`snapshot.js`), queries, refs |
 | `humanize` | Timing models for typing and pauses (mouse paths are in `cdp`) |
 | `guard` | Finds text aimed at AI agents (prompt injection) |
 | `codemode` | Runs the agent's JavaScript programs in a limited worker process |
 | `mcptool` | The one MCP tool: its functions, argument checks, results |
-| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`), a project's MCP server tools (`import.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
+| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`), the session, network and console features (`handoff.go`, `network.go`, `console.go`), a project's MCP server tools (`import.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
 | `internal/proc`, `clock`, `safefile` | Process lookup, sleeping that can be cancelled, atomic file writes |
 | `plugin` | The Claude Code and Codex plugins, and the launcher, which is also the npm package's command |
 | `docs` | User documentation |
@@ -91,11 +91,12 @@ If your change could affect token use or bot detection, run the benchmark (`go r
 - [ ] For anything bigger than a fix, an issue where we agreed on the approach
 - [ ] One change per pull request, with tests
 - [ ] `mise run check` passes
+- [ ] `mise run site-check` passes, if the change touches the site, the docs or the README
 - [ ] The description says what changed, why, and how you checked it
 
 ## The website
 
-[browserfriend.pages.dev](https://browserfriend.pages.dev) is built from this repository's own files: the docs pages are the Markdown in `docs/`, `SECURITY.md` and `bench/README.md`, and the home page reads `README.md`, `detect/results/` and `plugin/release.json`. So a change to the docs or the README changes the site, and `mise run site-check` (also run in CI) tells you if a link, a diagram or a section the home page reads broke. How the site is put together is in [site/README.md](site/README.md).
+[browserfriend.pages.dev](https://browserfriend.pages.dev) is built from this repository's own files: the docs pages are the Markdown in `docs/` and `SECURITY.md`, and the home page reads `README.md`, `detect/results/` and `plugin/release.json`. So a change to the docs or the README changes the site, and `mise run site-check` (also run in CI) tells you if a link, a diagram or a section the home page reads broke. How the site is put together is in [site/README.md](site/README.md).
 
 The site stays out of what users download: the Go module skips `site/` (it has its own `go.mod`), the npm package lists only the launcher and its pinned release, and `plugin/` holds only what a plugin needs. `go test` checks all three.
 
