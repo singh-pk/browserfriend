@@ -9,20 +9,23 @@ import (
 )
 
 // Waiting is driven by what the page reports, never by polling: a condition is re-checked when the DOM
-// changes (a MutationObserver in the isolated world), a scroll is over when the page says scrollend, and
+// changes (a MutationObserver in the isolated world) or the document's readyState does, a scroll is over when the page says scrollend, and
 // the network is idle when its request events say nothing is in flight. The only durations are a
 // quiet window (how long "nothing changed" must last) and the caller's context deadline.
 
-// waitJS resolves with condition's value once it is truthy, checking it now and after every DOM change. It
-// gives up (resolves null) after ms, so an abandoned wait never leaves an observer on the page.
+// waitJS resolves with condition's value once it is truthy, checking it now and after every DOM or
+// readyState change. It gives up (resolves null) after ms, so an abandoned wait never leaves an observer
+// on the page.
 const waitJS = `new Promise(res => {
   const ok = () => { try { return (%s) } catch (e) { return null } };
   const v = ok();
   if (v) return res(v);
   let done = false;
-  const finish = x => { if (done) return; done = true; mo.disconnect(); res(x); };
-  const mo = new MutationObserver(() => { const x = ok(); if (x) finish(x); });
+  const finish = x => { if (done) return; done = true; mo.disconnect(); document.removeEventListener('readystatechange', check); res(x); };
+  const check = () => { const x = ok(); if (x) finish(x); };
+  const mo = new MutationObserver(check);
   mo.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  document.addEventListener('readystatechange', check);
   setTimeout(() => finish(null), %d);
 })`
 
