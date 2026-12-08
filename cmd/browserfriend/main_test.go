@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -155,5 +156,64 @@ func TestWorkerWithoutProgram(t *testing.T) {
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), "no program to run") {
 		t.Errorf("worker: %v %s", err, out)
+	}
+}
+
+// --config makes the project's tool: its global and intro, its home, and the tools of its servers next
+// to browserfriend's functions. The server here is a second browserfriend, so its bf tool is app.bf.
+func TestConfig(t *testing.T) {
+	executable, _ := os.Executable()
+	config := filepath.Join(t.TempDir(), "app.json")
+	project := map[string]any{
+		"global": "app", "intro": "A test project.", "home": t.TempDir(),
+		"servers": map[string]any{"other": map[string]any{"command": executable, "args": []string{"--home", t.TempDir()}, "env": map[string]string{"BF_TEST_MAIN": "1"}}},
+	}
+
+	data, _ := json.Marshal(project)
+	if err := os.WriteFile(config, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	inputReader, inputWriter := io.Pipe()
+	outputReader, outputWriter := io.Pipe()
+
+	done := make(chan error, 1)
+	go func() {
+		done <- run([]string{"--config", config}, inputReader, outputWriter, io.Discard)
+
+		outputWriter.Close()
+	}()
+
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), &mcp.IOTransport{Reader: outputReader, Writer: inputWriter}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tools, err := client.ListTools(t.Context(), nil)
+	if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "app" || !strings.HasPrefix(tools.Tools[0].Description, "A test project. ") {
+		t.Fatalf("tools: %v %v", tools, err)
+	}
+
+	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{Name: "app", Arguments: map[string]any{"code": `return [app.bf({code: "return 1 + 1"}), app.tabs()]`}})
+	if err != nil || result.IsError || mcpText(result) != "[2,[]]" {
+		t.Fatalf("program: %v %s", err, mcpText(result))
+	}
+
+	client.Close()
+
+	if err := <-done; err != nil {
+		t.Errorf("run after the client left: %v", err)
+	}
+}
+
+// A --config field browserfriend doesn't know is an error, so a typo doesn't pass unnoticed.
+func TestConfigUnknownField(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "app.json")
+	if err := os.WriteFile(config, []byte(`{"globl": "app"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := run([]string{"--config", config}, strings.NewReader(""), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "globl") {
+		t.Errorf("run: %v", err)
 	}
 }

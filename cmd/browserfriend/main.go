@@ -2,7 +2,10 @@
 package main
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -55,6 +59,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 
 	home := flags.String("home", "", "folder for the browser profile and settings.json (default ~/.browserfriend)")
+
+	configFile := flags.String("config", "", "a project's tool: its global, intro, home and the MCP servers whose tools it adds (see docs/embedding.md)")
 	switch err := flags.Parse(args); {
 	case errors.Is(err, flag.ErrHelp):
 		return nil
@@ -62,13 +68,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return exitCode(2) // as flag.ExitOnError: Parse printed the error and the usage
 	}
 
-	if *home == "" {
+	project := projectConfig{Global: "bf"}
+	if *configFile != "" {
+		if err := readConfig(*configFile, &project); err != nil {
+			return err
+		}
+	}
+
+	*home = cmp.Or(*home, project.Home, "~/.browserfriend")
+	if rest, ok := strings.CutPrefix(*home, "~/"); ok {
 		userHome, err := os.UserHomeDir()
 		if err != nil {
 			return err
 		}
 
-		*home = filepath.Join(userHome, ".browserfriend")
+		*home = filepath.Join(userHome, rest)
 	}
 
 	executable, err := os.Executable()
@@ -86,14 +100,24 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	}
 	defer session.Close()
 
-	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
-	tool := mcptool.New(session.Config("bf"))
-	session.AddTo(tool)
-	tool.Register(mcpServer)
-
 	// The plugin's launcher passes on SIGTERM and SIGHUP too: each ends the server so its tabs close.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+
+	config := session.Config(project.Global)
+	if project.Intro != "" {
+		config.Intro = project.Intro + " " + config.Intro
+	}
+
+	tool := mcptool.New(config)
+	session.AddTo(tool)
+
+	if err := session.Import(ctx, tool, project.Servers); err != nil {
+		return err
+	}
+
+	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
+	tool.Register(mcpServer)
 
 	return mcpServer.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})
 }
@@ -101,3 +125,30 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 type nopCloser struct{ io.Writer }
 
 func (nopCloser) Close() error { return nil }
+
+// projectConfig is the --config file: the project's tool, on its own global, with the tools of its MCP
+// servers next to browserfriend's functions.
+type projectConfig struct {
+	Global  string                          `json:"global"`
+	Intro   string                          `json:"intro"`
+	Home    string                          `json:"home"`
+	Servers map[string]browserfriend.Server `json:"servers"`
+}
+
+// readConfig reads the --config file into project; a field it doesn't know is an error, so a typo
+// doesn't pass unnoticed.
+func readConfig(file string, project *projectConfig) error {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(project); err != nil {
+		return fmt.Errorf("%s: %w", file, err)
+	}
+
+	return nil
+}
