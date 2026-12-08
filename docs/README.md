@@ -13,7 +13,7 @@
 
 Also in the repository:
 
-| | |
+| File | What's in it |
 |---|---|
 | [SECURITY.md](../SECURITY.md) | Bot-detection results, prompt injection, reporting a vulnerability |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Developing browserfriend: setup, layout, tests, releases |

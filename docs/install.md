@@ -67,7 +67,7 @@ Restart the client after updating. The new binary is downloaded and checked on t
 
 ## Options
 
-| | |
+| Option | What it does |
 |---|---|
 | `--home DIR` | Keep the profile and settings in `DIR` instead of `~/.browserfriend` |
 | `BF_BIN` | Run this binary instead of downloading one, such as your own build |

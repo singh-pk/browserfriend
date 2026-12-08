@@ -29,7 +29,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 
 ## Use cases
 
-| | |
+| Use case | What browserfriend does |
 |---|---|
 | 🔎 **Research and data extraction** | Read search results, docs, tables and long articles; get lists back as CSV. |
 | 🧪 **Testing web apps** | Let an agent click through your app as a user would, fill in forms, and report what breaks. |
@@ -51,7 +51,8 @@ Needs Chrome (or Edge, Brave, Chromium) and Node. Runs on macOS, Linux and Windo
 **Codex**
 
 ```sh
-codex plugin marketplace add singh-pk/browserfriend && codex plugin add browserfriend@browserfriend
+codex plugin marketplace add singh-pk/browserfriend
+codex plugin add browserfriend@browserfriend
 ```
 
 **Cursor, VS Code, Claude Desktop, Windsurf, Cline, or any MCP client**
@@ -79,7 +80,7 @@ The same 10 browser tasks, 3 runs each, by a Claude Sonnet agent ([full results]
 
 ## Documentation
 
-| | |
+| Guide | What's in it |
 |---|---|
 | [Install](docs/install.md) | Plugins, npm, Go, updates, your own binary |
 | [Usage](docs/usage.md) | The `bf` tool, its functions, example programs, what a snapshot looks like |
