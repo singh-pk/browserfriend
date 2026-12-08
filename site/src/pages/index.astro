@@ -158,7 +158,6 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
     <div class="card safe" data-reveal>
       <div class="score">
         <p class="n">{humans}<span>/{detect.length}</span></p>
-        <p class="ticks" aria-hidden="true">{detect.map(r => <span class={r.verdict === "human" ? "ok" : "bad"} />)}</p>
         <p>public bot-detection tests say <b>human</b>.</p>
         <small>Last run {lastRun} · Chrome {detect[0].chrome}</small>
         <figure class="pip" aria-hidden="true"><Fragment set:html={pip} /></figure>
