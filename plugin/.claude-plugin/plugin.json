@@ -1,7 +1,7 @@
 {
   "name": "browserfriend",
   "version": "0.1.1",
-  "description": "Lets AI agents use a real Chrome the way a person does, in few tokens: one tool that runs short programs, human-paced input, and a guard against prompt injection.",
+  "description": "Lets AI agents use a real Chrome the way a person does, with 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP: one tool that runs short programs, human-paced input, and a guard against prompt injection.",
   "author": {
     "name": "singh-pk"
   },
