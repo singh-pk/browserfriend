@@ -24,7 +24,7 @@ Thanks for helping make browserfriend better. All contributions are welcome: bug
 
 ## Setup
 
-You need [mise](https://mise.jdx.dev), which installs the pinned Go and Node versions, and Chrome.
+You need [mise](https://mise.jdx.dev), which installs the pinned Go, Node and Bun versions, and Chrome. Bun installs and runs the website's tools; Node is what the plugins and the npm package run on, so the tests run the launcher with it.
 
 ```sh
 git clone https://github.com/singh-pk/browserfriend && cd browserfriend
@@ -39,6 +39,7 @@ mise install
 | `mise run check` | Everything CI runs, plus the race detector and the real-Chrome tests |
 | `mise run site` | The website at http://localhost:4321, rebuilt as you edit |
 | `mise run site-check` | Build the website and check it, as CI does |
+| `mise run manifests` | Copy `package.json`'s version, description and addresses into the plugins and GitHub settings |
 
 **Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
 
@@ -96,13 +97,17 @@ If your change could affect token use or bot detection, run the benchmark (`go r
 
 [browserfriend.pages.dev](https://browserfriend.pages.dev) is built from this repository's own files: the docs pages are the Markdown in `docs/`, `SECURITY.md` and `bench/README.md`, and the home page reads `README.md`, `detect/results/` and `plugin/release.json`. So a change to the docs or the README changes the site, and `mise run site-check` (also run in CI) tells you if a link, a diagram or a section the home page reads broke. How the site is put together is in [site/README.md](site/README.md).
 
-The site stays out of what users download: the Go module skips `site/` (it has its own `go.mod`) and the npm package lists only the files it ships.
+The site stays out of what users download: the Go module skips `site/` (it has its own `go.mod`), the npm package lists only the launcher and its pinned release, and `plugin/` holds only what a plugin needs. `go test` checks all three.
+
+## One place for each fact
+
+`package.json` is the one place for the version, description, addresses, licence and keywords. `mise run manifests` copies them into both plugins, the marketplace and `.github/repository.json`, and the website reads them from `package.json` itself. The token savings are written in the README's tagline, from the [benchmark](docs/comparison.md); every other place that states them must say the same. `go test` fails if any copy differs.
 
 ## Releases
 
 Every change, a release included, lands on `main` through a pull request.
 
-1. On a branch, pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, and sets the version in `package.json` and both plugins.
+1. On a branch, pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, and sets the version in `package.json` and its copies.
 2. Open a pull request with those files and merge it.
 3. Publish: `gh workflow run release.yml`. It rebuilds the binaries; builds are reproducible, so if any hash differs from what was merged, it stops. Then it tags the release, publishes it on GitHub, and publishes to npm through trusted publishing, so no token is stored.
 

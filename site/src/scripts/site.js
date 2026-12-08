@@ -314,7 +314,7 @@ function setUpSearch() {
       pagefind ??= await import(/* @vite-ignore */ "/pagefind/pagefind.js");
     } catch {
       resultList.innerHTML =
-        '<li class="empty">Search works on the built site (npm run build, then npm run preview).</li>';
+        '<li class="empty">Search works on the built site (bun run build, then bun run preview).</li>';
     }
   };
 

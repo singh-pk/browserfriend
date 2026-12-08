@@ -16,7 +16,7 @@ X handles can be at most 15 characters. `browserfriend` is 13; `BrowserFriendAI`
 | File | Used for | Size |
 | --- | --- | --- |
 | `x/header-1500x500.png` | X header | 1500 × 500 |
-| `render.mjs` | Draws the X header: `node assets/social/render.mjs` | n/a |
+| `render.mjs` | Draws the X header: `bun assets/social/render.mjs` | n/a |
 | `../brand/icon-512.png` | Profile picture | 512 × 512 |
 | `site/og.mjs`, `site/src/lib/seo.mjs` | The link-preview cards, `/og/<page>.png`, drawn at every build | 1200 × 630 |
 

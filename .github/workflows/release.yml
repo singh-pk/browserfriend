@@ -30,5 +30,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # npm itself, not bun publish: only npm signs in with npm's trusted publishing (OIDC).
       - name: publish to npm
         run: npm install -g npm@11 && npm publish

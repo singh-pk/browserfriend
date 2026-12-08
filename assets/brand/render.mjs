@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Renders the PNG icons from the two SVG originals, with headless Chrome:
 //
-//   node assets/brand/render.mjs
+//   bun assets/brand/render.mjs
 //
 // logo.svg (the rounded tile) becomes icon-512.png, which is also the plugin's icon (plugin/assets/icon.png)
 // and the README's logo. app-icon.svg (full bleed, because phones apply their own mask) becomes

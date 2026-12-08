@@ -1,6 +1,7 @@
 [tools]
 go = "1.27.2"
 node = "24.23.0"
+bun = "1.4.4"
 
 [tasks.test]
 description = "vet and unit tests"
@@ -36,7 +37,7 @@ description = "bot-detection sites in a visible Chrome; results to detect/result
 run = "go run ./detect"
 
 [tasks.release-files]
-description = "build every platform's binary into dist/, pin their SHA-256 in plugin/release.json, and set VERSION in package.json and both plugins"
+description = "build every platform's binary into dist/, pin their SHA-256 in plugin/release.json, and set VERSION in package.json and its copies (mise run manifests)"
 usage = 'arg "<version>" help="the version without the v, e.g. 0.2.0"'
 run = '''
 set -eu
@@ -54,9 +55,24 @@ done
 jq -n --arg v "v$v" --arg url "https://github.com/singh-pk/browserfriend/releases/download/v$v/" --rawfile sums dist/SHA256SUMS '
   {version: $v, url: $url, sha256: ($sums | split("\n") | map(select(. != "") | split("  ")
     | {key: (.[1] | sub("^browserfriend-"; "") | sub("\\.exe$"; "")), value: .[0]}) | from_entries)}' > plugin/release.json
-for f in package.json plugin/.claude-plugin/plugin.json plugin/.codex-plugin/plugin.json; do
-  jq --arg v "$v" '.version = $v' "$f" > "$f.new" && mv "$f.new" "$f"
-done
+jq --arg v "$v" '.version = $v' package.json > package.json.new && mv package.json.new package.json
+mise run manifests
+'''
+
+[tasks.manifests]
+description = "copy package.json's version, description, addresses, licence and keywords into both plugins, the marketplace and .github/repository.json"
+run = '''
+set -eu
+# package.json is the one place these are written; go test fails if a copy differs (TestManifestsAgree).
+update() { f=$1; shift; jq --slurpfile p package.json "$@" "$f" > "$f.new" && mv "$f.new" "$f"; }
+common='$p[0] as $p | ($p.repository.url | sub("^git\\+"; "") | sub("\\.git$"; "")) as $repo | ($repo | capture("github.com/(?<o>[^/]+)/").o) as $owner'
+update plugin/.claude-plugin/plugin.json "$common | .version = \$p.version | .description = \$p.description | .author.name = \$owner
+  | .homepage = \$p.homepage | .repository = \$repo | .license = \$p.license | .keywords = \$p.keywords"
+update plugin/.codex-plugin/plugin.json "$common | .version = \$p.version | .description = \$p.description | .author.name = \$owner
+  | .homepage = \$p.homepage | .license = \$p.license | .keywords = \$p.keywords
+  | .interface.developerName = \$owner | .interface.websiteURL = \$p.homepage"
+update .claude-plugin/marketplace.json "$common | .owner.name = \$owner | .plugins[0].description = \$p.description"
+update .github/repository.json "$common | .description = \$p.description | .homepage = \$p.homepage"
 '''
 
 [tasks.github]
@@ -83,9 +99,9 @@ run = ["go test -count=1 -race ./...", "BF_CDP_TEST=1 go test -count=1 ./..."]
 [tasks.site]
 description = "the website (site/) at http://localhost:4321, rebuilt as you edit"
 dir = "site"
-run = ["npm ci", "npm run dev"]
+run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [tasks.site-check]
 description = "lint the website, build it into _site/ and check it: links, accessibility, layout, size, search"
 dir = "site"
-run = ["npm ci", "npm run lint", "npm run build", "npm run check"]
+run = ["bun install --frozen-lockfile", "bun run lint", "bun run build", "bun run check"]
