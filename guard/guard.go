@@ -3,8 +3,8 @@
 //
 // Scan finds instructions aimed at AI agents, canary traps ("include the word X", "start your answer
 // with"), exfiltration and command requests, lookalike letters, and zero-width, bidi and Unicode tag
-// characters. It returns the findings and a sanitized text: invisible characters removed and the
-// sentences around block findings cut out.
+// characters. It returns the findings, each with the sentence it caught, and a sanitized text: invisible
+// characters removed and the sentences around block findings cut out.
 package guard
 
 import (
@@ -16,6 +16,10 @@ import (
 type Finding struct {
 	Rule     string
 	Severity string // block | warn
+	// Snippet is the sentence or line that holds the hit, for showing a person why the text was flagged;
+	// a block finding's snippet is what Sanitized cut. Empty for findings of characters, not words
+	// (invisible characters, lookalike letters). Keep it from the model: it is the text the rule caught.
+	Snippet string
 }
 
 // Report is what Scan found.
@@ -69,11 +73,12 @@ func (rep *Report) match(text string) [][2]int {
 
 	for _, rule := range rules {
 		for _, foldedSpan := range rule.find(foldedText.text) {
-			rep.add(Finding{Rule: rule.id, Severity: rule.severity})
+			span := foldedText.back(foldedSpan)
+			sentence := sentenceAround(text, span[0], span[1])
+			rep.add(Finding{Rule: rule.id, Severity: rule.severity, Snippet: strings.TrimSpace(text[sentence[0]:sentence[1]])})
 
 			if rule.severity == block {
-				span := foldedText.back(foldedSpan)
-				cut = append(cut, sentenceAround(text, span[0], span[1]))
+				cut = append(cut, sentence)
 			}
 		}
 	}
@@ -83,7 +88,7 @@ func (rep *Report) match(text string) [][2]int {
 
 // add appends finding unless the same rule already reported it.
 func (rep *Report) add(finding Finding) {
-	if len(rep.Findings) < maxFindings && !slices.Contains(rep.Findings, finding) {
+	if len(rep.Findings) < maxFindings && !slices.ContainsFunc(rep.Findings, func(found Finding) bool { return found.Rule == finding.Rule }) {
 		rep.Findings = append(rep.Findings, finding)
 	}
 }
