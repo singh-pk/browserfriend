@@ -76,7 +76,7 @@ func fakeEnv(counts *counters) Env {
 		Help:   func(name string) (string, error) { return "help for " + name, nil },
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			if !slices.Contains(names, name) {
-				return "", unknown(names, name)
+				return "", fmt.Errorf("no function %q; the functions are: %s", name, strings.Join(names, ", "))
 			}
 
 			counts.calls.Add(1)

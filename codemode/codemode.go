@@ -28,8 +28,8 @@ type Env struct {
 	// Global is the name of the object a program calls the functions on (Global.<name>, Global.batch,
 	// Global.help): a short name of its own. It is required.
 	Global string
-	// Names are the functions a program can call, in the order Keys lists them: the server refuses a
-	// call of any other name.
+	// Names are the functions a program can call, in the order Keys lists them. Call refuses any
+	// other name.
 	Names []string
 	// Help is a function's full description and parameters.
 	Help func(name string) (string, error)

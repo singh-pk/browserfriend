@@ -4,13 +4,16 @@
 package browsertest
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/singh-pk/browserfriend/browser"
+	"github.com/singh-pk/browserfriend/cdp"
 )
 
 // Require skips the test unless BF_CDP_TEST=1: it drives a real Chrome.
@@ -74,4 +77,37 @@ func FakeBrowser(t testing.TB) string {
 	}
 
 	return path
+}
+
+// Pages lists the page tabs of the browser at webSocket (id -> URL).
+func Pages(webSocket string) (map[string]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	connection, err := cdp.Connect(ctx, webSocket, &cdp.Tabs{})
+	if err != nil {
+		return nil, err
+	}
+	defer connection.Close()
+
+	var result struct {
+		TargetInfos []struct {
+			ID   string `json:"targetId"`
+			Type string `json:"type"`
+			URL  string `json:"url"`
+		} `json:"targetInfos"`
+	}
+	if err := connection.Call(ctx, "Target.getTargets", map[string]any{}, &result); err != nil {
+		return nil, err
+	}
+
+	pages := map[string]string{}
+
+	for _, target := range result.TargetInfos {
+		if target.Type == "page" {
+			pages[target.ID] = target.URL
+		}
+	}
+
+	return pages, nil
 }

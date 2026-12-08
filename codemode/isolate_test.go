@@ -240,9 +240,9 @@ func TestServe(t *testing.T) {
 		},
 		{
 			name: "calls within the allowance",
-			in:   `{"op":"call","id":1,"name":"send"}` + "\n" + `{"op":"call","id":2,"name":"echo","args":{}}` + "\n" + `{"op":"call","id":3,"name":"echo","args":{}}` + "\n" + `{"op":"done","text":"1"}` + "\n",
+			in:   `{"op":"call","id":2,"name":"echo","args":{}}` + "\n" + `{"op":"call","id":3,"name":"echo","args":{}}` + "\n" + `{"op":"done","text":"1"}` + "\n",
 			out:  "1",
-			replies: `{"op":"reply","id":1,"text":"no function \"send\"; the functions are: echo, fail, slow, text","failed":true}` + "\n" + `{"op":"reply","id":3,"text":"the program would make more than 1 calls: split the work across programs","failed":true}` + "\n" +
+			replies: `{"op":"reply","id":3,"text":"the program would make more than 1 calls: split the work across programs","failed":true}` + "\n" +
 				`{"op":"reply","id":2,"text":"{}"}` + "\n",
 		},
 		{

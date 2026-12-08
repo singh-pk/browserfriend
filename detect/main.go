@@ -10,13 +10,11 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +28,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/browser"
+	"github.com/singh-pk/browserfriend/internal/server"
 )
 
 // Result is one site's verdict: human (nothing flagged), bot (something flagged: see Flags), unknown
@@ -123,24 +122,15 @@ func main() {
 
 	version, _ := exec.Command("git", "describe", "--tags", "--always", "--dirty").Output()
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	port := listener.Addr().(*net.TCPAddr).Port
-	listener.Close()
-
 	home := filepath.Join(dir, "home")
 	os.MkdirAll(home, 0o700)
 
 	settings, _ := json.Marshal(map[string]any{
-		"browser": map[string]any{"port": port}, "guard": "off",
-		"program": map[string]any{"time_ms": 180000, "result": 2_000_000},
+		"guard": "off", "program": map[string]any{"time_ms": 180000, "result": 2_000_000},
 	})
 
 	os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600)
-	defer browser.Close(browser.Config{ProfileDir: filepath.Join(home, "profile"), SessionFile: filepath.Join(home, "browser-session"), Port: port})
+	defer server.CloseBrowser(home)
 
 	ctx := context.Background()
 
@@ -596,29 +586,14 @@ func jsonAfter(text, marker string, target any) bool {
 		return false
 	}
 
-	start, depth := markerAt+braceOffset, 0
-	for i := start; i < len(text); i++ {
-		switch text[i] {
-		case '{':
-			depth++
-		case '}':
-			if depth--; depth == 0 {
-				return json.Unmarshal([]byte(text[start:i+1]), target) == nil
-			}
-		}
-	}
-
-	return false
+	return json.NewDecoder(strings.NewReader(text[markerAt+braceOffset:])).Decode(target) == nil
 }
 
 func lines(text string) []string {
 	var out []string
 
-	scanner := bufio.NewScanner(strings.NewReader(text))
-	scanner.Buffer(make([]byte, 1<<20), 1<<20)
-
-	for scanner.Scan() {
-		if line := strings.TrimSpace(scanner.Text()); line != "" {
+	for line := range strings.Lines(text) {
+		if line = strings.TrimSpace(line); line != "" {
 			out = append(out, line)
 		}
 	}

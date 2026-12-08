@@ -18,7 +18,7 @@ Total tokens over the 12 pages:
 | Text with controls inline, as JSON lines | 96,387 | 9,930 |
 | Text with controls inline, with link targets (Bh-md) | 63,821 | 5,986 |
 
-Lists of records (`go run ./bench/results`):
+Lists of records: for books.toscrape.com, Hacker News and the Wikipedia list of largest cities, the same `bench/snapshot` run also writes the list a program would pull from the page as `records-json.txt`, `records-csv.txt` and `records-toon.txt`, which the same `bench/count` run counts:
 
 | | JSON | TOON | CSV |
 |---|---:|---:|---:|

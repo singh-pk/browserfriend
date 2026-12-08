@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -219,7 +218,7 @@ func (e *serverSide) serve(ctx context.Context, reader *lines) (json.RawMessage,
 // call runs the call the worker asks for, at most limits.Parallel at a time, unless the program's
 // allowance or time is spent.
 func (e *serverSide) call(ctx context.Context, request message) {
-	if err := e.count(request.Name); err != nil {
+	if err := e.count(); err != nil {
 		e.reply(request.ID, "", err)
 		return
 	}
@@ -244,13 +243,8 @@ func (e *serverSide) call(ctx context.Context, request message) {
 	})
 }
 
-// count takes a call from the program's allowance after checking that name is a function a program can
-// call, whatever the worker asks.
-func (e *serverSide) count(name string) error {
-	if !slices.Contains(e.env.Names, name) {
-		return unknown(e.env.Names, name)
-	}
-
+// count takes a call from the program's allowance, whatever the worker asks.
+func (e *serverSide) count() error {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
 
@@ -261,12 +255,6 @@ func (e *serverSide) count(name string) error {
 	e.asked++
 
 	return nil
-}
-
-// unknown is the error for a call of a name that is not a function a program can call. It lists them
-// all: they are few, and the model picks the right one at once.
-func unknown(names []string, name string) error {
-	return fmt.Errorf("no function %q; the functions are: %s", name, strings.Join(names, ", "))
 }
 
 // reply answers message id; a worker that is gone no longer hears it.

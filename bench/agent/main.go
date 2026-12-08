@@ -11,18 +11,19 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"maps"
 	"net"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/singh-pk/browserfriend/browser"
+	"github.com/singh-pk/browserfriend/internal/server"
 )
 
 const system = "You are a browser agent. Do the task with the browser tools only, then reply with just the answer."
@@ -122,7 +123,7 @@ func main() {
 	summary(all)
 }
 
-// mcpConfig is the MCP configuration for one run, and the tool name prefix its server's tools get.
+// mcpConfig is the MCP configuration for one run, keyed by server name.
 func mcpConfig(config, home, binary, headless string, pace float64) (map[string]any, error) {
 	switch config {
 	case "playwright":
@@ -182,7 +183,7 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 	outcome.Seconds = time.Since(start).Seconds()
 
 	if config == "browserfriend" {
-		browser.Close(browser.Config{ProfileDir: filepath.Join(home, "profile"), SessionFile: filepath.Join(home, "browser-session"), Port: portOf(home)})
+		server.CloseBrowser(home)
 	}
 
 	var out struct {
@@ -198,7 +199,7 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 		} `json:"usage"`
 	}
 	if decodeErr := json.Unmarshal(stdout.Bytes(), &out); decodeErr != nil {
-		outcome.Why = fmt.Sprintf("claude: %v %v %s", err, decodeErr, tail(stderr.String()))
+		outcome.Why = fmt.Sprintf("claude: %v %v %s", err, decodeErr, stderr.String()[max(0, stderr.Len()-300):])
 		return outcome
 	}
 
@@ -208,19 +209,6 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 
 	return outcome
 }
-
-func portOf(home string) int {
-	var settings struct {
-		Browser struct{ Port int } `json:"browser"`
-	}
-
-	data, _ := os.ReadFile(filepath.Join(home, "settings.json"))
-	json.Unmarshal(data, &settings)
-
-	return settings.Browser.Port
-}
-
-func tail(text string) string { return text[max(0, len(text)-300):] }
 
 func summary(all []result) {
 	type totals struct {
@@ -248,16 +236,9 @@ func summary(all []result) {
 		total.cost += outcome.Cost
 	}
 
-	var names []string
-	for name := range byConfig {
-		names = append(names, name)
-	}
-
-	sort.Strings(names)
-
 	fmt.Printf("\n%-14s %7s %12s %10s %8s %8s %8s\n", "config", "correct", "input tok", "output tok", "turns", "seconds", "cost $")
 
-	for _, name := range names {
+	for _, name := range slices.Sorted(maps.Keys(byConfig)) {
 		total := byConfig[name]
 		count := float64(total.runs)
 		fmt.Printf("%-14s %3d/%-3d %12.0f %10.0f %8.1f %8.0f %8.3f\n", name, total.correct, total.runs, float64(total.input)/count, float64(total.output)/count, float64(total.turns)/count, total.seconds/count, total.cost/count)

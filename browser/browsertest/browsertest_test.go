@@ -2,7 +2,6 @@ package browsertest
 
 import (
 	"context"
-	"slices"
 	"testing"
 	"time"
 
@@ -31,9 +30,9 @@ func TestThrowawayInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	targets, err := connection.Targets(ctx)
-	if err != nil || !slices.ContainsFunc(targets, func(target cdp.Target) bool { return target.ID == tab.TargetID }) {
-		t.Fatalf("targets %v %v", targets, err)
+	pages, err := Pages(webSocket)
+	if _, ok := pages[string(tab.TargetID)]; err != nil || !ok {
+		t.Fatalf("pages %v %v", pages, err)
 	}
 
 	if executable := FakeBrowser(t); executable == "" {

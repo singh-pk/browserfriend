@@ -128,17 +128,7 @@ func TestNeverTakesFocus(t *testing.T) {
 	}
 	defer connection.Close()
 
-	pages := func() int {
-		count := 0
-
-		for _, target := range must(connection.Targets(ctx)) {
-			if target.Type == "page" {
-				count++
-			}
-		}
-
-		return count
-	}
+	pages := func() int { return len(must(browsertest.Pages(webSocket))) }
 
 	tab, err := connection.NewTab(ctx, false)
 	if err != nil {
