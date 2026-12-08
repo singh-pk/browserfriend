@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/mcptool"
@@ -47,17 +46,15 @@ func (s *Server) addReads(tool *mcptool.Tool) {
 // tabs lists the session's tabs in order, dropping those that are gone.
 func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
 	s.mutex.Lock()
-
-	ids := make([]string, 0, len(s.targetIDs))
-	for id := range s.targetIDs {
-		ids = append(ids, id)
-	}
+	count := s.tabCount
 	s.mutex.Unlock()
 
 	out := []status{}
 
-	for _, id := range sorted(ids) {
-		tab, err := s.attach(ctx, id)
+	for number := 1; number <= count; number++ {
+		id := "t" + strconv.Itoa(number)
+
+		tab, err := s.attach(ctx, id) // fails for a tab closed or gone
 		if err != nil {
 			s.mutex.Lock()
 			delete(s.targetIDs, id)
@@ -72,18 +69,6 @@ func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
 	}
 
 	return out, nil
-}
-
-// sorted sorts tab ids by number, so t10 comes after t9.
-func sorted(ids []string) []string {
-	number := func(id string) int { value, _ := strconv.Atoi(strings.TrimPrefix(id, "t")); return value }
-	for i := 1; i < len(ids); i++ {
-		for j := i; j > 0 && number(ids[j]) < number(ids[j-1]); j-- {
-			ids[j], ids[j-1] = ids[j-1], ids[j]
-		}
-	}
-
-	return ids
 }
 
 func (s *Server) snapshot(ctx context.Context, arguments args) (any, error) {
@@ -125,9 +110,10 @@ func (s *Server) query(ctx context.Context, arguments args) (any, error) {
 }
 
 func (s *Server) check(ctx context.Context, _ struct{}) (any, error) {
-	if _, err := s.browser(ctx); err != nil {
+	webSocketURL, err := browser.Ensure(s.config())
+	if err != nil {
 		return nil, err
 	}
 
-	return browser.CheckAt(ctx, browser.WebSocketURL(s.config()), s.registry)
+	return browser.CheckAt(ctx, webSocketURL, s.registry)
 }

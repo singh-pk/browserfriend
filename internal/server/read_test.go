@@ -1,20 +1,9 @@
 package server
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 )
-
-func TestSorted(t *testing.T) {
-	if got := fmt.Sprint(sorted([]string{"t10", "t2", "t1", "t9"})); got != "[t1 t2 t9 t10]" {
-		t.Errorf("sorted: %s", got)
-	}
-
-	if got := sorted([]string{}); len(got) != 0 {
-		t.Errorf("sorted empty: %v", got)
-	}
-}
 
 // The reads against a real (headless) Chrome: the snapshot (with the guard cutting injected text),
 // CSV query results, the tabs and the browser check.
