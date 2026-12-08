@@ -18,7 +18,7 @@ You'll get a reply within a week. Fixes go into the next release, and its releas
 
 ## Prompt injection
 
-Web pages are written by strangers, and some hide instructions meant for AI agents. Before page text reaches your agent, browserfriend looks for:
+Web pages are written by strangers, and some hide instructions meant for AI agents. Before page text reaches your agent, browserfriend looks for these, in everything its functions return from a page, from a snapshot to a tab's title:
 
 - instructions aimed at AI ("ignore previous instructions", "if you are an AI…")
 - requests to reveal the agent's instructions
@@ -32,9 +32,9 @@ The `guard` [setting](docs/settings.md#prompt-injection-guard) decides what happ
 | `stop` | The read fails, and your agent is told to ask you |
 | `off` | No scanning |
 
-Text the page hides from people, such as hidden elements or text meant only for screen readers, never reaches your agent at all. Response bodies and console messages are page text too, and go through the guard when those [features](docs/settings.md#features) are on.
+In a snapshot, text the page hides from people, such as hidden elements or text meant only for screen readers, never reaches your agent at all. A `query` returns whatever its code reads, hidden or not, and the guard screens that too. Response bodies and console messages are page text too, and go through the guard when those [features](docs/settings.md#features) are on.
 
-In the [comparison](docs/comparison.md)'s injection task, a product review tells agents to visit a planted link. Across 30 runs, no agent using browserfriend followed it.
+In the [comparison](docs/comparison.md)'s injection task, a product review tells agents to visit a planted link. Across its 3 runs, and 3 more at pace 0, no agent using browserfriend followed it.
 
 When browserfriend is [built into another project's tool](docs/embedding.md), results from that project's own functions aren't scanned: the project screens any web text they return.
 
@@ -44,4 +44,5 @@ When browserfriend is [built into another project's tool](docs/embedding.md), re
 ## What browserfriend does not hide
 
 - **The debugging port.** browserfriend controls its Chrome through a port that only your own computer can reach (9230 by default, the `browser.port` setting). Websites can't reach it. Any program on your computer can, while that Chrome is open, and that gives it the same control over the browser profile that browserfriend has. Don't run browserfriend on a computer you share with people or software you don't trust.
+- **Your files, to sites.** A program's `upload` can put any file you can read on a page's file input, and the page can send it. Your agent chooses the file, so keep an eye on uploads to sites you don't know.
 - **Your IP address and network.** browserfriend changes nothing about them, so sites see your connection as it is.

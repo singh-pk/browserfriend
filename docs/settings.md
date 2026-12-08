@@ -7,17 +7,18 @@ Every setting is optional, and the defaults suit most uses. There are two ways t
 - **For good:** put the settings you want to change in `~/.browserfriend/settings.json`. Leave out the rest.
 - **For one session:** ask your agent, for example "set the pace to 0 for this session".
 
-Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is picked at random from it each time, the way a person's timing varies.
+Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is picked at random each time, the way a person's timing varies: mostly between low and high, never below half of low or above twice high. `[0, 0]` means none; a range can't start at 0 otherwise.
 
-- [All settings and their defaults](#all-settings-and-their-defaults)
+- [Main settings and their defaults](#main-settings-and-their-defaults)
 - [Pace](#pace)
 - [Per-site pacing](#per-site-pacing)
 - [Prompt-injection guard](#prompt-injection-guard)
 - [Program limits](#program-limits)
 - [Browser](#browser)
 - [Features](#features)
+- [What's checked](#whats-checked)
 
-## All settings and their defaults
+## Main settings and their defaults
 
 ```jsonc
 {
@@ -28,7 +29,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
     "hover_ms": [60, 180], "click_hold_ms": [40, 110],
     "wheel_step_ms": [30, 90], "wheel_spread": 0.15,
     "key_pause_ms": [90, 350], "key_hold_ms": [60, 120],
-    "input_ack_ms": 8000,
+    "input_ack_ms": 8000,               // how long an input can go unanswered before the tab counts as hidden
     "typing": { "wpm": [40, 80], "think_ms": 650, "hold_ms": 85, "interval_ms": [25, 4000] }
   },
   "site_gap_ms": [0, 0],                // wait between page loads on one site
@@ -50,6 +51,10 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
 | `0` | No pauses. As fast as other browser MCP servers ([comparison](comparison.md)), but sites that watch behaviour may notice. |
 
 The other `timing` settings shape the movement itself, such as how far the mouse path bends (`move_bend`) or how long a key is held down (`key_hold_ms`). Typing also varies the way a person's does: common letter pairs come faster, it warms up at the start and slows a little over long text.
+
+`timing.typing` has more keys for fine-tuning, such as `hold_bounds_ms`, `min_up_ms` and the rhythm factors (`digraph`, `word_start`, `think_sentence` and others). They're listed in [`humanize.Style`](https://pkg.go.dev/github.com/singh-pk/browserfriend/humanize#Style).
+
+`timing.input_ack_ms` is how long browserfriend waits for the browser to take a click or a key. Chrome doesn't take input in a tab that's behind another tab of its window, so an input still unanswered after this long fails, saying the tab is hidden.
 
 ## Per-site pacing
 
@@ -79,9 +84,9 @@ Each program your agent sends is held to these limits:
 | `program.time_ms` | `120000` | How long one program can run, two minutes |
 | `program.calls` | `100` | How many browser functions one program can call |
 | `program.result` | `100000` | How large its result can be, in bytes |
-| `program.parallel` | `4` | How many reads `batch` runs at once |
+| `program.parallel` | `4` | How many functions `batch` runs at once |
 
-They take effect the next time browserfriend starts.
+Set them in `settings.json`. They take effect the next time browserfriend starts.
 
 ## Browser
 
@@ -91,7 +96,9 @@ They take effect the next time browserfriend starts.
 | `browser.executable` | | The path of a browser program to use instead |
 | `browser.port` | `9230` | The port browserfriend uses to control its browser, open only to your own computer. If another program has it, browserfriend picks a free one and saves it here. |
 
-They take effect the next time browserfriend starts.
+Set them in `settings.json`. They take effect the next time browserfriend starts.
+
+browserfriend looks for the browser where each kind is normally installed. An `executable` that doesn't exist is skipped, and `kind` is used instead. On Windows, `chromium` has no standard place, so it needs `executable`. If no browser is found, browserfriend says so and asks for `executable`.
 
 ## Features
 
@@ -102,3 +109,16 @@ These are off unless you turn them on, so a session that doesn't use them pays n
 | `session` | Your agent can bring a tab to the front for you, for a captcha or a sign-in, and leave it open when the session ends (`park`). It can also close its tabs when it's done (`finish`), and the browser too if the session opened it and nothing is left open for you. | Two more lines for your agent to read each turn |
 | `network` | Each tab records its latest 500 requests. Your agent can list them (`requests`) and read a response (`body`), and it's told when a request fails. | Chrome keeps up to 16 MB of responses per tab. The bot-detection tests pass with it on. |
 | `console` | Your agent can read what pages printed to their consoles (`console`), and it's told when a page throws an error. Objects show as `[object Object]`. | Chrome keeps a log file in the profile, started afresh each time the browser starts. It takes effect when the browser next starts. |
+
+## What's checked
+
+browserfriend checks the settings when it starts and on every change. It refuses:
+
+- a key it doesn't know, such as a misspelled one, and naming it
+- a range whose low is below 0 or above its high, or that starts at 0 without being `[0, 0]`
+- a `pace` below 0, an `input_ack_ms` or a typing speed of 0
+- a `guard` other than `cut`, `stop` or `off`
+- a `browser.kind` it doesn't know, or a `port` outside 1 to 65535
+- program limits of 0
+
+If `settings.json` has a mistake, browserfriend doesn't start and says what's wrong. A change your agent asks for that has a mistake changes nothing.

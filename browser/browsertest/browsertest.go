@@ -1,6 +1,7 @@
 // Package browsertest starts a throwaway headless Chrome for tests that drive a real browser. Those tests
-// run only when BF_CDP_TEST=1 (see Require); BF_CHROME picks the Chrome binary. It is
-// imported only by tests.
+// run only when BF_CDP_TEST=1 (see Require); BF_CHROME picks the Chrome binary. FakeBrowser stands in
+// for a browser executable, EvalIn acts in a tab as the person would, and Pages lists a browser's tabs.
+// It is imported only by tests.
 package browsertest
 
 import (

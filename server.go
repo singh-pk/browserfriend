@@ -5,6 +5,8 @@
 //
 // The functions live by what they do: read.go reads pages, act.go acts on them, settings.go holds the
 // settings and the function that changes them, screen.go runs the guard over what a page returns.
+// handoff.go, network.go and console.go hold the functions of the session, network and console
+// features; import.go adds a project's MCP servers' tools (Session.Import).
 package browserfriend
 
 import (

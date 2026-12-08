@@ -61,14 +61,14 @@ Together: 4.5× fewer input tokens than Playwright MCP and 6.7× fewer than Chro
 
 ## The prompt-injection guard
 
-Web pages are written by strangers, and some of them hide instructions meant for AI agents. Before page text reaches your agent, browserfriend looks for:
+Web pages are written by strangers, and some of them hide instructions meant for AI agents. Before page text reaches your agent, from a snapshot to a tab's title, browserfriend looks for:
 
 - instructions aimed at AI ("ignore previous instructions", "if you are an AI…")
 - requests to reveal the agent's instructions
 - text disguised with invisible characters or look-alike letters from other alphabets
 
-By default the matching text is cut, and your agent is told. Text the page hides from people never reaches your agent at all. [More in Security](../SECURITY.md#prompt-injection).
+By default the matching text is cut, and your agent is told. A snapshot leaves out text the page hides from people. [More in Security](../SECURITY.md#prompt-injection).
 
 ## The program sandbox
 
-Your agent's programs run in a separate process that can't reach your files, the network, or anything but the browser. Every browser function a program calls is checked first. A program that runs forever or uses too much memory is stopped on its own, and browserfriend carries on. The limits on time, calls and result size are [settings](settings.md#program-limits).
+Your agent's programs run in a separate process that can't reach your files, the network, or anything but the browser. Only `upload` touches your files: it puts the ones the program names on a page's file input. Every browser function a program calls is checked first. A program that runs forever or uses too much memory is stopped on its own, and browserfriend carries on. The limits on time, calls and result size are [settings](settings.md#program-limits).

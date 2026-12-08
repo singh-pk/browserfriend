@@ -1,6 +1,7 @@
 // Package browser runs a session's own browser window: a dedicated, persistent profile with a local
 // debugging port. No "Allow" prompt, no access to the person's everyday tabs. The person signs in to
-// each site once. It is driven over the leak-free client in package cdp.
+// each site once. It is driven over the leak-free client in package cdp. Start opens it for the person,
+// Finish ends a session's work in it, and Console reads what its pages printed.
 //
 // Each session is described by a Config built from settings on every call. Several sessions (each with
 // its own port, profile folder and session file) can run side by side in one process. The package keeps

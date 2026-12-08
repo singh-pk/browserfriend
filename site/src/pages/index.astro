@@ -18,6 +18,7 @@ import {
   biggestSaving,
   clients,
   comparison,
+  detectIntro,
   detectResults,
   firstAsk,
   humanVerdicts,
@@ -54,7 +55,13 @@ const run = {
     <Reasons reasons={reasons} />
     <Story saving={biggestSaving} />
     <Comparison saving={biggestSaving} comparison={comparison} tokens={tokens} timesMore={timesFewer} />
-    <BotDetection results={detectResults} humanVerdicts={humanVerdicts} lastRun={lastRun} mascot={mascot} />
+    <BotDetection
+      intro={detectIntro}
+      results={detectResults}
+      humanVerdicts={humanVerdicts}
+      lastRun={lastRun}
+      mascot={mascot}
+    />
     <UseCases useCases={useCases} />
     <Closing mascot={mascot} />
   </main>

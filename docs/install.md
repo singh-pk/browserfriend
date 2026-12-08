@@ -55,13 +55,15 @@ Ready-made downloads for every platform are on the [releases page](https://githu
 |---|---|
 | Claude Code | `claude plugin marketplace update browserfriend && claude plugin update browserfriend@browserfriend`, or turn on auto-update for the marketplace under `/plugin` → Marketplaces |
 | Codex | `codex plugin marketplace upgrade && codex plugin add browserfriend@browserfriend` |
-| npx | Nothing to do: `browserfriend@latest` picks up each new release when your client starts it. To stay on one release, name it instead, as in `browserfriend@0.1.0`. |
+| npx | Nothing to do: `browserfriend@latest` picks up each new release when your client starts it. To stay on one release, name it instead, as in `browserfriend@0.2.0`. |
 | Go | Run `go install …@latest` again |
 
 Restart your client after updating. Your sign-ins and settings stay as they are.
 
 ## Where it keeps its files
 
-Everything lives in `~/.browserfriend`: the browser profile with your sign-ins, your [settings](settings.md), and the program itself. To keep them somewhere else, start browserfriend with `--home` and a folder, as in `"args": ["-y", "browserfriend@latest", "--home", "/path/to/folder"]`.
+Everything lives in `~/.browserfriend`: the browser profile with your sign-ins, your [settings](settings.md), and the program itself. To keep the profile and settings somewhere else, start browserfriend with `--home` and a folder, as in `"args": ["-y", "browserfriend@latest", "--home", "/path/to/folder"]`. The downloaded program stays in `~/.browserfriend/bin` either way.
 
-The plugins and the npm package download the program for your platform the first time they start. Each download is checked against a SHA-256 hash that ships with the plugin or package, and a file that doesn't match is deleted, never run.
+The plugins and the npm package download the program for your platform the first time they start. Each download is checked against a SHA-256 hash that ships with the plugin or package, and a file that doesn't match is never saved or run.
+
+To have the plugins or the npm package run a program of your own instead, such as one you built with Go, set the `BF_BIN` environment variable to its path. Nothing is downloaded then.

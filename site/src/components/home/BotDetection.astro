@@ -1,5 +1,6 @@
 ---
 // The bot-detection results: the score beside every site and its verdict, each linking to its full result.
+//   intro          how each site is run, from the README
 //   results        each site's result from detect/results/
 //   humanVerdicts  how many say human
 //   lastRun        the date of the latest run
@@ -7,7 +8,7 @@
 import "../../styles/home/bot-detection.css";
 import Section from "./Section.astro";
 
-const { results, humanVerdicts, lastRun, mascot } = Astro.props;
+const { intro, results, humanVerdicts, lastRun, mascot } = Astro.props;
 ---
 
 <Section id="bot-detection" headingId="bot-h">
@@ -15,7 +16,7 @@ const { results, humanVerdicts, lastRun, mascot } = Astro.props;
     Hard to tell <span class="serif">from a person.</span>
   </Fragment>
   <p slot="intro">
-    Each public bot-detection site is opened by an agent, in a visible Chrome at the default pace.{" "}
+    {intro}.{" "}
     <a class="go" href="/docs/bot-detection">
       How it's tested, and why it passes
     </a>

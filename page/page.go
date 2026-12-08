@@ -1,6 +1,7 @@
 // Package page drives a page in a tab like a person: the mouse wheel brings an element into view and
-// clear of overlays, and a click lands on a point inside it, a little off centre, as a hand would. It
-// works on the leak-free connection in package cdp: scripts run only in an isolated world.
+// clear of overlays, and a click lands on a point inside it, a little off centre, as a hand would. Drags
+// work the same way. Elements are found by snapshot ref or by CSS selector. It works on the leak-free
+// connection in package cdp: scripts run only in an isolated world.
 package page
 
 import (

@@ -96,6 +96,11 @@ export const biggestSaving = {
     fail("no saving against Chrome DevTools MCP"),
 };
 
+// "Bot detection": how each site is run, the sentence before the link to the docs.
+export const detectIntro =
+  section("Bot detection").match(/(Each site [^(]+?) \(\[/)?.[1] ??
+  fail("Bot detection does not say how each site is run");
+
 // The bot-detection results: one file per site in detect/results/, by name.
 const REQUIRED = ["name", "url", "verdict", "summary", "when", "browser"];
 

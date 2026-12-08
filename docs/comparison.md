@@ -65,7 +65,7 @@ The tasks run on a test site built for the benchmark, so every check reads the s
 The same benchmark chose browserfriend's design:
 
 - **One tool.** An agent with one tool for programs used 11.8k tokens and 4.7 turns a task. Adding a second tool for single actions raised that to 17.4k tokens and 8.8 turns, and was no more accurate.
-- **Snapshots.** Of seven page formats measured on 12 public pages, the page's text with its controls in place costs about 20% more than a bare list of controls, and it saves the agent a second read.
+- **Snapshots.** Of seven page formats measured on 12 public pages, the page's text with its controls in place costs about 20% more than a bare list of controls for what's in view, and about 50% more for a whole page, and it saves the agent a second read.
 - **CSV.** For lists of records, CSV took the fewest tokens, ahead of TOON and JSON.
 
 The test site, every task and the raw numbers are in the repository's [benchmark](../bench/README.md), with the commands to run it again.

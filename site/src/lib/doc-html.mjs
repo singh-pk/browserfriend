@@ -35,6 +35,8 @@ const LANGUAGES = {
   json: "JSON",
   jsonc: "JSON",
   csv: "CSV",
+  go: "Go",
+  python: "Python",
 };
 
 const unescapeHTML = (text) =>
@@ -54,7 +56,7 @@ function setTitle(html, title) {
 function removeGitHubNavigation(html) {
   const backLink = /<p><a href="(?:\.\.\/)?README\.md">←[^<]*<\/a><\/p>\s*/;
   const sectionList =
-    /(?:<p><strong>[^<]*<\/strong><\/p>\s*)?<ul>\s*(?:<li><a href="#[^"]*">(?:[^<]|<code>[^<]*<\/code>)*<\/a><\/li>\s*)+<\/ul>\s*/g;
+    /(?:<p><strong>[^<]*<\/strong><\/p>\s*)?<ul>\s*(?:<li><a href="#[^"]*">(?:[^<]|<code>[^<]*<\/code>)*<\/a><\/li>\s*)+<\/ul>\s*(?:<hr\s*\/?>\s*)?/g; // and the rule under the last list
 
   return html.replace(backLink, "").replace(sectionList, "");
 }

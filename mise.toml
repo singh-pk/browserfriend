@@ -104,7 +104,7 @@ done
 '''
 
 [tasks.check]
-description = "everything CI runs, plus the race detector and real Chrome"
+description = "the Go checks CI runs, plus the race detector and real Chrome (the site: site-check)"
 depends = ["lint", "test"]
 run = ["go test -count=1 -race ./...", "BF_CDP_TEST=1 go test -count=1 ./..."]
 
