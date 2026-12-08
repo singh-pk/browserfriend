@@ -149,7 +149,7 @@ func (s *Server) config() browser.Config {
 	s.mutex.Unlock()
 
 	return browser.Config{
-		Name: "the browserfriend browser", ProfileDir: filepath.Join(s.options.Home, "profile"),
+		ProfileDir:  filepath.Join(s.options.Home, "profile"),
 		SessionFile: filepath.Join(s.options.Home, "browser-session"), Port: browserSettings.Port, Browser: browserSettings.Kind, Executable: browserSettings.Executable,
 		SavePort: func(port int) error {
 			s.mutex.Lock()

@@ -14,21 +14,19 @@ func TestDecidePort(t *testing.T) {
 
 	for _, test := range []struct {
 		name  string
-		state PortState
-		want  PortAction
+		state portState
+		want  portAction
 	}{
-		{"nothing there", PortState{}, Launch},
-		{"our browser answers", PortState{Busy: true, Answers: true, Owned: true, OursAlive: true}, Reuse},
-		{"our browser answers, recorded only", PortState{Busy: true, Answers: true, Owned: true}, Reuse},
-		{"our browser hung on the port", PortState{Busy: true, OursAlive: true}, CloseStale},
-		{"our browser alive without its port", PortState{OursAlive: true}, CloseStale},
-		{"another Chrome on the port, ours running elsewhere", PortState{Busy: true, Answers: true, OursAlive: true}, CloseStale},
-		{"the person's Chrome on the port", PortState{Busy: true, Answers: true}, MovePort},
-		{"another program on the port", PortState{Busy: true}, MovePort},
-		{"profile held by something unknown", PortState{Locked: true}, Refuse},
-		{"profile held by something unknown, port taken", PortState{Busy: true, Answers: true, Locked: true}, Refuse},
+		{"nothing there", portState{}, launchOnPort},
+		{"our browser answers", portState{Busy: true, Owned: true, OursAlive: true}, reuse},
+		{"our browser answers, recorded only", portState{Busy: true, Owned: true}, reuse},
+		{"our browser hung on the port", portState{Busy: true, OursAlive: true}, closeStale},
+		{"our browser alive without its port", portState{OursAlive: true}, closeStale},
+		{"another program or browser on the port", portState{Busy: true}, movePort},
+		{"profile held by something unknown", portState{Locked: true}, refuse},
+		{"profile held by something unknown, port taken", portState{Busy: true, Locked: true}, refuse},
 	} {
-		if got := DecidePort(test.state); got != test.want {
+		if got := decidePort(test.state); got != test.want {
 			t.Errorf("%s: %v, want %v", test.name, got, test.want)
 		}
 	}
@@ -43,32 +41,32 @@ func TestProbePort(t *testing.T) {
 	config := temporaryConfig(t)
 
 	config.Port = silentListener(t)
-	if state := probePort(config); !state.Busy || state.Answers || state.OursAlive || DecidePort(state) != MovePort {
+	if state := probePort(config); !state.Busy || state.webSocket != "" || state.OursAlive || decidePort(state) != movePort {
 		t.Errorf("plain listener: %+v", state)
 	}
 
 	held := fakeHolder(t, config.ProfileDir)
-	if state := probePort(config); !state.Busy || !state.OursAlive || state.holderPID != held.Process.Pid || DecidePort(state) != CloseStale {
+	if state := probePort(config); !state.Busy || !state.OursAlive || state.holderPID != held.Process.Pid || decidePort(state) != closeStale {
 		t.Errorf("hung browser on the profile: %+v", state)
 	}
 
 	fake := newFakeBrowser(t)
 	recordSession(config, fake.webSocket)
 
-	if state := probePort(fake.config(config)); !state.Answers || !state.Owned || state.webSocket != fake.webSocket || DecidePort(state) != Reuse {
+	if state := probePort(fake.config(config)); !state.Owned || state.webSocket != fake.webSocket || decidePort(state) != reuse {
 		t.Errorf("own browser: %+v", state)
 	}
 
 	fake.set(func() { fake.webSocket = "" })
 
-	if state := probePort(fake.config(config)); !state.Busy || state.Answers || state.Owned {
+	if state := probePort(fake.config(config)); !state.Busy || state.webSocket != "" || state.Owned {
 		t.Errorf("browser with no debugging address: %+v", state)
 	}
 
 	config.Port = closedPort(t)
 	os.Remove(filepath.Join(config.ProfileDir, "SingletonLock"))
 
-	if state := probePort(config); state.Busy || DecidePort(state) != Launch {
+	if state := probePort(config); state.Busy || decidePort(state) != launchOnPort {
 		t.Errorf("free port: %+v", state)
 	}
 }

@@ -28,7 +28,7 @@ func main() {
 	executable := browser.Find(browser.Config{})
 
 	for _, pageURL := range flag.Args() { // a Chrome per page, so one page that crashes it costs only itself
-		webSocket, stop, err := browser.Headless(context.Background(), executable, os.TempDir(), "bf-bench-")
+		webSocket, stop, err := browser.Headless(executable)
 		if err != nil {
 			log.Fatal(err)
 		}

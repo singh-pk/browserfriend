@@ -240,7 +240,6 @@ func temporaryConfig(t *testing.T) Config {
 	home := t.TempDir()
 
 	return Config{
-		Name:        "the test browser",
 		ProfileDir:  filepath.Join(home, "chrome-profile"),
 		SessionFile: filepath.Join(home, "browser-session"),
 		Port:        9333,

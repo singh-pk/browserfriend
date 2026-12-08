@@ -80,7 +80,6 @@ func TestNeverTakesFocus(t *testing.T) {
 
 	home := t.TempDir()
 	config := browser.Config{
-		Name:        "the test browser",
 		ProfileDir:  filepath.Join(home, "chrome-profile"),
 		SessionFile: filepath.Join(home, "browser-session"),
 		Port:        freePort(t),
@@ -129,7 +128,17 @@ func TestNeverTakesFocus(t *testing.T) {
 	}
 	defer connection.Close()
 
-	pages := func() int { return len(must(browsertest.Pages(webSocket))) }
+	pages := func() int {
+		count := 0
+
+		for _, target := range must(connection.Targets(ctx)) {
+			if target.Type == "page" {
+				count++
+			}
+		}
+
+		return count
+	}
 
 	tab, err := connection.NewPage(ctx)
 	if err != nil {

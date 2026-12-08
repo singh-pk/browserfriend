@@ -25,7 +25,7 @@ func main() {
 	executable := browser.Find(browser.Config{})
 
 	for name, target := range pages {
-		webSocket, stop, err := browser.Headless(context.Background(), executable, os.TempDir(), "bf-bench-")
+		webSocket, stop, err := browser.Headless(executable)
 		if err != nil {
 			log.Fatal(err)
 		}

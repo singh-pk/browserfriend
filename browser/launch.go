@@ -1,50 +1,31 @@
 package browser
 
 import (
+	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
-	"runtime"
 	"strings"
 	"time"
 )
 
-// launch starts the browser detached, so it outlives this process, without taking the person's focus, and
-// returns its debugging websocket once Chrome prints it on stderr, instead of polling the port. On
-// failure it returns the message for the person instead.
-func launch(executable string, args []string, wait time.Duration) (webSocket, failure string) {
-	if bundle := appBundle(runtime.GOOS, executable); bundle != "" {
-		return launchInBackground(bundle, args, wait)
-	}
-
-	return launchDirect(executable, args, wait)
-}
-
-// appBundle is the macOS app bundle executable belongs to, or "" when it is started directly. macOS
-// makes an app started directly the active one, over whatever the person is doing; an app bundle
-// started by LaunchServices with open -g stays in the background. Elsewhere, and for a program outside
-// a bundle, the browser starts directly; with --no-startup-window it opens no window of its own, and
-// its windows are opened without focus.
-func appBundle(goos, executable string) string {
-	if goos != "darwin" {
-		return ""
-	}
-
-	if index := strings.Index(executable, ".app/Contents/MacOS/"); index > 0 {
-		return executable[:index+len(".app")]
-	}
-
-	return ""
-}
-
 // launchDirect starts executable as a child of this process, in a session of its own.
 func launchDirect(executable string, args []string, wait time.Duration) (webSocket, failure string) {
-	command := exec.Command(executable, args...)
+	_, _, webSocket, failure = start(executable, args, wait)
+	return webSocket, failure
+}
+
+// start starts executable detached, so it outlives this process, and returns its debugging websocket
+// once Chrome prints it on stderr, instead of polling the port; on failure it returns the message for
+// the person instead. exited delivers how the process ended, and is closed after that.
+func start(executable string, args []string, wait time.Duration) (command *exec.Cmd, exited <-chan error, webSocket, failure string) {
+	command = exec.Command(executable, args...)
 	detach(command)
 
 	stderrReader, stderrWriter, err := os.Pipe()
 	if err != nil {
-		return "", "Could not start the browser: " + err.Error()
+		return nil, nil, "", "Could not start the browser: " + err.Error()
 	}
 
 	command.Stderr = stderrWriter
@@ -53,41 +34,49 @@ func launchDirect(executable string, args []string, wait time.Duration) (webSock
 		stderrReader.Close()
 		stderrWriter.Close()
 
-		return "", "Could not start the browser: " + err.Error()
+		return nil, nil, "", "Could not start the browser: " + err.Error()
 	}
 
 	stderrWriter.Close() // the child holds its own copy
 
-	return awaitDevTools(ReadDevToolsURL(stderrReader), func() <-chan error {
-		exited := make(chan error, 1)
-		go func() { exited <- command.Wait() }()
+	ended := make(chan error, 1)
 
-		return exited
-	}(), wait)
+	go func() { ended <- command.Wait(); close(ended) }()
+
+	webSocket, failure = awaitDevTools(readDevToolsURL(stderrReader), ended, wait)
+
+	return command, ended, webSocket, failure
 }
 
-// argValue is the value of the first argument that starts with flag ("--name="), or "".
-func argValue(args []string, flag string) string {
-	for _, arg := range args {
-		if value, ok := strings.CutPrefix(arg, flag); ok {
-			return value
-		}
-	}
+// readDevToolsURL reads a browser's stderr for "DevTools listening on ws://..." and sends that address
+// once; the channel closes without one when the stream ends first. The rest of the stream is drained,
+// so the browser never blocks on a full pipe.
+func readDevToolsURL(stderr io.ReadCloser) <-chan string {
+	ready := make(chan string, 1)
 
-	return ""
+	go func() {
+		defer stderr.Close()
+
+		scanner := bufio.NewScanner(stderr)
+		for scanner.Scan() {
+			if webSocket := listening(scanner.Text()); webSocket != "" {
+				ready <- webSocket
+				break
+			}
+		}
+
+		close(ready)
+		io.Copy(io.Discard, stderr)
+	}()
+
+	return ready
 }
 
-// devToolsURLIn is the address in a whole "DevTools listening on ws://..." line of a browser's stderr,
-// or "" while there is none yet.
-func devToolsURLIn(stderr []byte) string {
-	for line := range strings.Lines(string(stderr)) {
-		if !strings.HasSuffix(line, "\n") {
-			break // still being written
-		}
-
-		if _, webSocket, ok := strings.Cut(line, "DevTools listening on "); ok && strings.HasPrefix(strings.TrimSpace(webSocket), "ws://") {
-			return strings.TrimSpace(webSocket)
-		}
+// listening is the address in a "DevTools listening on ws://..." line of a browser's stderr, or "".
+func listening(line string) string {
+	_, webSocket, _ := strings.Cut(line, "DevTools listening on ")
+	if webSocket = strings.TrimSpace(webSocket); strings.HasPrefix(webSocket, "ws://") {
+		return webSocket
 	}
 
 	return ""

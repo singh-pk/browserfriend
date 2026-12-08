@@ -58,15 +58,3 @@ func names(argument, directory string) bool {
 
 	return ok && (inside == "" || os.IsPathSeparator(inside[0]))
 }
-
-// HasArg reports whether args holds flag as a whole argument ("--user-data-dir=/p" is not
-// "--user-data-dir=/p 2").
-func HasArg(args []string, flag string) bool {
-	for _, argument := range args {
-		if argument == flag {
-			return true
-		}
-	}
-
-	return false
-}

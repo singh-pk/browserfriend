@@ -70,7 +70,7 @@ func TestOnTellsProfilesApart(t *testing.T) {
 	}
 
 	args, alive, err := Args(browser2)
-	if err != nil || !alive || !HasArg(args, "--user-data-dir="+account2) || HasArg(args, "--user-data-dir="+account) {
+	if err != nil || !alive || !slices.Contains(args, "--user-data-dir="+account2) || slices.Contains(args, "--user-data-dir="+account) {
 		t.Errorf("Args = %q %v %v", args, alive, err)
 	}
 

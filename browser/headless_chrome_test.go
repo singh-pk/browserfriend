@@ -3,7 +3,6 @@
 package browser_test
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,16 +14,16 @@ import (
 	"github.com/singh-pk/browserfriend/internal/proc"
 )
 
-// A throwaway headless Chrome (printing a PDF, drawing an image) leaves no process and no profile
-// behind. Run with BF_CDP_TEST=1.
+// A throwaway headless Chrome leaves no process and no profile behind. Run with BF_CDP_TEST=1. Not
+// parallel: it points os.TempDir at a folder of its own.
 func TestHeadlessLeavesNothing(t *testing.T) {
-	t.Parallel()
 	browsertest.Require(t)
 
 	executable := browsertest.Chrome(t)
 	temporaryFolder := t.TempDir()
+	t.Setenv("TMPDIR", temporaryFolder)
 
-	webSocket, stop, err := browser.Headless(context.Background(), executable, temporaryFolder, "product-print-")
+	webSocket, stop, err := browser.Headless(executable)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +37,7 @@ func TestHeadlessLeavesNothing(t *testing.T) {
 		up = answers(webSocketPort(webSocket)) // a Chrome busy under parallel load can miss one probe
 	}
 
-	if len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "product-print-") || !up {
+	if len(entries) != 1 || !strings.HasPrefix(entries[0].Name(), "browserfriend-headless-") || !up {
 		t.Fatalf("headless Chrome not running in its own profile: %v", entries)
 	}
 
