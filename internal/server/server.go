@@ -161,6 +161,16 @@ func (s *Server) config() browser.Config {
 	}
 }
 
+// CloseBrowser closes the browser of the server whose home folder is home (see browser.Close).
+func CloseBrowser(home string) error {
+	settings, err := load(home)
+	if err != nil {
+		return err
+	}
+
+	return browser.Close((&Server{options: Options{Home: home}, sessionSettings: settings}).config())
+}
+
 // browser is the connection to the server's browser, starting the browser when it is not running.
 func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 	s.mutex.Lock()
