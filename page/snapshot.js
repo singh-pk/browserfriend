@@ -95,7 +95,8 @@
         || clean(element.querySelector('img[alt]')?.alt)
         || clean(element.querySelector('[title]')?.title))
       || clean(element.placeholder)
-      || clean(element.title);
+      || clean(element.title)
+      || (element.tagName === 'BUTTON' ? clean(element.value) : ''); // an empty button's one clue
 
     return name.slice(0, MAX_NAME);
   }
