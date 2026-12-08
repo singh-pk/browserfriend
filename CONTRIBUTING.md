@@ -35,7 +35,7 @@ mise install
 | `mise run test` | Vet and unit tests |
 | `mise run chrome` | Tests that drive a real headless Chrome |
 | `mise run lint` | go.mod tidy, gofumpt, blank lines (wsl), unused code, staticcheck for every OS; must print nothing |
-| `mise run check` | Everything CI runs, plus the race detector |
+| `mise run check` | Everything CI runs, plus the race detector and the real-Chrome tests |
 
 **Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
 
@@ -51,7 +51,7 @@ mise install
 | `guard` | Finds text aimed at AI agents (prompt injection) |
 | `codemode` | Runs the agent's JavaScript programs in a limited worker process |
 | `mcptool` | The one MCP tool: its functions, argument checks, results |
-| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
+| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`), a project's MCP server tools (`import.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
 | `internal/proc`, `clock`, `safefile` | Process lookup, sleeping that can be cancelled, atomic file writes |
 | `plugin` | The Claude Code and Codex plugins, and the launcher, which is also the npm package's command |
 | `docs` | User documentation |

@@ -46,6 +46,7 @@ browserfriend starts each server once and keeps it connected. Each tool becomes 
 - **Results:** the tool's text comes back to the program, parsed when it is JSON. A tool error fails the call with its text.
 - **Limits:** program limits (time, calls, result size) cover these calls too.
 - **Names:** a name that clashes with a browserfriend function, or that isn't lowercase letters, digits and `_`, stops browserfriend at startup and says which.
+- **Not screened:** the prompt-injection guard screens page text, not your tools' results. If a tool returns text from the web, such as a job posting, screen it yourself, for example with the [`guard`](https://pkg.go.dev/github.com/singh-pk/browserfriend/guard) package in Go.
 
 **Cost:** each call makes one more round trip on a pipe, 0.05–0.1 ms more than a browserfriend function in our tests. A click at human pace takes hundreds of milliseconds, and a model turn takes seconds.
 

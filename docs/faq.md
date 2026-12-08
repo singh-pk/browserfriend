@@ -12,6 +12,7 @@
 **Compared with other tools**
 - [How is it different from Playwright MCP and Chrome DevTools MCP?](#how-is-it-different-from-playwright-mcp-and-chrome-devtools-mcp)
 - [Can I use it to test my web app?](#can-i-use-it-to-test-my-web-app)
+- [Can I build it into my own project?](#can-i-build-it-into-my-own-project)
 
 **Detection and speed**
 - [Will websites detect it as a bot?](#will-websites-detect-it-as-a-bot)
@@ -59,6 +60,10 @@ Playwright, the test library, remains the better tool for scripted end-to-end te
 ### Can I use it to test my web app?
 
 Yes, for agent-driven testing. Ask the agent to go through a flow as a user would ("sign up, add two items to the cart, check out, and report anything that looks broken"), and it clicks, types and reads the result. Because input arrives as real mouse and keyboard events, it exercises your app the way a person does. For repeatable assertions in CI, keep using a test framework like Playwright.
+
+### Can I build it into my own project?
+
+Yes, from any language. Write your project's functions as tools of an ordinary MCP server, and run browserfriend with `--config`. The agent then gets one tool under your project's name, holding the browser functions and yours together, so one program can call both. Go projects can also embed it in their own process. You can also drive the browser from your own code, through any MCP client. See [Embedding](embedding.md).
 
 ### Will websites detect it as a bot?
 

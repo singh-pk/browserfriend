@@ -2,7 +2,7 @@
 
 [← Docs](README.md)
 
-You don't call browserfriend yourself: you ask your agent for something, and the agent uses the browser. This page explains what the agent sees and sends, so you can understand its steps and write better requests.
+You don't call browserfriend yourself: you ask your agent for something, and the agent uses the browser. This page explains what the agent sees and sends, so you can understand its steps and write better requests. To build browserfriend into your own project, see [Embedding](embedding.md).
 
 - [One tool, small programs](#one-tool-small-programs)
 - [Snapshots](#snapshots)
