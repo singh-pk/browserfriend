@@ -34,4 +34,4 @@ Response bodies and console messages are page text too, and go through the guard
 ## What browserfriend does not hide
 
 - **The debugging port.** browserfriend controls its Chrome over the DevTools protocol on a port bound to 127.0.0.1 (`browser.port`, 9230 by default). Websites can't reach it. Any program on your own computer can, while that Chrome is open, which gives it the same control over the profile that browserfriend has. Don't run browserfriend on a computer you share with people or software you don't trust.
-- **Your IP address and network.** browserfriend changes nothing about them; sites see your connection as it is.
+- **Your IP address and network.** browserfriend changes nothing about them, so sites see your connection as it is.

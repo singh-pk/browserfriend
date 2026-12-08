@@ -40,8 +40,8 @@ Every public bot-detection test we run says human. Each site is opened by an age
 | [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 158 |
 | [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo.json), Chrome 158 |
 | [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-08](detect/results/fingerprint-botd.json), Chrome 158 |
-| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
-| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human"; all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
+| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
+| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human", all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
 | [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-08](detect/results/rebrowser.json), Chrome 158 |
 | [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-08](detect/results/sannysoft.json), Chrome 158 |
 <!-- detect:end -->
@@ -50,12 +50,12 @@ Every public bot-detection test we run says human. Each site is opened by an age
 
 | Use case | What browserfriend does |
 |---|---|
-| 🔎 **Research and data extraction** | Read search results, docs, tables and long articles; get lists back as CSV. |
-| 🧪 **Testing web apps** | Let an agent click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it. |
-| ⚙️ **Workflow automation** | Repetitive web work: forms, dashboards, admin panels, uploads. |
-| 🔐 **Signed-in work** | Sites you've signed in to once: email, CRMs, internal tools. |
-| 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation tools are blocked. |
-| 🧭 **Safer agent browsing** | A separate profile, the injection guard, and per-site pacing that backs off after a captcha. |
+| 🔎 **Research and data extraction** | Read search results, docs, tables and articles, and get lists back as CSV. |
+| 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it. |
+| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. |
+| 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools. |
+| 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation is blocked. |
+| 🧭 **Safer agent browsing** | A separate profile, the injection guard, and pacing that backs off after a captcha. |
 
 ## Install
 

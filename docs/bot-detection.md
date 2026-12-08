@@ -18,7 +18,7 @@ Each site is visited the way an agent visits it: a `bf` program opens each site 
 | Result | Meaning |
 |---|---|
 | 🟢 human | Nothing flagged |
-| 🔴 bot | Something flagged; the site's JSON file lists it |
+| 🔴 bot | Something flagged. The site's JSON file lists it |
 | ⚪ unknown | The results could not be read, usually because the page layout changed |
 | ⚪ unavailable | The site was down |
 
@@ -34,7 +34,7 @@ Each site's JSON file lists every check, anything flagged, and known false alarm
 
 ## Run it yourself
 
-You need Chrome and [mise](https://mise.jdx.dev). It takes a few minutes; leave the Chrome window uncovered while it runs.
+You need Chrome and [mise](https://mise.jdx.dev). It takes a few minutes. Leave the Chrome window uncovered while it runs.
 
 ```sh
 mise run detect                               # every site

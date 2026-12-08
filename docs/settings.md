@@ -2,7 +2,7 @@
 
 [← Docs](README.md)
 
-Every setting is optional; the defaults suit most uses. There are two ways to change them:
+Every setting is optional, and the defaults suit most uses. There are two ways to change them:
 
 - **For good:** put any part of the settings below in `~/.browserfriend/settings.json`.
 - **For one session:** ask the agent. It calls `bf.settings({...})` with just the part to change, such as `bf.settings({timing: {pace: 0}})`.

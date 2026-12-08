@@ -57,10 +57,10 @@ The agent then acts on a ref, for example `bf.type({ref: "e2", text: "…"})` or
 | `snapshot({full?, links?, tab?})` | What the page shows, with refs for its controls |
 | `query({js, tab?})` | Run JavaScript on the page's DOM, out of sight of the page's own scripts, and return its result |
 | `click({ref, tab?})` | Scroll a control into view and click it with the mouse |
-| `type({ref, text, clear?, submit?, tab?})` | Click a field and type key by key; `submit` presses Enter after |
+| `type({ref, text, clear?, submit?, tab?})` | Click a field and type key by key. `submit` presses Enter after |
 | `select({ref, option, tab?})` | Pick a dropdown option by its text |
 | `press({key, tab?})` | Press Enter, Tab, Escape, an arrow key… |
-| `scroll({dy?, tab?})` | Scroll with the mouse wheel (600 px by default; negative is up) |
+| `scroll({dy?, tab?})` | Scroll with the mouse wheel (600 px by default, negative is up) |
 | `upload({ref, files, tab?})` | Put local files on a file input |
 | `back({tab?})` | Go back one page |
 | `wait({text?, ms?, tab?})` | Wait for text to appear (up to 30 s), or for a time |
