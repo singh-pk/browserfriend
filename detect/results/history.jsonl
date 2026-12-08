@@ -37,3 +37,12 @@
 {"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"pixelscan","summary":"\"You're Definitely a Human\"; all 97 checks pass","verdict":"human","when":"2026-12-08T15:00:44+05:30"}
 {"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"sannysoft","summary":"all 24 checks pass","verdict":"human","when":"2026-12-08T15:01:31+05:30"}
 {"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"incolumitas","summary":"35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-08T15:01:44+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"rebrowser","summary":"all 20 checks pass","verdict":"human","when":"2026-12-08T20:11:27+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"sannysoft","summary":"all 24 checks pass","verdict":"human","when":"2026-12-08T20:11:43+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"creepjs","summary":"headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome)","verdict":"human","when":"2026-12-08T20:11:59+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"browserscan","summary":"all 17 checks pass","verdict":"human","when":"2026-12-08T20:12:16+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"deviceandbrowserinfo","summary":"all 22 checks pass","verdict":"human","when":"2026-12-08T20:12:31+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"deviceandbrowserinfo-behaviour","summary":"all 26 checks pass","verdict":"human","when":"2026-12-08T20:12:45+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-08T20:13:05+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"incolumitas","summary":"35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-08T20:13:17+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.2.1","name":"pixelscan","summary":"\"You're Definitely a Human\", all 97 checks pass","verdict":"human","when":"2026-12-08T20:13:43+05:30"}
