@@ -313,14 +313,14 @@ func TestClickRefInChrome(t *testing.T) {
 	}
 }
 
-// ClickRef in a real Chrome on controls inside a shadow root, as in X's chat: a click focuses the
-// field, the keys reach it, and a click on the button inside the same root sends. Run with BF_CDP_TEST=1.
+// ClickRef in a real Chrome on controls inside a shadow root: a click focuses the field, the keys
+// reach it, and a click on the button inside the same root sends. Run with BF_CDP_TEST=1.
 func TestClickRefInShadowRootInChrome(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
 
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `<!doctype html><div tabindex="0" aria-label="Messages"><div id="host"></div></div>
+		fmt.Fprint(w, `<!doctype html><div tabindex="0" aria-label="Panel"><div id="host"></div></div>
 <script>const root = host.attachShadow({mode: "open"});
 root.innerHTML = '<input id="message" placeholder="Message"> <button id="send">Send</button>';
 root.getElementById("send").onclick = () => { document.title = "sent:" + root.getElementById("message").value; };</script>`)
