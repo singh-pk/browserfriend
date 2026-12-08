@@ -172,7 +172,9 @@ func launchFor(config Config) (webSocket string, again bool, err error) {
 		return "", false, errors.New("Could not prepare the browser profile: " + err.Error())
 	}
 
-	webSocket, failure := launch(executable, config.ProfileDir, LaunchArgs(config), 10*time.Second)
+	// A slow or busy computer can take well over 10 seconds to start Chrome; launch returns as soon as
+	// the port answers, so the limit only bounds a launch that fails.
+	webSocket, failure := launch(executable, config.ProfileDir, LaunchArgs(config), 30*time.Second)
 	if failure != "" {
 		return "", false, errors.New(failure)
 	}
