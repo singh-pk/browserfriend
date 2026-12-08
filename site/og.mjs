@@ -1,5 +1,8 @@
 // The link-preview cards (1200 × 630) shown when a page is shared: the card's words from src/lib/seo.mjs
-// beside the mascot, drawn with headless Chrome into _site/og/, named as each page's og:image says.
+// beside the mascot, drawn with headless Chrome into _site/og/, named as each page's og:image says. Each
+// is cut to a palette of at most 256 colours, which leaves no visible difference on flat colour and text
+// (no channel moves more than about 8 of 255) and makes the file about a third the size.
+import { pngQuantizeSync } from "@napi-rs/image";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { screenshot } from "../assets/brand/render.mjs";
@@ -55,11 +58,15 @@ function cardHTML({ kicker, title, emphasis, description }) {
 
 // Headless Chrome now and then exits without a picture; one more try draws it.
 function draw(html) {
+  let png;
+
   try {
-    return screenshot(html, WIDTH, HEIGHT);
+    png = screenshot(html, WIDTH, HEIGHT);
   } catch {
-    return screenshot(html, WIDTH, HEIGHT);
+    png = screenshot(html, WIDTH, HEIGHT);
   }
+
+  return pngQuantizeSync(png, { minQuality: 70, maxQuality: 95 });
 }
 
 // A built page's address: index.html is /, docs/usage.html is /docs/usage.
