@@ -15,13 +15,13 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 
 	"golang.org/x/net/websocket"
 
 	"github.com/singh-pk/browserfriend/internal/proc"
+	"github.com/singh-pk/browserfriend/internal/proc/proctest"
 )
 
 // fakeBrowser answers /json/version like Chrome's debugging port, and speaks just enough DevTools
@@ -300,26 +300,7 @@ func silentListener(t *testing.T) int {
 func fakeExecutable(t *testing.T, script string) string {
 	t.Helper()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("a shell script stands in for the browser")
-	}
-
-	executable := filepath.Join(t.TempDir(), "chrome")
-
-	// While the file is open for writing, a process another test forks in that moment holds it open too,
-	// and running the file then fails with "text file busy" (golang.org/issue/22315). Forks wait for
-	// ForkLock, so none happens while it is held.
-	syscall.ForkLock.RLock()
-
-	err := os.WriteFile(executable, []byte("#!/bin/sh\n"+script+"\n"), 0o755)
-
-	syscall.ForkLock.RUnlock()
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return executable
+	return proctest.Script(t, script)
 }
 
 // launchingExecutable is a fake Chrome that brings fake up on the port it is told
