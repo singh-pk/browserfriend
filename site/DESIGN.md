@@ -36,6 +36,7 @@ Every size comes from a short scale, so edges line up across the page.
 - Height: the nav is 72 px (56 px on phones). Everything in it, the link pill, search, GitHub and Install, is one control height, `--ctl` 40 px (34 px on phones, where GitHub moves to the footer), and each is a white pill or circle with the same hairline.
 - Phones (up to 520 px): the home page switches to Interview Magnet's phone scale. Body 15 px, lede 15.5, card titles 17.5, section titles 28, headline 36. 18 px inside cards, 14 px between them, 56 px between sections. The hero keeps only the agent's window, with no frame around it, and the comparison table fits the screen with bf as its first heading (up to 640 px).
 - Section heads are centred: headline, then one line of lede, then the content.
+- Docs: the sidebar and "On this page" stick at the height they start at, so they never slide. Sections are separated by space, not rules; one line sets the page's title and lede off from the body. Code sits in a small window whose bar names the language and holds Copy. The overview shows each page as a card with an icon drawn like the homepage's. On phones the docs use the home page's phone scale.
 - Units: type in rem and breakpoints in em, so a reader's larger default font enlarges the text and moves the breakpoints with it. A box holding text takes `min-height`, never `height`, so bigger text grows the box instead of spilling out. Pixels are for borders, shadows, icons and drawings. Full-screen heights use `dvh` with a `vh` fallback.
 
 ## Motion

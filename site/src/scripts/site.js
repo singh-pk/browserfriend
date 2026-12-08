@@ -59,7 +59,8 @@ for (const pre of document.querySelectorAll("pre")) {
     button.classList.add("done");
     setTimeout(() => { button.textContent = "Copy"; button.classList.remove("done"); }, 1600);
   });
-  pre.append(button);
+  // In the docs the button sits in the code block's bar, so it never covers a long line.
+  (pre.parentElement.querySelector(":scope > .code-bar") ?? pre).append(button);
 }
 
 // A table wider than its column scrolls, so it can take keyboard focus to be scrolled.
