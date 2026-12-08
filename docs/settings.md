@@ -21,7 +21,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
 
 ```jsonc
 {
-  "browser": {"port": 9230, "kind": "chrome", "executable": ""},
+  "browser": { "port": 9230, "kind": "chrome", "executable": "" },
   "timing": {
     "pace": 1,                          // scales every pause and the typing; 0 means no pauses
     "move_step_ms": [6, 16], "move_bend": 0.6,
@@ -29,13 +29,13 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
     "wheel_step_ms": [30, 90], "wheel_spread": 0.15,
     "key_pause_ms": [90, 350], "key_hold_ms": [60, 120],
     "input_ack_ms": 8000,
-    "typing": {"wpm": [40, 80], "think_ms": 650, "hold_ms": 85, "interval_ms": [25, 4000]}
+    "typing": { "wpm": [40, 80], "think_ms": 650, "hold_ms": 85, "interval_ms": [25, 4000] }
   },
   "site_gap_ms": [0, 0],                // wait between page loads on one site
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
-  "program": {"time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4},
-  "features": {"session": false, "network": false, "console": false} // off unless you turn them on
+  "program": { "time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4 },
+  "features": { "session": false, "network": false, "console": false } // off unless you turn them on
 }
 ```
 

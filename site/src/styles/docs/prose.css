@@ -190,9 +190,9 @@
 
 /* A column of function signatures reads as a reference: no chip, the name in bold, required parameters
    in the code blue, optional ones quieter, brackets and commas faint. A long signature wraps after a
-   comma into balanced lines, indented under its name, so the column stays under two fifths of the table. */
+   comma into balanced lines, indented under its name, so the column stays near two fifths of the table. */
 .table td.signatures {
-  width: 38%;
+  width: 42%;
 }
 .prose .table code.signature {
   display: block;

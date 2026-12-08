@@ -53,10 +53,10 @@ browserfriend clicks, scrolls and types at a person's pace, because that is what
 browserfriend gives your agent one tool, `bf`. Rather than one call per click, your agent writes a short JavaScript program that calls `bf` functions, filters what it finds, and returns only what you asked for:
 
 ```js
-bf.open({url: "news.ycombinator.com"});
-return bf.query({js: `
+bf.open({ url: "news.ycombinator.com" });
+return bf.query({ js: `
   return [...document.querySelectorAll('.titleline > a')].slice(0, 5)
-    .map(a => ({title: a.innerText, url: a.href}))`});
+    .map(a => ({ title: a.innerText, url: a.href }))` });
 ```
 
 Lists come back as CSV, the most compact form for a model to read:
@@ -77,7 +77,7 @@ Sign in to Example
 [button: Sign in](e4) [Forgot password?](e5)
 ```
 
-Then it acts on a reference, such as `bf.click({ref: "e4"})`. A snapshot covers what's on screen unless the agent asks for the whole page, and hidden text never appears in it.
+Then it acts on a reference, such as `bf.click({ ref: "e4" })`. A snapshot covers what's on screen unless the agent asks for the whole page, and hidden text never appears in it.
 
 Programs run in a sandbox with no access to your files or the network, only to the browser, and each has limits on time, calls and the size of its result ([settings](settings.md#program-limits)).
 
@@ -85,22 +85,22 @@ Programs run in a sandbox with no access to your files or the network, only to t
 
 | Function | What it does |
 |---|---|
-| `open({url, tab?})` | Load a page, in a new tab unless `tab` is given |
-| `snapshot({full?, links?, tab?})` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
-| `query({js, tab?})` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result |
-| `click({ref, tab?})` | Scroll a control into view and click it with the mouse |
-| `type({ref, text, clear?, submit?, tab?})` | Click a field and type key by key. `submit` presses Enter after |
-| `select({ref, option, tab?})` | Pick a dropdown option by its text |
-| `press({key, tab?})` | Press Enter, Tab, Escape, an arrow key… |
-| `scroll({dy?, tab?})` | Scroll with the mouse wheel, 600 px by default; negative scrolls up |
-| `upload({ref, files, tab?})` | Attach files from your computer to a file field |
-| `back({tab?})` | Go back one page |
-| `wait({text?, ms?, tab?})` | Wait for text to appear (up to 30 s), or for a time |
-| `tabs()`, `close({tab})` | List or close the session's tabs |
-| `settings({...})` | Read or change [settings](settings.md) for this session |
+| `open({ url, tab? })` | Load a page, in a new tab unless `tab` is given |
+| `snapshot({ full?, links?, tab? })` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
+| `query({ js, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result |
+| `click({ ref, tab? })` | Scroll a control into view and click it with the mouse |
+| `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after |
+| `select({ ref, option, tab? })` | Pick a dropdown option by its text |
+| `press({ key, tab? })` | Press Enter, Tab, Escape, an arrow key… |
+| `scroll({ dy?, tab? })` | Scroll with the mouse wheel, 600 px by default; negative scrolls up |
+| `upload({ ref, files, tab? })` | Attach files from your computer to a file field |
+| `back({ tab? })` | Go back one page |
+| `wait({ text?, ms?, tab? })` | Wait for text to appear (up to 30 s), or for a time |
+| `tabs()`, `close({ tab })` | List or close the session's tabs |
+| `settings({ ... })` | Read or change [settings](settings.md) for this session |
 | `check()` | Report what pages can see of the browser, such as signs of automation |
-| `park({tab?})`, `finish()` | Bring a tab to the front for you, or close the session's tabs. With the [`session` feature](settings.md#features) |
-| `requests({tab?})`, `body({id, tab?})` | A tab's network requests, and a response's content. With the `network` feature |
+| `park({ tab? })`, `finish()` | Bring a tab to the front for you, or close the session's tabs. With the [`session` feature](settings.md#features) |
+| `requests({ tab? })`, `body({ id, tab? })` | A tab's network requests, and a response's content. With the `network` feature |
 | `console()` | What pages printed to their consoles, and their errors. With the `console` feature |
 
 `bf.help(name)` describes a function in full, and `bf.batch([[name, args], ...])` runs several reads at once.
@@ -112,10 +112,10 @@ Programs run in a sandbox with no access to your files or the network, only to t
 ```js
 const page = bf.snapshot();
 // … the agent reads the references from the snapshot, then:
-bf.type({ref: "e1", text: "ada@example.com", clear: true});
-bf.select({ref: "e3", option: "Germany"});
-bf.click({ref: "e4"});
-return bf.wait({text: "Thanks"});
+bf.type({ ref: "e1", text: "ada@example.com", clear: true });
+bf.select({ ref: "e3", option: "Germany" });
+bf.click({ ref: "e4" });
+return bf.wait({ text: "Thanks" });
 ```
 
 **Read a table across several pages**
@@ -123,9 +123,9 @@ return bf.wait({text: "Thanks"});
 ```js
 const rows = [];
 for (const n of [1, 2, 3]) {
-  bf.open({url: `shop.example.com/items?page=${n}`, tab: "t1"});
-  rows.push(...bf.query({js: `return [...document.querySelectorAll('.item')]
-    .map(i => ({name: i.querySelector('h3').innerText, price: i.querySelector('.price').innerText}))`}));
+  bf.open({ url: `shop.example.com/items?page=${n}`, tab: "t1" });
+  rows.push(...bf.query({ js: `return [...document.querySelectorAll('.item')]
+    .map(i => ({ name: i.querySelector('h3').innerText, price: i.querySelector('.price').innerText }))` }));
 }
 return rows;
 ```

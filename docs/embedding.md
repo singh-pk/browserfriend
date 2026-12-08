@@ -5,8 +5,8 @@
 browserfriend can be a feature of your own project, in any language. The agent sees one tool, under your project's name. It holds browserfriend's functions (open, snapshot, click, type, tabs, settings…) next to your own, so one program calls both:
 
 ```js
-const jobs = app.jobs({status: "new"});
-app.open({url: jobs[0].url});
+const jobs = app.jobs({ status: "new" });
+app.open({ url: jobs[0].url });
 return app.snapshot();
 ```
 
@@ -30,7 +30,7 @@ Write your functions as ordinary tools of an MCP server, with your language's MC
   "intro": "App finds jobs and applies.", // one line before browserfriend's own intro
   "home": "~/.app/browser",              // the browser profile and settings.json
   "servers": {                           // as in any MCP client's mcpServers
-    "app": {"command": "python", "args": ["-m", "app.server"], "env": {}}
+    "app": { "command": "python", "args": ["-m", "app.server"], "env": {} }
   }
 }
 ```
@@ -38,7 +38,7 @@ Write your functions as ordinary tools of an MCP server, with your language's MC
 Point the MCP client at browserfriend with that file, instead of at your server:
 
 ```json
-{"mcpServers": {"app": {"command": "npx", "args": ["-y", "browserfriend", "--config", "/path/to/app.browserfriend.json"]}}}
+{ "mcpServers": { "app": { "command": "npx", "args": ["-y", "browserfriend", "--config", "/path/to/app.browserfriend.json"] } } }
 ```
 
 Each of your server's tools becomes a function, `app.<tool>`:
@@ -119,7 +119,7 @@ To use the browser from your own code, with no agent involved, start `browserfri
 async with stdio_client(StdioServerParameters(command="npx", args=["-y", "browserfriend", "--home", home])) as (read, write):
     async with ClientSession(read, write) as bf:
         await bf.initialize()
-        result = await bf.call_tool("bf", {"code": 'bf.open({url: "https://example.com"}); return bf.snapshot()'})
+        result = await bf.call_tool("bf", {"code": 'bf.open({ url: "https://example.com" }); return bf.snapshot()'})
 ```
 
 ## The profile folder
