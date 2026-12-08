@@ -331,6 +331,32 @@ func TestOpen(t *testing.T) {
 	}
 }
 
+// Tabs.Rewrite changes the address Open loads; the caller's address stays in its errors.
+func TestOpenRewrites(t *testing.T) {
+	t.Parallel()
+	fake := newFake(t, func(message fakeMessage) (reply, bool) {
+		return reply{result: map[string]any{"frameId": "T1", "errorText": "net::ERR_FAILED"}}, message.Method == "Page.navigate"
+	})
+	browser := connectWith(t, fake, &Tabs{Rewrite: func(address string) string {
+		return "http://127.0.0.1:9/proxy/" + strings.TrimPrefix(address, "https://")
+	}})
+	browser.SetTiming(fast)
+
+	tab, err := browser.NewTab(testContext(t), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = tab.Open(testContext(t), "https://jobs.test/1")
+	if navigations := fake.calls("Page.navigate"); len(navigations) != 1 || navigations[0].Params["url"] != "http://127.0.0.1:9/proxy/jobs.test/1" {
+		t.Errorf("navigated %+v", navigations)
+	}
+
+	if err == nil || !strings.Contains(err.Error(), "navigating to https://jobs.test/1:") {
+		t.Errorf("error %v", err)
+	}
+}
+
 func TestEvalUsesOneIsolatedWorld(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, func(message fakeMessage) (reply, bool) {

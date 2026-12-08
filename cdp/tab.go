@@ -256,7 +256,13 @@ func (t *Tab) Open(ctx context.Context, pageURL string) error {
 	var result struct {
 		ErrorText string `json:"errorText"`
 	}
-	if err := t.Call(ctx, "Page.navigate", map[string]any{"url": pageURL}, &result); err != nil {
+
+	address := pageURL
+	if rewrite := t.browser.opened.Rewrite; rewrite != nil {
+		address = rewrite(pageURL)
+	}
+
+	if err := t.Call(ctx, "Page.navigate", map[string]any{"url": address}, &result); err != nil {
 		return err
 	}
 

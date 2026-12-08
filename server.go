@@ -33,6 +33,8 @@ import (
 type Options struct {
 	Home   string
 	Worker codemode.Worker
+	// Rewrite, when set, changes each address a tab loads (cdp.Tabs.Rewrite).
+	Rewrite func(address string) string
 }
 
 // args are every function's arguments: each function's schema says which it takes.
@@ -81,7 +83,7 @@ func New(options Options) (*Session, error) {
 	}
 
 	return &Session{
-		options: options, registry: &cdp.Tabs{}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
+		options: options, registry: &cdp.Tabs{Rewrite: options.Rewrite}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
 		nextLoad: map[string]time.Time{}, captchaSites: map[string]bool{},
 	}, nil
 }
