@@ -14,7 +14,7 @@ flowchart LR
 - [Its own, normal Chrome](#its-own-normal-chrome)
 - [Leaving few traces in the page](#leaving-few-traces-in-the-page)
 - [Human input](#human-input)
-- [Few tokens](#few-tokens)
+- [Fewer tokens](#fewer-tokens)
 - [The prompt-injection guard](#the-prompt-injection-guard)
 - [The program sandbox](#the-program-sandbox)
 
@@ -45,7 +45,7 @@ Every click, key and scroll is a trusted input event, as if it came from a real 
 
 Every value is a [setting](settings.md). `timing.pace: 0` removes all pauses when speed matters more.
 
-## Few tokens
+## Fewer tokens
 
 Most browser MCP servers expose a tool per action, and return a large accessibility tree after each one. browserfriend does three things differently:
 

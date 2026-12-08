@@ -21,7 +21,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 
 - 🧑 **Acts like a person.** Real clicks, typing and scrolling at a human pace, with curved mouse paths and a natural typing rhythm.
 - 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags or detectable DevTools features. All 9 bot-detection tests say human ([results](#bot-detection)).
-- 🪙 **Few tokens.** Short programs in, only the answer out: **6.7× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
+- 🪙 **Fewer tokens.** Short programs in, only the answer out: **6.7× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
 - 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
 - 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent ever reads it.
 - 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory.
