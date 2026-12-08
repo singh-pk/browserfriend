@@ -21,6 +21,10 @@ function fontFace(family, file, style = "normal") {
   return `@font-face{font-family:"${family}";src:url("${url}");font-weight:100 900;font-style:${style}}`;
 }
 
+// A hyphenated word (bot-detection, prompt-injection) kept on one line rather than broken at its hyphen.
+const keepHyphenatedWords = (html) =>
+  html.replace(/\S+-\S+/g, (word) => `<span class="whole">${word}</span>`);
+
 function cardHTML({ kicker, title, emphasis, description }) {
   const logo = readFileSync(join(ROOT, "assets/brand/logo.svg"), "utf8");
   const mascot = readFileSync(join(ROOT, "site/src/art/pip.svg"), "utf8");
@@ -33,14 +37,15 @@ function cardHTML({ kicker, title, emphasis, description }) {
     html, body { margin: 0; width: ${WIDTH}px; height: ${HEIGHT}px; background: ${color("bg")}; color: ${color("ink")}; font-family: Geist; }
     .card { position: absolute; inset: 36px; display: grid; grid-template-columns: 1fr 380px; overflow: hidden;
       border: 2px solid ${color("edge")}; border-radius: 32px; background: ${color("surface")}; }
-    .words { display: flex; flex-direction: column; padding: 56px 0 56px 60px; }
+    .words { display: flex; flex-direction: column; padding: 56px 56px 56px 60px; }
     .brand { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
     .brand svg { width: 48px; height: 48px; }
     .kicker { margin-top: auto; font-size: 22px; font-weight: 500; color: ${color("accent-2")}; }
-    h1 { margin: 10px 0 0; font-size: ${titleSize}px; font-weight: 600; line-height: 1.04; letter-spacing: -0.045em; }
+    h1 { margin: 10px 0 0; font-size: ${titleSize}px; font-weight: 600; line-height: 1.04; letter-spacing: -0.045em; text-wrap: pretty; }
     h1 i { font-family: Serif; font-weight: 400; color: ${color("accent-2")}; letter-spacing: -0.02em; }
-    p { margin: 18px 0 0; font-size: 24px; line-height: 1.4; color: ${color("ink2")};
+    p { margin: 18px 0 0; font-size: 24px; line-height: 1.4; color: ${color("ink2")}; text-wrap: pretty;
       display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .whole { white-space: nowrap; }
     .scene { display: grid; place-items: center; background: ${color("scene")}; border-left: 2px solid ${color("edge")}; }
     .scene svg { width: 340px; height: auto; }`;
 
@@ -50,7 +55,7 @@ function cardHTML({ kicker, title, emphasis, description }) {
         <div class="brand">${logo}browserfriend</div>
         <div class="kicker">${escapeHTML(kicker)}</div>
         <h1>${heading}</h1>
-        <p>${escapeHTML(description)}</p>
+        <p>${keepHyphenatedWords(escapeHTML(description))}</p>
       </div>
       <div class="scene">${mascot}</div>
     </div>`;

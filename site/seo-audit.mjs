@@ -2,7 +2,8 @@
 // covers only the basics (title, description, crawlable links, status code), so this checks the rest, in
 // three groups, as Interview Magnet's site does:
 //   SEO  what search engines need: titles and descriptions that fit, canonical addresses, complete social
-//        cards with their own pictures, icons and a web manifest, the sitemap, robots.txt, a noindex 404
+//        cards with their own pictures (small enough for WhatsApp, shown large in search), icons and a web
+//        manifest, the sitemap, robots.txt, a noindex 404
 //   GEO  what AI assistants need to read and cite the site: llms.txt, a Markdown copy of every page, AI
 //        crawlers allowed, real text in the HTML before any script runs, figures that agree everywhere
 //   AEO  what answer engines lift answers from: JSON-LD that parses and matches the visible page (the app,
@@ -145,6 +146,17 @@ export function audit(outDir) {
     const size = pngSize(png);
 
     check("SEO", `${path}: its own card, ${cardFile(path)}, is a 1200x630 PNG`, size === "1200x630", size);
+    check(
+      "SEO",
+      `${path}: its card is under 600 KB, the most WhatsApp shows`,
+      png && png.length < 600 * 1024,
+      png && `${Math.round(png.length / 1024)} KB`,
+    );
+    check(
+      "SEO",
+      `${path}: search may show its card large (robots max-image-preview:large)`,
+      metaOf(html, "robots") === "max-image-preview:large",
+    );
 
     const svgIcon =
       linkOf(html, "icon", "image/svg+xml") ??
