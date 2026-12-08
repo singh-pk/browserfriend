@@ -20,9 +20,9 @@ import (
 // hidden: a background tab, or a window that is minimised.
 var errInputStuck = errors.New("the browser did not take the input: its window may be minimised or the tab hidden; open the page again in a tab of its own and try again")
 
-// errHidden: the tab is behind another tab of its window. The server never brings it forward, which
+// ErrHidden: input could not reach the tab: it is behind another tab of its window. The server never brings it forward, which
 // would raise the window over whatever the person is doing.
-var errHidden = errors.New("the browser did not take the input: another tab is in front of this one in its window (the person may have switched tabs). Open the page again in a new tab (it gets a window of its own) and carry on there")
+var ErrHidden = errors.New("the browser did not take the input: another tab is in front of this one in its window (the person may have switched tabs). Open the page again in a new tab (it gets a window of its own) and carry on there")
 
 // input sends one Input.* command. Chrome answers only once the page has handled the event, so a tab it
 // treats as hidden never answers: after the timing's InputAckMs a minimised window is restored (show) and the event sent
@@ -47,7 +47,7 @@ func (t *Tab) input(ctx context.Context, method string, params any) error {
 
 		cancelShow()
 
-		if errors.Is(err, errHidden) {
+		if errors.Is(err, ErrHidden) {
 			return err
 		}
 	}

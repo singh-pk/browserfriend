@@ -2,6 +2,7 @@ package browserfriend
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/singh-pk/browserfriend/mcptool"
 )
@@ -26,12 +27,17 @@ func (s *Session) networkFunctions() []Function {
 }
 
 func (s *Session) requests(ctx context.Context, arguments args) (any, error) {
-	tab, _, err := s.tab(ctx, arguments.Tab)
+	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
 	}
 
-	return tab.Requests(), nil
+	listed, err := json.Marshal(tab.Requests()) // addresses and errors the page chose: page text
+	if err != nil {
+		return nil, err
+	}
+
+	return s.screen(id, json.RawMessage(listed))
 }
 
 func (s *Session) body(ctx context.Context, arguments args) (any, error) {

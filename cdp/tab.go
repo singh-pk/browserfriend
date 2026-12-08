@@ -133,7 +133,7 @@ func (t *Tab) Detach(ctx context.Context) error {
 
 // show makes the tab render, so it takes input, without taking the person's focus: a minimised window
 // is restored in place. A tab hidden behind another tab of its window stays hidden (bringing it forward
-// would raise its window over the person's work), and show reports errHidden.
+// would raise its window over the person's work), and show reports ErrHidden.
 func (t *Tab) show(ctx context.Context) error {
 	t.browser.unminimize(ctx, t.TargetID)
 
@@ -143,7 +143,7 @@ func (t *Tab) show(ctx context.Context) error {
 	}
 
 	if state != "visible" {
-		return errHidden
+		return ErrHidden
 	}
 
 	return nil

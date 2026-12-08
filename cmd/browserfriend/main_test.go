@@ -146,13 +146,23 @@ func TestFlags(t *testing.T) {
 	}
 }
 
-// start opens the home's browser for the person instead of serving: here there is no browser to start.
+// start opens the home's browser for the person instead of serving, with flags before or after it: here
+// the home's settings are refused, so nothing starts. HOME is a temporary folder, so a --home that was
+// not read would show as the default home's settings, not as a refusal.
 func TestStart(t *testing.T) {
-	home := t.TempDir()
-	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"browser": {"port": 1, "kind": "no-such-browser"}}`), 0o600)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
 
-	if err := run([]string{"--home", home, "start", "https://example.com"}, strings.NewReader(""), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "could not find") {
-		t.Errorf("start: %v", err)
+	home := t.TempDir()
+	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"browser": {"kind": "no-such-browser"}}`), 0o600)
+
+	for _, args := range [][]string{
+		{"--home", home, "start", "https://example.com"},
+		{"start", "--home", home, "https://example.com"},
+	} {
+		if err := run(args, strings.NewReader(""), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "browser.kind is one of") {
+			t.Errorf("%q: %v", args, err)
+		}
 	}
 }
 

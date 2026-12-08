@@ -135,7 +135,7 @@ func TestEnsureWithoutLaunching(t *testing.T) {
 
 	// Someone else's browser on the port is left alone: Ensure would move to another port, and with no
 	// browser installed it stops before changing anything.
-	if _, err := Ensure(config); err == nil || err.Error() != "could not find no-such-browser: set the browser's executable in settings" || fake.called("Target.createTarget") {
+	if _, err := Ensure(config); !errors.Is(err, ErrNotFound) || err.Error() != "could not find no-such-browser: set the browser's executable in settings" || fake.called("Target.createTarget") {
 		t.Errorf("Ensure beside someone else's browser: %v", err)
 	}
 

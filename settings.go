@@ -1,13 +1,17 @@
 package browserfriend
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
+	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
 	"github.com/singh-pk/browserfriend/humanize"
 	"github.com/singh-pk/browserfriend/internal/safefile"
@@ -55,10 +59,18 @@ func defaults() Settings {
 	return settings
 }
 
-// patch applies the JSON object change, which names only what changes, to a copy of s.
+// patch applies the JSON object change, which names only what changes, to a copy of s. A key it does
+// not know is refused, so a misspelt one is not silently ignored.
 func (s Settings) patch(change []byte) (Settings, error) {
-	if err := json.Unmarshal(change, &s); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(change))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&s); err != nil {
 		return s, fmt.Errorf("settings: %w", err)
+	}
+
+	if decoder.More() {
+		return s, errors.New("settings: more than one JSON value")
 	}
 
 	return s, s.check()
@@ -75,15 +87,24 @@ func (s Settings) check() error {
 		if bounds[0] < 0 || bounds[1] < bounds[0] {
 			return fmt.Errorf("settings: %s must be [low, high] with 0 <= low <= high", name)
 		}
+
+		// A draw stays within half of low and twice high, so a range from 0 always gives 0.
+		if bounds[0] == 0 && bounds[1] > 0 {
+			return fmt.Errorf("settings: %s starts at 0, which always gives 0: give a low above 0, or [0, 0] for none", name)
+		}
 	}
 
 	switch {
 	case timing.Pace < 0:
 		return errors.New("settings: timing.pace must be 0 or more")
+	case timing.InputAckMs <= 0:
+		return errors.New("settings: timing.input_ack_ms must be above 0")
 	case timing.Typing.WPM[0] <= 0:
 		return errors.New("settings: typing.wpm must be above 0")
 	case s.Guard != "cut" && s.Guard != "stop" && s.Guard != "off":
 		return errors.New(`settings: guard is "cut", "stop" or "off"`)
+	case !slices.Contains(browser.Kinds, s.Browser.Kind):
+		return fmt.Errorf("settings: browser.kind is one of %s", strings.Join(browser.Kinds, ", "))
 	case s.Browser.Port < 1 || s.Browser.Port > 65535:
 		return errors.New("settings: browser.port must be 1 to 65535")
 	case s.Program.TimeMs <= 0 || s.Program.Calls <= 0 || s.Program.Result <= 0 || s.Program.Parallel <= 0:
@@ -138,7 +159,7 @@ func (s *Session) settingsFunctions() []Function {
 			Name: "settings", Summary: "read or change the settings",
 			Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 				"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
-				"Program limits and the browser take effect on the next start, features only from settings.json.",
+				"Program limits, the browser and features are set only in settings.json.",
 			Schema: mcptool.Object{"type": "object", "additionalProperties": true},
 		}, s.settings),
 	}
@@ -153,8 +174,11 @@ func (s *Session) settings(_ context.Context, change json.RawMessage) (any, erro
 		return nil, err
 	}
 
-	if changed.Features != s.sessionSettings.Features {
+	switch {
+	case changed.Features != s.sessionSettings.Features:
 		return nil, errors.New("settings: features take effect in the next session: set them in settings.json")
+	case changed.Program != s.sessionSettings.Program || changed.Browser != s.sessionSettings.Browser:
+		return nil, errors.New("settings: program limits and the browser take effect the next time browserfriend starts: set them in settings.json")
 	}
 
 	s.sessionSettings = changed

@@ -66,7 +66,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	home := flags.String("home", "", "folder for the browser profile and settings.json (default ~/.browserfriend)")
 
 	configFile := flags.String("config", "", "a project's tool: its global, intro, home and the MCP servers whose tools it adds (see docs/embedding.md)")
-	switch err := flags.Parse(args); {
+	err := flags.Parse(args)
+
+	start := err == nil && flags.Arg(0) == "start"
+	if start { // flags may follow start too: browserfriend start --home /path https://site.example
+		err = flags.Parse(flags.Args()[1:])
+	}
+
+	switch {
 	case errors.Is(err, flag.ErrHelp):
 		return nil
 	case err != nil:
@@ -90,8 +97,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		*home = filepath.Join(userHome, rest)
 	}
 
-	if flags.Arg(0) == "start" {
-		return browserfriend.StartBrowser(*home, flags.Args()[1:])
+	if start {
+		return browserfriend.StartBrowser(*home, flags.Args())
 	}
 
 	executable, err := os.Executable()

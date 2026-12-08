@@ -59,6 +59,10 @@ func candidates() map[string][]string {
 	return map[string][]string{}
 }
 
+// Kinds are the browsers browserfriend knows where to look for (Config.Browser). Windows has no
+// standard place for chromium: it needs Config.Executable.
+var Kinds = []string{"chrome", "edge", "brave", "chromium"}
+
 // Find returns the browser executable: config.Executable when it exists, else the first installed path
 // for config.Browser, or "" when none is found.
 func Find(config Config) string {
@@ -148,7 +152,7 @@ func Ensure(config Config) (string, error) {
 
 		webSocket, again, err := launchFor(config)
 		if err != nil {
-			return "", errors.New(note + err.Error())
+			return "", fmt.Errorf("%s%w", note, err)
 		}
 
 		if !again {
@@ -159,13 +163,17 @@ func Ensure(config Config) (string, error) {
 	return "", fmt.Errorf("%s would not start cleanly. Quit it and try again", browserTitle)
 }
 
+// ErrNotFound: Ensure (and Start) found no browser to launch: none installed where browserfriend looks
+// for the kind, and no executable that exists is set.
+var ErrNotFound = errors.New("could not find")
+
 // launchFor launches the browser on the session's port. again reports a browser that came up somewhere
 // other than 127.0.0.1 on the session's port (another browser took the port first, so Chrome listened
 // elsewhere): it is closed, and the port is decided again.
 func launchFor(config Config) (webSocket string, again bool, err error) {
 	executable := Find(config)
 	if executable == "" {
-		return "", false, fmt.Errorf("could not find %s: set the browser's executable in settings", config.browserKind())
+		return "", false, fmt.Errorf("%w %s: set the browser's executable in settings", ErrNotFound, config.browserKind())
 	}
 
 	if err := safefile.MkdirAll(config.ProfileDir, 0o700); err != nil {

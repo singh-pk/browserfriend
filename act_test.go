@@ -32,7 +32,7 @@ func TestActInChrome(t *testing.T) {
 	session.function("type", map[string]any{"ref": name, "text": "Bo", "clear": true}, false)
 	has(t, "clear", session.code(`return bf.query({js: "return n.value"})`, false), "Bo")
 	session.function("select", map[string]any{"ref": size, "option": "Large"}, false)
-	has(t, "no option", session.function("select", map[string]any{"ref": size, "option": "Huge"}, true), `no option "Huge"`, `"Small" "Medium" "Large"`)
+	has(t, "no option", session.function("select", map[string]any{"ref": size, "option": "Huge"}, true), `no option "Huge"`, `["Small","Medium","Large"]`)
 	has(t, "not a dropdown", session.function("select", map[string]any{"ref": name, "option": "Large"}, true), "is not a dropdown")
 	session.function("click", map[string]any{"ref": refOf(t, snap, "checkbox: Gift")}, false)
 	session.function("click", map[string]any{"ref": refOf(t, snap, "button: Order")}, false)

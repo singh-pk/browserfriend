@@ -393,7 +393,12 @@ type status struct {
 
 func (s *Session) status(ctx context.Context, tab *cdp.Tab, id string) (status, error) {
 	for _, dialog := range tab.Dialogs() {
-		s.note("%s: the page showed a dialog: %q", id, dialog)
+		text, err := s.screen(id, dialog)
+		if err != nil {
+			return status{Tab: id}, err
+		}
+
+		s.note("%s: the page showed a dialog: %q", id, text)
 	}
 
 	var hrefAndTitle []string
@@ -403,7 +408,12 @@ func (s *Session) status(ctx context.Context, tab *cdp.Tab, id string) (status, 
 		return status{Tab: id}, err
 	}
 
-	return status{id, hrefAndTitle[0], hrefAndTitle[1]}, nil
+	title, err := s.screen(id, hrefAndTitle[1]) // the page writes its title too
+	if err != nil {
+		return status{Tab: id, URL: hrefAndTitle[0]}, err
+	}
+
+	return status{id, hrefAndTitle[0], title.(string)}, nil
 }
 
 // settle waits for the page to react to an action and returns where the tab is.

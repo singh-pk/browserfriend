@@ -224,7 +224,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 	}
 
 	if err == nil && pick.Text == "" {
-		err = fmt.Errorf("no option %q; the options are %q", arguments.Option, pick.Options)
+		err = s.noOption(id, arguments.Option, pick.Options)
 	}
 
 	if err != nil {
@@ -350,4 +350,19 @@ func (s *Session) close(ctx context.Context, arguments args) (any, error) {
 	s.mutex.Unlock()
 
 	return "closed " + id, err
+}
+
+// noOption is the error for an option the dropdown does not have, naming the ones it has: page text,
+// so they go through the guard.
+func (s *Session) noOption(id, option string, options []string) error {
+	listed, err := json.Marshal(options)
+	if err == nil {
+		var screened any
+
+		if screened, err = s.screen(id, json.RawMessage(listed)); err == nil {
+			return fmt.Errorf("no option %q; the options are %s", option, screened)
+		}
+	}
+
+	return err
 }
