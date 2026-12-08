@@ -31,6 +31,22 @@ done
 description = "bot-detection sites in a visible Chrome; results to detect/results and SECURITY.md"
 run = "go run ./detect"
 
+[tasks.github]
+description = "apply .github/repository.json and .github/rulesets to the GitHub repository (needs gh, signed in as an admin)"
+run = '''
+set -e
+repo=repos/{owner}/{repo}
+gh api -X PATCH $repo --input .github/repository.json --silent
+gh api -X PUT $repo/vulnerability-alerts --silent
+gh api -X PUT $repo/automated-security-fixes --silent
+for f in .github/rulesets/*.json; do
+  name=$(jq -r .name "$f")
+  id=$(gh api $repo/rulesets --jq ".[] | select(.name == \"$name\") | .id")
+  if [ -n "$id" ]; then gh api -X PUT $repo/rulesets/$id --input "$f" --silent; else gh api -X POST $repo/rulesets --input "$f" --silent; fi
+  echo "ruleset: $name"
+done
+'''
+
 [tasks.check]
 description = "everything CI runs, plus the race detector and real Chrome"
 depends = ["lint", "test"]
