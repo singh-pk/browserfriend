@@ -2,7 +2,7 @@
   "name": "incolumitas",
   "url": "https://bot.incolumitas.com/",
   "verdict": "human",
-  "summary": "35 of 36 checks pass; the other 1: a known false alarm on every Chrome (fpscanner.WEBDRIVER)",
+  "summary": "35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER",
   "checks": {
     "checked": 36,
     "connectionRTT": "OK",
@@ -50,7 +50,7 @@
     "The behavioural score did not appear; not counted."
   ],
   "browser": "158.0.8127.108",
-  "browserfriend": "v0.1.0-26-g6bf943d",
-  "when": "2026-12-08T05:04:30+05:30",
-  "seconds": 27.6
+  "browserfriend": "v0.1.1-1-gb686265-dirty",
+  "when": "2026-12-08T06:32:19+05:30",
+  "seconds": 31.2
 }

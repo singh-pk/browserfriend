@@ -229,7 +229,7 @@ func save(r Result) {
 func writeTable() error {
 	const doc, start, end = "SECURITY.md", "<!-- detect:start -->", "<!-- detect:end -->"
 	var b strings.Builder
-	b.WriteString(start + "\n| Site | Verdict | Summary | Chrome | Run |\n|---|---|---|---|---|\n")
+	b.WriteString(start + "\n| Site | Result | Details | Last run |\n|---|---|---|---|\n")
 	files, _ := filepath.Glob(filepath.Join(results, "*.json"))
 	sort.Strings(files)
 	for _, f := range files {
@@ -241,8 +241,9 @@ func writeTable() error {
 		if mark == "" {
 			mark = "⚪"
 		}
-		fmt.Fprintf(&b, "| [%s](%s) | %s %s | %s | %s | [%s](%s) |\n", r.Name, r.URL, mark, r.Verdict,
-			strings.ReplaceAll(r.Summary, "|", "/"), r.Browser, r.When[:10], f)
+		major, _, _ := strings.Cut(r.Browser, ".")
+		fmt.Fprintf(&b, "| [%s](%s) | %s %s | %s | [%s](%s), Chrome %s |\n", r.Name, r.URL, mark, r.Verdict,
+			strings.ReplaceAll(r.Summary, "|", "/"), r.When[:10], f, major)
 	}
 	b.WriteString(end)
 	s, err := os.ReadFile(doc)
@@ -268,8 +269,8 @@ func verdictFromFlags(r *Result, checked int) {
 		r.Verdict, r.Summary = "bot", fmt.Sprintf("%d of %d checks flagged: %s", len(r.Flags), checked, strings.Join(r.Flags, ", "))
 	case len(r.FalseAlarms) > 0:
 		sort.Strings(r.FalseAlarms)
-		r.Verdict, r.Summary = "human", fmt.Sprintf("%d of %d checks pass; the other %d: a known false alarm on every Chrome (%s)",
-			checked-len(r.FalseAlarms), checked, len(r.FalseAlarms), strings.Join(r.FalseAlarms, ", "))
+		r.Verdict, r.Summary = "human", fmt.Sprintf("%d of %d checks pass; known false alarm on every Chrome: %s",
+			checked-len(r.FalseAlarms), checked, strings.Join(r.FalseAlarms, ", "))
 	default:
 		r.Verdict, r.Summary = "human", fmt.Sprintf("all %d checks pass", checked)
 	}

@@ -1,71 +1,99 @@
 # Contributing
 
-Thanks for helping. This page covers the setup, how the code is laid out, how tests are organized, and how a change gets in.
+Thanks for helping make browserfriend better. All contributions are welcome: bug reports, ideas, docs and code.
+
+- [Ways to help](#ways-to-help)
+- [Setup](#setup)
+- [Project layout](#project-layout)
+- [Writing code](#writing-code)
+- [Writing tests](#writing-tests)
+- [Pull requests](#pull-requests)
+- [Releases](#releases)
+
+## Ways to help
+
+| To… | Do this |
+|---|---|
+| 🐛 **Report a bug** | [Open a bug report](https://github.com/singh-pk/browserfriend/issues/new?template=bug_report.yml) with the steps to reproduce it |
+| 💡 **Suggest a feature** | [Open a feature request](https://github.com/singh-pk/browserfriend/issues/new?template=feature_request.yml) that says what you're trying to do |
+| 📖 **Improve the docs** | Edit any page in [`docs/`](docs/README.md); small fixes need no issue first |
+| 🧑‍💻 **Write code** | Pick an issue, or open one to agree on the approach first |
+| 🔒 **Report a security problem** | Privately, as [SECURITY.md](SECURITY.md#reporting-a-vulnerability) describes, not in an issue |
 
 ## Setup
 
-You need [mise](https://mise.jdx.dev) and Chrome. mise installs the pinned Go version.
+You need [mise](https://mise.jdx.dev), which installs the pinned Go version, and Chrome.
 
 ```sh
 git clone https://github.com/singh-pk/browserfriend && cd browserfriend
 mise install
-mise run test      # vet and unit tests
-mise run chrome    # tests that drive a real headless Chrome
-mise run lint      # go.mod tidy, gofumpt, unused code, staticcheck on every OS: each must print nothing
-mise run check     # everything CI runs, plus the race detector
 ```
 
-To try your build in an MCP client, run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
+| Command | What it does |
+|---|---|
+| `mise run test` | Vet and unit tests |
+| `mise run chrome` | Tests that drive a real headless Chrome |
+| `mise run lint` | go.mod tidy, gofumpt, unused code, staticcheck for every OS; must print nothing |
+| `mise run check` | Everything CI runs, plus the race detector |
 
-## Layout
+**Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
+
+## Project layout
 
 | Path | What it is |
 |---|---|
-| `cmd/browserfriend` | the binary: flags, stdio, the code-mode worker subcommand |
-| `browser` | finds, launches, reuses and closes the server's own Chrome; `browsertest` starts one for tests |
-| `cdp` | the DevTools protocol client: tabs, isolated worlds, trusted input at a person's pace |
-| `page` | what the agent reads: the page snapshot (`snapshot.js`), queries, refs |
-| `humanize` | timing models for typing, pointer paths and pauses |
-| `guard` | finds text aimed at AI agents (prompt injection) in page text |
-| `codemode` | runs the agent's JavaScript programs in a separate, limited worker process |
-| `mcptool` | the one MCP tool: a catalog of functions, argument checks, results |
-| `internal/server` | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, and the guard on results (`screen.go`) |
-| `internal/proc`, `internal/clock`, `internal/safefile` | process lookup, context-aware sleep, atomic file writes |
-| `plugin` | the Claude Code and Codex plugin: manifests and the launcher |
-| `docs` | user documentation, linked from the README |
-| `bench` | token and task benchmarks against other browser MCP servers ([results](bench/README.md)) |
-| `detect` | the bot-detection runner (`mise run detect`), with results in [SECURITY.md](SECURITY.md) |
+| `cmd/browserfriend` | The binary: flags, stdio, the program worker |
+| `browser` | Finds, starts, reuses and closes the server's own Chrome |
+| `cdp` | The DevTools protocol client: tabs, isolated worlds, human-paced input |
+| `page` | What the agent reads: the snapshot (`snapshot.js`), queries, refs |
+| `humanize` | Timing models for typing, mouse paths and pauses |
+| `guard` | Finds text aimed at AI agents (prompt injection) |
+| `codemode` | Runs the agent's JavaScript programs in a limited worker process |
+| `mcptool` | The one MCP tool: its functions, argument checks, results |
+| `internal/server` | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`) |
+| `internal/proc`, `clock`, `safefile` | Process lookup, sleeping that can be cancelled, atomic file writes |
+| `plugin` | The Claude Code and Codex plugins, and the launcher, which is also the npm package's command |
+| `docs` | User documentation |
+| `bench` | Benchmarks against other browser MCP servers ([results](bench/README.md)) |
+| `detect` | The bot-detection run (`mise run detect`), with results in [SECURITY.md](SECURITY.md#bot-detection) |
 
-Packages outside `internal/` are importable by other projects, so keep their exported API small and documented. Their reference docs are built from the doc comments on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browserfriend).
+Packages outside `internal/` can be imported by other projects, so keep their exported API small and documented. Their reference docs are on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browserfriend).
 
-## Code
+## Writing code
 
-- Smallest readable code that does the job. No duplication: one way to do each thing.
-- New dependencies need a strong reason. Prefer the standard library and the ones already in `go.mod`.
-- Every exported name has a doc comment. Comments say why, briefly.
-- Errors the agent sees are plain sentences that say what to do next.
-- Format with [gofumpt](https://github.com/mvdan/gofumpt). `mise run lint` must print nothing: it checks formatting, unused code, and staticcheck for macOS, Linux and Windows.
+- **Small and readable.** The least code that does the job, with one way to do each thing.
+- **Few dependencies.** A new one needs a strong reason; prefer the standard library and what `go.mod` already has.
+- **Documented.** Every exported name has a doc comment. Comments say why, briefly.
+- **Helpful errors.** Errors the agent sees are plain sentences that say what to do next.
+- **Formatted** with [gofumpt](https://github.com/mvdan/gofumpt), and `mise run lint` prints nothing.
 
-## Tests
+## Writing tests
 
-- **One test file per source file:** `foo.go` is tested in `foo_test.go`. Shared fakes and setup live in `helpers_test.go`.
-- **Table-driven** where cases repeat. Use `t.Parallel()` where safe.
-- **Tests that need a real Chrome** call `browsertest.Require(t)`. They run only with `BF_CDP_TEST=1` (`mise run chrome`), and on Linux in CI.
+- **One test file per source file:** `foo.go` is tested in `foo_test.go`. Shared fakes and setup go in `helpers_test.go`.
+- **Table-driven** where cases repeat, with `t.Parallel()` where it's safe.
+- **Real Chrome:** tests that need one call `browsertest.Require(t)`. They run with `BF_CDP_TEST=1` (`mise run chrome`), and on Linux in CI.
 - **Golden files** live in `testdata/`. Update them with `go test ./<pkg> -update`, then read the diff before committing.
-- **A bug fix comes with a test** that fails without it.
+- **Bug fixes** come with a test that fails without the fix.
 
-The benchmark (`go run ./bench/agent`) and the detection run (`mise run detect`) call real models and real websites. Run them when a change could affect tokens or detection, and include the numbers in your pull request.
+If your change could affect token use or bot detection, run the benchmark (`go run ./bench/agent`) or the detection run (`mise run detect`), and put the numbers in your pull request. Both use real models or real websites.
 
 ## Pull requests
 
-1. Open an issue first for anything bigger than a fix, so we can agree on the approach.
-2. Keep a pull request to one change, with tests, and `mise run check` passing.
-3. Describe what changed and why, and how you verified it.
+- [ ] For anything bigger than a fix, an issue where we agreed on the approach
+- [ ] One change per pull request, with tests
+- [ ] `mise run check` passes
+- [ ] The description says what changed, why, and how you checked it
 
 ## Releases
 
-Maintainers run the `release` workflow with a version (`gh workflow run release.yml -f version=0.2.0`). It runs the tests and builds every platform. It then pins the binaries' SHA-256 hashes into `plugin/release.json`, bumps the plugin and npm versions, tags, publishes the release, and publishes the npm package (through npm trusted publishing, so no token is stored). Plugin users get it on their next update, npx users on their next start.
+Maintainers run the release workflow with a version:
 
-## Conduct
+```sh
+gh workflow run release.yml -f version=0.2.0
+```
+
+It tests and builds every platform, pins each binary's SHA-256 in `plugin/release.json`, and bumps the plugin and npm versions. Then it tags and publishes the GitHub release, and publishes to npm through trusted publishing, so no token is stored. Plugin users get the new version on their next update, and npx users on their next start.
+
+---
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
