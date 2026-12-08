@@ -14,11 +14,11 @@ const fewer = (tokens[1].k / tokens[0].k).toFixed(1);
 // The biggest saving, against Chrome DevTools MCP, as the README states it (worked out there from unrounded results).
 const fewerMost = tagline[0].match(/([\d.]+)× fewer than (Chrome DevTools MCP)/) ?? (() => { throw new Error("README.md: tagline has no '× fewer than Chrome DevTools MCP'"); })();
 const STORY = [
-  ["Your agent asks", "You ask Claude Code, Codex or Cursor for something. Your agent hands the job to Pip, browserfriend's mouse."],
-  ["Opens its own browser", "A separate Chrome profile, apart from yours. Sign in once and Pip stays signed in."],
-  ["Reads it like a person", "Pip reads what the page shows. Text aimed at AI agents is cut before your agent sees it."],
+  ["Your agent asks", "You ask Claude Code, Codex or Cursor for something. Your agent hands the job to bf."],
+  ["Opens its own browser", "A separate Chrome profile, apart from yours. Sign in once and bf stays signed in."],
+  ["Reads it like a person", "It reads what the page shows. Text aimed at AI agents is cut before your agent sees it."],
   ["Clicks and types like a person", "Real mouse moves on a curved path, key-by-key typing, human pauses in between."],
-  ["Passes the bot check, stops for you", "Sites see a normal person. If one asks for a captcha, Pip stops and raises a flag for you."],
+  ["Passes the bot check, stops for you", "Sites see a normal person. If one asks for a captcha, bf stops and raises a flag for you."],
   ["Brings back only what you asked", `One small result instead of the whole page: ${fewer}× fewer tokens than ${tokens[1].name}.`],
 ];
 const max = Math.max(...tokens.map(t => t.k));
@@ -100,8 +100,8 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
 <section class="band" id="how" aria-labelledby="how-h">
   <div class="wrap">
     <div class="head">
-      <h2 id="how-h">Meet Pip, <span class="serif">from ask to answer.</span></h2>
-      <p>Pip is browserfriend: a mouse whose tail is the cable to your agent. Here is one job, start to finish. <a class="go" href="/docs/how-it-works">How it works, in detail</a></p>
+      <h2 id="how-h">One job, <span class="serif">from ask to answer.</span></h2>
+      <p>browserfriend (bf for short) is the mouse at the end of your agent's cable. Here is one job, start to finish. <a class="go" href="/docs/how-it-works">How it works, in detail</a></p>
     </div>
     <ol class="grid3 story" data-reveal="each">
       {STORY.map(([title, text], i) => (
@@ -175,7 +175,7 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
   <div class="wrap">
     <div class="close-card" data-reveal>
       <div>
-        <h2 id="close-h">Let Pip <span class="serif">take the wheel.</span></h2>
+        <h2 id="close-h">Hand your agent <span class="serif">the mouse.</span></h2>
         <p>Free and open source under Apache-2.0. Install it in a minute; the docs cover the rest.</p>
         <div class="ctas"><a class="btn" href="#install">Install <span class="arr" aria-hidden="true">→</span></a><a class="btn quiet" href={REPO}>Star on GitHub</a></div>
       </div>
