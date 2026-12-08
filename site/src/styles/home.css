@@ -279,3 +279,67 @@
   .tile { padding: 18px; }
   .install .ask { padding: 14px 18px; }
 }
+
+/* Phones, up to 520px wide: the same scale and spacing as Interview Magnet's phone layout.
+   Type: body 15, lede 15.5, card titles 17.5, section titles 28, headline 36.
+   Space: 20px page gutter, 18px inside every card, 14px between cards, 56px between sections. */
+@media (max-width: 32.5em) {
+  body { font-size: 0.9375rem; }
+  .hero h1 { margin-top: 18px; font-size: 2.25rem; line-height: 1.02; }
+  .lede { margin-top: 14px; font-size: 0.9688rem; }
+  .ctas { margin-top: 22px; gap: 10px; }
+  .btn:not(.sm) { min-height: 44px; padding: 0 18px; font-size: 0.9375rem; }
+  .works { padding-top: 22px; }
+  .works p { font-size: 0.875rem; }
+
+  /* Hero: the agent's steps alone tell the story, so the browser window steps aside. */
+  .run { margin-top: 32px; }
+  .run .page { display: none; }
+  .agent .ask { padding: 10px 13px; font-size: 0.875rem; }
+  .steps li { font-size: 0.8438rem; }
+
+  .band { padding-top: 56px; }
+  .head { gap: 10px; margin-bottom: 28px; }
+  .head h2, .close h2 { font-size: 1.75rem; line-height: 1.08; letter-spacing: -0.04em; }
+  .head p { font-size: 0.9688rem; }
+  .more { margin-top: 16px; font-size: 0.875rem; }
+  .grid3, .tiles { gap: 14px; }
+
+  .install pre { padding: 14px 76px 14px 14px; font-size: 0.8438rem; }
+  .install .ask { padding: 12px 18px 14px; font-size: 0.875rem; }
+
+  .tile { grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 18px; }
+  .ico { width: 38px; height: 38px; padding: 8px; border-radius: 10px; }
+  .tile p, .story p { font-size: 0.9062rem; }
+  .story { row-gap: 28px; }
+  .story h3 { margin-top: 14px; }
+
+  .bars { gap: 16px; padding: 20px 18px; }
+  .bars .meters { gap: 16px; }
+  .bar .name, .bar .val { font-size: 0.875rem; }
+  .bar .track { height: 12px; }
+  .bars .note { padding-top: 12px; font-size: 0.8125rem; }
+  .table table { font-size: 0.875rem; }
+  .table th, .table td { padding: 12px; }
+  .table th:first-child { padding-left: 18px; }
+
+  .score { gap: 10px; padding: 22px 18px; }
+  .score .n { font-size: 3.5rem; }
+  .score p { font-size: 0.9688rem; }
+  /* Each site: name and badge on one line, its note full width below. */
+  .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; padding: 10px 8px; }
+  .rows li > span { display: contents; }
+  .rows li > span > a { grid-column: 1; grid-row: 1; font-size: 0.9062rem; overflow-wrap: anywhere; }
+  .rows small { grid-column: 1 / -1; grid-row: 2; margin-top: 0; font-size: 0.7812rem; }
+  .rows .pill { grid-column: 2; grid-row: 1; height: 22px; padding-right: 8px; font-size: 0.6875rem; }
+  .rows .pill::before { width: 14px; height: 14px; background-size: 12px; }
+
+  .uses { padding: 6px 0; }
+  .uses li { column-gap: 12px; padding: 12px 18px; }
+  .uses b { font-size: 0.9688rem; }
+  .uses p { font-size: 0.875rem; }
+
+  .close-card { gap: 16px; padding: 24px 20px; }
+  .close-card p { margin-top: 10px; font-size: 0.9688rem; }
+  .pip-art { max-width: 160px; }
+}

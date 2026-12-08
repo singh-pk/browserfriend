@@ -34,6 +34,7 @@ Every size comes from a short scale, so edges line up across the page.
 - Edges: a card is white with a 1 px `--line2` hairline; only buttons and drawings get the heavier ink edge.
 - Width: every page, docs included, is 1180 px with 20 px sides, 32 px from 700 px up (`.wrap`, `--gutter`), as on Interview Magnet, so the nav never moves between pages.
 - Height: the nav is 72 px (60 px on phones). Everything in it, the link pill, search, GitHub and Install, is one control height, `--ctl` 40 px (38 px on phones), and each is a white pill or circle with the same hairline.
+- Phones (up to 520 px): the home page switches to Interview Magnet's phone scale. Body 15 px, lede 15.5, card titles 17.5, section titles 28, headline 36. 18 px inside cards, 14 px between them, 56 px between sections. The hero keeps only the agent's steps.
 - Section heads are centred: headline, then one line of lede, then the content.
 
 ## Motion
