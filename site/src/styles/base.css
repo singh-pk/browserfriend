@@ -37,7 +37,10 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; z-index: 100; left: 12px; top: -64px; padding: 10px 16px; border-radius: var(--r-box); background: var(--ink); color: #fff; text-decoration: none; transition: top var(--t2); }
 .skip:focus { top: 12px; }
-.wrap { max-width: 1180px; margin: 0 auto; padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px)); }
+/* 1180px with 20px sides, 32px from 700px up, as on Interview Magnet. */
+:root { --gutter: 20px; }
+@media (min-width: 43.75em) { :root { --gutter: 32px; } }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)); }
 
 /* Scrollbars: thin and quiet wherever something scrolls inside the page. */
 * { scrollbar-width: thin; scrollbar-color: rgba(var(--tint), .22) transparent; }

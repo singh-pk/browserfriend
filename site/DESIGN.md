@@ -33,7 +33,7 @@ Every size comes from a short scale, so edges line up across the page.
 
 - Corners: drawings `--r-art` 24 px, cards `--r-card` 18 px, code and small boxes `--r-box` 12 px, pills and buttons fully round.
 - Edges: a card is white with a 1 px `--line2` hairline; only buttons and drawings get the heavier ink edge.
-- Width: every page, docs included, is 1180 px with 20 px sides (`.wrap`), as on Interview Magnet, so the nav never moves between pages.
+- Width: every page, docs included, is 1180 px with 20 px sides, 32 px from 700 px up (`.wrap`, `--gutter`), as on Interview Magnet, so the nav never moves between pages.
 - Height: the nav is 72 px (60 px on phones). Everything in it, the link pill, search, GitHub and Install, is one control height, `--ctl` 40 px (38 px on phones), and each is a white pill or circle with the same hairline.
 - Section heads are centred: headline, then one line of lede, then the content.
 

@@ -16,7 +16,7 @@
 @media (max-width: 68em) { .docs { grid-template-columns: 190px minmax(0, 1fr); gap: 40px; } .toc { display: none; } }
 @media (max-width: 50em) {
   .docs { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 12px; }
-  .side { position: static; max-height: none; display: flex; gap: 6px; overflow-x: auto; margin-inline: -20px; padding: 4px 20px 14px; scrollbar-width: none; }
+  .side { position: static; max-height: none; display: flex; gap: 6px; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 14px; scrollbar-width: none; }
   .side::-webkit-scrollbar { display: none; }
   .side div, .side div + div, .side ul, .side li { display: contents; }
   .side p { display: none; }
