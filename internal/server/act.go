@@ -57,12 +57,12 @@ func (s *Server) addActs(tool *mcptool.Tool) {
 	mcptool.Add(tool, mcptool.Func{
 		Name: "scroll", Summary: "scroll the page",
 		Description: "Scrolls with the mouse wheel by dy pixels (negative is up). Returns {tab, url, title}.",
-		Schema:      objectSchema(nil, mcptool.Object{"dy": mcptool.Object{"type": "number", "description": "Pixels; 600 when left out."}}),
+		Schema:      objectSchema(nil, mcptool.Object{"dy": mcptool.Object{"type": "number", "default": 600, "description": "Pixels; 600 when left out."}}),
 	}, s.scroll)
 
 	mcptool.Add(tool, mcptool.Func{
 		Name: "back", Summary: "go back a page",
-		Description: "Goes back one page, as the back button does. Returns {tab, url, title}.", Schema: objectSchema(nil, nil),
+		Description: "Goes back one page, as the back button does. Returns {tab, url, title}.", Schema: objectSchema(nil, mcptool.Object{}),
 	}, s.back)
 
 	mcptool.Add(tool, mcptool.Func{
@@ -148,12 +148,7 @@ func (s *Server) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, e
 		return nil, "", err
 	}
 
-	ok, err := page.Driver{Tab: tab}.ClickRef(ctx, ref)
-	if err == nil && !ok {
-		err = errors.New(ref + " is not on the page now: take a new snapshot")
-	}
-
-	return tab, id, err
+	return tab, id, page.ClickRef(ctx, tab, ref)
 }
 
 func (s *Server) click(ctx context.Context, arguments args) (any, error) {
@@ -268,12 +263,7 @@ func (s *Server) scroll(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
-	dy := 600.0
-	if arguments.DeltaY != nil {
-		dy = *arguments.DeltaY
-	}
-
-	if err := tab.Wheel(ctx, dy); err != nil {
+	if err := tab.Wheel(ctx, arguments.DeltaY); err != nil {
 		return nil, err
 	}
 

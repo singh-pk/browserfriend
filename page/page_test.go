@@ -16,11 +16,10 @@ import (
 // fakeTab is a scripted Tab. Eval works out which helper a script calls (pageTools.<function> from js())
 // and answers from a handler; input calls are logged.
 type fakeTab struct {
-	handlers           map[string]func(args []any) any // per-helper answers
-	evalErr            map[string]error                // helper -> error from Eval
-	inputErr           map[string]error                // "click", "wheel", "move" -> error
-	log                []string
-	pointerX, pointerY float64
+	handlers map[string]func(args []any) any // per-helper answers
+	evalErr  map[string]error                // helper -> error from Eval
+	inputErr map[string]error                // "click", "wheel", "move" -> error
+	log      []string
 }
 
 var inView = []float64{100, 300, 200, 30, 1200, 800}
@@ -86,15 +85,12 @@ func (f *fakeTab) Click(ctx context.Context, x, y float64) error {
 }
 
 func (f *fakeTab) MoveTo(ctx context.Context, x, y float64) error {
-	f.pointerX, f.pointerY = x, y
 	return f.input("move", "")
 }
 
 func (f *fakeTab) Wheel(ctx context.Context, dy float64) error {
 	return f.input("wheel", fmt.Sprintf(":%g", dy))
 }
-
-func (f *fakeTab) Pointer() (float64, float64) { return f.pointerX, f.pointerY }
 
 func (f *fakeTab) ScrollEnd(ctx context.Context) error {
 	f.log = append(f.log, "scrollend")
@@ -143,11 +139,10 @@ func TestClickRef(t *testing.T) {
 
 	t.Run("scrolls a far element into view and clicks inside it", func(t *testing.T) {
 		fake := newFake()
-		fake.handlers["refRect"] = box(2000, 2000, 1300, 600)
+		fake.handlers["refRect"] = box(2000, 1300, 600)
 
-		ok, err := Driver{Tab: fake}.ClickRef(ctx, "e1")
-		if err != nil || !ok {
-			t.Fatal(ok, err)
+		if err := ClickRef(ctx, fake, "e1"); err != nil {
+			t.Fatal(err)
 		}
 
 		inputs := fake.inputs()
@@ -171,8 +166,8 @@ func TestClickRef(t *testing.T) {
 		fake := newFake()
 
 		fake.handlers["refRect"] = func([]any) any { return nil }
-		if ok, err := (Driver{Tab: fake}).ClickRef(ctx, "e3"); ok || err != nil || len(fake.inputs()) != 0 {
-			t.Errorf("%v %v %v", ok, err, fake.inputs())
+		if err := ClickRef(ctx, fake, "e3"); err == nil || err.Error() != "e3 is not on the page now: take a new snapshot" || len(fake.inputs()) != 0 {
+			t.Errorf("%v %v", err, fake.inputs())
 		}
 	})
 	t.Run("the element goes away", func(t *testing.T) {
@@ -186,8 +181,10 @@ func TestClickRef(t *testing.T) {
 			return inView
 		}
 
-		if ok, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); ok || err == nil || err.Error() != "the element went away" {
-			t.Errorf("%v %v", ok, err)
+		fake.handlers["hit"] = func([]any) any { return false } // so it measures again
+
+		if err := ClickRef(ctx, fake, "e1"); err == nil || err.Error() != "e1 is not on the page now: take a new snapshot" || fake.did("click") {
+			t.Errorf("%v %v", err, fake.inputs())
 		}
 	})
 	t.Run("moves away from an overlay", func(t *testing.T) {
@@ -195,7 +192,7 @@ func TestClickRef(t *testing.T) {
 		hits := 0
 
 		fake.handlers["hit"] = func([]any) any { hits++; return hits > 1 }
-		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err != nil {
+		if err := ClickRef(ctx, fake, "e1"); err != nil {
 			t.Fatal(err)
 		}
 
@@ -208,7 +205,7 @@ func TestClickRef(t *testing.T) {
 		fake := newFake()
 
 		fake.handlers["hit"] = func([]any) any { return false }
-		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err != nil {
+		if err := ClickRef(ctx, fake, "e1"); err != nil {
 			t.Fatal(err)
 		}
 
@@ -220,7 +217,7 @@ func TestClickRef(t *testing.T) {
 		fake := newFake()
 
 		fake.handlers["refRect"] = box(5000)
-		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err == nil || err.Error() != "could not scroll it into view" {
+		if err := ClickRef(ctx, fake, "e1"); err == nil || err.Error() != "could not scroll it into view" {
 			t.Errorf("err = %v", err)
 		}
 	})
@@ -228,7 +225,7 @@ func TestClickRef(t *testing.T) {
 		fake := newFake()
 
 		fake.handlers["refRect"] = func([]any) any { return []float64{0, 300, 1000, 100, 1200, 800} }
-		if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); err != nil {
+		if err := ClickRef(ctx, fake, "e1"); err != nil {
 			t.Fatal(err)
 		}
 
@@ -254,7 +251,7 @@ func TestClickRef(t *testing.T) {
 			fake := newFake()
 			testCase.set(fake)
 
-			if _, err := (Driver{Tab: fake}).ClickRef(ctx, "e1"); !errors.Is(err, boom) {
+			if err := ClickRef(ctx, fake, "e1"); !errors.Is(err, boom) {
 				t.Errorf("%s: %v", testCase.name, err)
 			}
 		}
@@ -265,7 +262,7 @@ func TestClickRef(t *testing.T) {
 		fake := newFake()
 
 		fake.handlers["refRect"] = box(2000)
-		if _, err := (Driver{Tab: fake}).ClickRef(cancelledCtx, "e1"); !errors.Is(err, context.Canceled) {
+		if err := ClickRef(cancelledCtx, fake, "e1"); !errors.Is(err, context.Canceled) {
 			t.Errorf("a cancelled scroll: %v", err)
 		}
 	})
@@ -293,9 +290,8 @@ func TestClickRefInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	driver := Driver{Tab: tab}
-	if ok, err := driver.ClickRef(ctx, ref); err != nil || !ok {
-		t.Fatalf("ClickRef = %v, %v", ok, err)
+	if err := ClickRef(ctx, tab, ref); err != nil {
+		t.Fatalf("ClickRef: %v", err)
 	}
 
 	var title string
@@ -307,49 +303,8 @@ func TestClickRefInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if ok, err := driver.ClickRef(ctx, ref); err != nil || ok {
-		t.Fatalf("ClickRef on a removed element = %v, %v", ok, err)
-	}
-}
-
-func TestFraction(t *testing.T) {
-	t.Parallel()
-
-	keys := []string{"", "first_name", "email", "Submit", "e12", "q1opt"}
-	for _, key := range keys {
-		for salt := 0; salt < 4; salt++ {
-			value := fraction(key, salt)
-			if value < 0 || value >= 1 {
-				t.Errorf("fraction(%q, %d) = %v, out of [0,1)", key, salt, value)
-			}
-
-			if value != fraction(key, salt) {
-				t.Errorf("fraction(%q, %d) not stable", key, salt)
-			}
-		}
-	}
-
-	// The click point varies with the key and with the axis (salt), so not every element is hit dead centre.
-	if fraction("first_name", 1) == fraction("first_name", 2) && fraction("email", 1) == fraction("email", 2) {
-		t.Error("salt does not change the fraction")
-	}
-
-	seen := map[float64]bool{}
-	for _, key := range keys {
-		seen[fraction(key, 1)] = true
-	}
-
-	if len(seen) < 3 {
-		t.Errorf("fraction barely varies across keys: %v", seen)
-	}
-
-	if x, y := land(500, 300, 100, 40, "e4"); x < 500 || x > 600 || y < 300 || y > 340 {
-		t.Errorf("land (%v, %v) outside the box", x, y)
-	}
-
-	x1, y1 := land(500, 300, 100, 40, "e4")
-	if x2, y2 := land(500, 300, 100, 40, "e4"); x1 != x2 || y1 != y2 {
-		t.Error("land not stable")
+	if err := ClickRef(ctx, tab, ref); err == nil || !strings.Contains(err.Error(), "is not on the page now") {
+		t.Fatalf("ClickRef on a removed element: %v", err)
 	}
 }
 

@@ -7,7 +7,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,9 +17,10 @@ import (
 	"github.com/singh-pk/browserfriend/codemode"
 )
 
-// The test binary is the worker too, as the real one is: run starts os.Executable for programs.
+// The test binary is the worker too, as the real one is: run starts os.Executable for programs. With
+// BF_TEST_MAIN set it is the whole command.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand {
+	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand || os.Getenv("BF_TEST_MAIN") != "" {
 		main()
 		os.Exit(0)
 	}
@@ -61,6 +64,38 @@ func TestServe(t *testing.T) {
 
 	if err := <-done; err != nil {
 		t.Errorf("run after the client left: %v", err)
+	}
+}
+
+// SIGTERM and SIGHUP, which the plugin's launcher passes on, end the server as Ctrl-C does: run returns,
+// so the session closes its tabs, rather than the signal killing the process.
+func TestSignals(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no signals to send on Windows")
+	}
+
+	for _, signal := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+		cmd := exec.Command(os.Args[0], "--home", t.TempDir())
+
+		cmd.Env = append(os.Environ(), "BF_TEST_MAIN=1")
+
+		stdin, _ := cmd.StdinPipe()
+		stdout, _ := cmd.StdoutPipe()
+
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+
+		// Once the client is connected the server is running, its signal handling in place.
+		if _, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), &mcp.IOTransport{Reader: stdout, Writer: stdin}, nil); err != nil {
+			t.Fatal(err)
+		}
+
+		cmd.Process.Signal(signal)
+
+		if cmd.Wait(); cmd.ProcessState.Sys().(syscall.WaitStatus).Signaled() {
+			t.Errorf("%v killed the server instead of ending it", signal)
+		}
 	}
 }
 

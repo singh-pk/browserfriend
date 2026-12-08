@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -87,7 +88,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
 	session.Register(mcpServer)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// The plugin's launcher passes on SIGTERM and SIGHUP too: each ends the server so its tabs close.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
 	return mcpServer.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})
