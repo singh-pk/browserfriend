@@ -77,7 +77,7 @@ Input tokens per task, mean:
 
 Where browserfriend loses or is closest:
 
-- **Time:** at the default pace it is 1–3 seconds slower per task, because it clicks and types like a person. See the pace 0 run below.
+- **Time:** at the default pace it is about 1.5–2.5 seconds slower per task, because it clicks and types like a person. See the pace 0 run below.
 - **feed:** infinite scroll is its most expensive task. The agent scrolls and reads in several steps, and the result is still 2.7× fewer tokens than Playwright.
 - **table:** 2.4× fewer tokens than Playwright, its smallest margin.
 

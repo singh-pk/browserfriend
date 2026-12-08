@@ -25,6 +25,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 - 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
 - 🛡️ **Guards against prompt injection.** Page text aimed at AI agents ("ignore previous instructions…") is cut before the agent reads it.
 - 📦 **Sandboxed programs.** The agent's code runs in a separate, limited process with no file or network access, and with limits on time, calls and memory.
+- 🧩 **Build on it.** Put the browser functions in your own project's tool, next to your own, from any language ([embedding](docs/embedding.md)).
 
 ## Bot detection
 

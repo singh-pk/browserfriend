@@ -22,7 +22,7 @@ The same 10 browser tasks: lists across pages, forms, search, tables, long artic
 - **Ranges** are the two runs of each competitor: one beside browserfriend at its default pace, and one beside pace 0.
 - **Accuracy is the same.** Every server got every task right.
 - **Tokens are where it differs.** browserfriend returns the answer a program computed, not the whole page after every step. In the injection task, no agent using browserfriend followed the planted instruction.
-- **Speed.** At its default pace browserfriend clicks and types like a person, which costs 1–2 seconds a task. At pace 0 it is as fast as the others. It's a little slower on forms, because it waits for the page to settle after each action, and faster where reading dominates.
+- **Speed.** At its default pace browserfriend clicks and types like a person, which costs about 1.5–2.5 seconds a task. At pace 0 it is as fast as the others. It's a little slower on forms, because it waits for the page to settle after each action, and faster where reading dominates.
 
 ## Which one to use
 
@@ -30,6 +30,7 @@ The same 10 browser tasks: lists across pages, forms, search, tables, long artic
 |---|---|
 | An agent that browses like a person, on sites with bot checks or a signed-in profile | browserfriend |
 | The lowest token cost for agent browsing | browserfriend |
+| Browser functions inside your own agent tool, from any language | browserfriend ([embedding](embedding.md)) |
 | Scripted end-to-end tests in CI, in several browser engines | Playwright (the test library) |
 | Performance traces, network and console inspection while developing a page | Chrome DevTools MCP |
 
