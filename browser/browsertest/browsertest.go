@@ -7,8 +7,6 @@ package browsertest
 import (
 	"context"
 	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +14,7 @@ import (
 	"github.com/chromedp/cdproto/target"
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
+	"github.com/singh-pk/browserfriend/internal/proc/proctest"
 )
 
 // Require skips the test unless BF_CDP_TEST=1: it drives a real Chrome.
@@ -67,24 +66,12 @@ func Throwaway(t testing.TB) string {
 func FakeBrowser(t testing.TB, flags ...string) string {
 	t.Helper()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("a shell script stands in for the browser")
-	}
-
-	executable := Chrome(t)
-	path := filepath.Join(t.TempDir(), "chrome")
-
-	words := []string{"exec", shellQuote(executable), "--headless=new"}
+	words := []string{"exec", shellQuote(Chrome(t)), "--headless=new"}
 	for _, flag := range flags {
 		words = append(words, shellQuote(flag))
 	}
 
-	script := "#!/bin/sh\n" + strings.Join(words, " ") + ` "$@"` + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	return path
+	return proctest.Script(t, strings.Join(words, " ")+` "$@"`)
 }
 
 // shellQuote is word as one sh word, taken literally.
