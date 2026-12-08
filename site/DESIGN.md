@@ -9,11 +9,10 @@ The site shares its approach with its siblings, Interview Magnet and Snowfence: 
 | `--ink` | `#0d1230` | Text, the italic serif words, and every outline |
 | `--ink2`, `--ink3` | `#464b63`, `#63687f` | Secondary and quiet text |
 | `--bg`, `--surface`, `--well` | `#fffcf7`, `#ffffff`, `#f7f4ed` | Cream paper, white cards, insets |
-| `--accent` | `#2338b8` (ultramarine) | The agent acting: the main button, ticks, bars, Pip's scarf |
-| `--accent-2` | `#1c2d94` | Ultramarine text: links, browserfriend's own column |
-| `--accent-edge` | `#18268c` | The 4 px lip under an ultramarine button and the logo tile's edge: blue, never black |
+| `--accent` | `#2b59ff` (bright blue) | The agent acting: the main button, ticks, bars, Pip's scarf |
+| `--accent-2` | `#1d3fd6` | Blue text: links, browserfriend's own column |
 | `--you` | `#c2416b` (berry) | Only where the person is needed: "your turn", important callouts |
-| `--scene` | `#e5e8f7` | The faded ultramarine behind drawings |
+| `--scene` | `#e2e9ff` | The faded blue behind drawings |
 | `--line`, `--line2` | ink at 10% and 17% | Dividers inside a card; the edge of a card or control |
 
 How colour is used, as on Interview Magnet:
@@ -23,7 +22,7 @@ How colour is used, as on Interview Magnet:
 - Hovers go to the paper well with an ink edge, never to a tinted fill. Only the main button changes colour.
 - Drawings sit on the faded accent; step 5 ("your turn") on faded berry.
 
-Buttons: the main one is ultramarine with no outline, a 4 px `--accent-edge` lip, a faint top highlight and a soft ultramarine shadow. The white one has the same shape, its outline and lip in ink at about 30%. Both rise on hover and sink when pressed.
+Buttons are stickers: 12 px corners, a 2 px ink outline and a hard 4 px ink shadow down and to the right (3 px for the small nav button). They rise toward the pointer on hover and press flat when clicked. The main one is blue, the other white.
 
 Light theme only. Text meets WCAG AA; `npm run check` runs axe on every page.
 
@@ -52,7 +51,7 @@ Geist for text and headings; Geist Mono for code; Source Serif 4 italic for the 
 
 ## Pip
 
-Pip is browserfriend: a white mouse whose tail is the cable to your agent, ending in a plug. Pip wears an ultramarine scarf and has pink ears and a berry nose.
+Pip is browserfriend: a white mouse whose tail is the cable to your agent, ending in a plug. Pip wears a blue scarf and has pink ears and a berry nose.
 
 - Outlines are `--ink` at 1.5–2.2 px, round caps and joins; fills are flat; no gradients on Pip.
 - Pip does what browserfriend does, never more: reads, clicks, types, waits, and stops to raise the berry "your turn" flag at a captcha.
@@ -65,4 +64,4 @@ Speculation rules prefetch the docs as soon as the page is idle and prerender a 
 
 ## Code
 
-Shiki with the site's own light theme (in `astro.config.mjs`): ultramarine for the language's own words, deep berry for strings, grey italic for comments, bold ink for functions.
+Shiki with the site's own light theme (in `astro.config.mjs`): blue for the language's own words, deep berry for strings, grey italic for comments, bold ink for functions.

@@ -10,9 +10,9 @@
   --bg: #fffcf7; --surface: #ffffff; --well: #f7f4ed;
   --ink: #0d1230; --ink2: #464b63; --ink3: #63687f;
   --line: rgba(13, 18, 48, .1); --line2: rgba(13, 18, 48, .17); --edge: #0d1230;
-  --accent: #2338b8; --accent-hover: #2a40c4; --accent-edge: #18268c; --accent-2: #1c2d94; --accent-soft: #e9ebf9;
+  --accent: #2b59ff; --accent-hover: #3d67ff; --accent-2: #1d3fd6; --accent-soft: #e8edff;
   --you: #c2416b; --you-ink: #9a2a52; --you-soft: #f8e9ee;
-  --scene: #e5e8f7; --sun: #ffe3a8;
+  --scene: #e2e9ff; --sun: #ffe3a8;
   --tint: 13, 18, 48;
   --r-art: 24px; --r-card: 18px; --r-box: 12px;
   --text: var(--font-geist); --mono: var(--font-mono); --serif: var(--font-serif);
@@ -55,17 +55,19 @@ html { scrollbar-color: rgba(var(--tint), .28) var(--bg); }
 .link:hover, .prose a:not(.anchor):hover, .head a:hover, .more a:hover { text-decoration-color: currentColor; }
 
 /* Buttons: ink-outlined pills with a pressed-down edge, like the drawings. */
-.btn { --btn-edge: var(--accent-edge); --btn-glow: 0 10px 18px -6px rgba(35, 56, 184, .45); display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; font: 500 0.9688rem var(--text); text-decoration: none; white-space: nowrap;
-  background: var(--accent); color: #fff; border: 1.5px solid transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 0 var(--btn-edge), var(--btn-glow); transition: transform var(--t1) var(--ease), box-shadow var(--t1) var(--ease), background var(--t2); }
-.btn:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 5px 0 var(--btn-edge), 0 14px 22px -8px rgba(35, 56, 184, .5); }
-.btn:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 0 var(--btn-edge), 0 4px 8px -4px rgba(35, 56, 184, .4); }
-.btn .arr { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--btn-edge); font-size: 0.8125rem; transition: transform var(--t2) var(--ease); }
+/* Buttons are stickers: an ink outline and a hard ink shadow down and to the right. They rise toward the
+   pointer on hover and press flat when clicked. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 12px; font: 500 0.9688rem var(--text); text-decoration: none; white-space: nowrap;
+  background: var(--accent); color: #fff; border: 2px solid var(--edge); box-shadow: 4px 4px 0 var(--edge); transition: transform var(--t1) var(--ease), box-shadow var(--t1) var(--ease), background var(--t2); }
+.btn:hover { background: var(--accent-hover); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--edge); }
+.btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--edge); }
+.btn .arr { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #fff; color: var(--ink); font-size: 0.8125rem; transition: transform var(--t2) var(--ease); }
 .btn:hover .arr { transform: translateX(2px); }
-/* The white button: the same shape, its edge and lip in soft ink. */
-.btn.quiet { --btn-edge: rgba(var(--tint), .26); background: var(--surface); color: var(--ink); border-color: rgba(var(--tint), .3); box-shadow: 0 4px 0 var(--btn-edge); }
-.btn.quiet:hover { background: var(--well); box-shadow: 0 5px 0 var(--btn-edge); }
-.btn.quiet:active { box-shadow: 0 1px 0 var(--btn-edge); }
-.btn.sm { min-height: var(--ctl); padding: 0 8px 0 16px; font-size: 0.9062rem; }
+.btn.quiet { background: var(--surface); color: var(--ink); }
+.btn.quiet:hover { background: var(--well); }
+.btn.sm { min-height: var(--ctl); padding: 0 8px 0 14px; border-radius: 10px; font-size: 0.9062rem; box-shadow: 3px 3px 0 var(--edge); }
+.btn.sm:hover { box-shadow: 4px 4px 0 var(--edge); }
+.btn.sm:active { box-shadow: 1px 1px 0 var(--edge); }
 
 /* A segmented control: the nav's links, the install tabs. */
 .seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); }

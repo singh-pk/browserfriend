@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" fill="none" role="img" aria-labelledby="hiw-t" font-family="Geist, system-ui, sans-serif"><title id="hiw-t">The AI agent sends one bf program to browserfriend, which runs it in a sandboxed worker; the worker's bf.* calls go back to browserfriend, which drives its own Chrome over the DevTools protocol on 127.0.0.1, and returns to the agent only what the program returns, screened by the guard.</title>
-<defs><marker id="hiw-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#0d1230" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="hiw-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#2338b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<defs><marker id="hiw-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#0d1230" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="hiw-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#2b59ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <g stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <rect x="10" y="100" width="160" height="70" rx="14" fill="#fff" stroke="#0d1230"/>
-<rect x="355" y="100" width="190" height="70" rx="14" fill="#2338b8" stroke="#0d1230"/>
+<rect x="355" y="100" width="190" height="70" rx="14" fill="#2b59ff" stroke="#0d1230"/>
 <rect x="715" y="92" width="155" height="86" rx="12" fill="#fff" stroke="#0d1230"/><path d="M715 113h155" stroke="#0d1230"/>
 <circle cx="728" cy="102.5" r="3" stroke="#0d1230" stroke-width="1.5"/><circle cx="738" cy="102.5" r="3" stroke="#0d1230" stroke-width="1.5"/><circle cx="748" cy="102.5" r="3" stroke="#0d1230" stroke-width="1.5"/>
 <rect x="355" y="256" width="190" height="62" rx="14" fill="#fff" stroke="#0d1230" stroke-dasharray="6 6"/>
 <path d="M173 118H349" stroke="#0d1230" marker-end="url(#hiw-a)"/>
-<path d="M352 152H178" stroke="#2338b8" stroke-width="2.5" marker-end="url(#hiw-b)"/>
+<path d="M352 152H178" stroke="#2b59ff" stroke-width="2.5" marker-end="url(#hiw-b)"/>
 <path d="M548 135H709" stroke="#0d1230" marker-end="url(#hiw-a)"/>
 <path d="M420 173V250" stroke="#0d1230" marker-end="url(#hiw-a)"/>
 <path d="M480 253V176" stroke="#0d1230" marker-end="url(#hiw-a)"/>
@@ -20,7 +20,7 @@
 </g>
 <g font-size="16" fill="#464b63">
 <text x="262" y="106" text-anchor="middle">one bf program</text>
-<g fill="#1c2d94" font-weight="500" text-anchor="middle"><text x="258" y="180">only what the</text><text x="258" y="200">program returns,</text><text x="258" y="220">screened by the guard</text></g>
+<g fill="#1d3fd6" font-weight="500" text-anchor="middle"><text x="258" y="180">only what the</text><text x="258" y="200">program returns,</text><text x="258" y="220">screened by the guard</text></g>
 <text x="630" y="103" text-anchor="middle">DevTools protocol,</text>
 <text x="630" y="123" text-anchor="middle">127.0.0.1</text>
 <text x="410" y="242" text-anchor="end">runs it in</text>

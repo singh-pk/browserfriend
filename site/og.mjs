@@ -17,11 +17,11 @@ function card({ kicker, title, description }) {
   .c{position:absolute;inset:36px;border-radius:32px;border:2px solid #0d1230;background:#fff;display:grid;grid-template-columns:1fr 380px;overflow:hidden}
   .t{padding:56px 0 56px 60px;display:flex;flex-direction:column}
   .b{display:flex;align-items:center;gap:14px;font-weight:600;font-size:30px;letter-spacing:-.02em}.b svg{width:48px;height:48px}
-  .k{margin-top:auto;font-size:22px;color:#1c2d94;font-weight:500}
+  .k{margin-top:auto;font-size:22px;color:#1d3fd6;font-weight:500}
   h1{margin:10px 0 0;font-size:${title.length > 40 ? 54 : 72}px;line-height:1.04;letter-spacing:-.045em;font-weight:600}
-  h1 i{font-family:Serif;font-weight:400;color:#1c2d94;letter-spacing:-.02em}
+  h1 i{font-family:Serif;font-weight:400;color:#1d3fd6;letter-spacing:-.02em}
   p{margin:18px 0 0;font-size:24px;line-height:1.4;color:#464b63;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .s{background:#e5e8f7;border-left:2px solid #0d1230;display:grid;place-items:center}.s svg{width:340px;height:auto}
+  .s{background:#e2e9ff;border-left:2px solid #0d1230;display:grid;place-items:center}.s svg{width:340px;height:auto}
   </style><div class="c"><div class="t"><div class="b">${logo}browserfriend</div><div class="k">${esc(kicker)}</div><h1>${title}</h1><p>${esc(description)}</p></div><div class="s">${pip}</div></div>`;
 }
 
