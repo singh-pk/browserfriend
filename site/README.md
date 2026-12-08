@@ -73,7 +73,7 @@ Pages load the data; components only draw what their props give them, and each i
 
 It also runs `seo-audit.mjs`, a search and answer-engine audit, and prints a score for each group; any failed check fails the build:
 
-- **SEO**: titles of 30–65 characters and descriptions of 70–160, unique; canonical addresses; `en-US`; one h1; a complete social card (Open Graph and X) with its own 1200 × 630 picture and alt text that says what it shows; icons and a web manifest; the sitemap, `robots.txt` and a noindex 404.
+- **SEO**: titles of 30–65 characters and descriptions of 70–160, unique; canonical addresses; `en-US`; one h1; a complete social card (Open Graph and X) with its own 1200 × 630 picture, under 600 KB for WhatsApp, shown large in search (`max-image-preview:large`), and alt text that says what it shows; icons and a web manifest; the sitemap, `robots.txt` and a noindex 404.
 - **GEO**: `llms.txt` in the llmstxt.org shape; every link in it and in the Markdown copies resolves; every page links its Markdown copy; AI crawlers allowed by name; 600+ words on the home page before any script runs; the token figures and test counts agree between the page, `index.md` and `llms.txt`.
 - **AEO**: structured data as one graph (site, page, maker, and the app or article) that matches the page; the feature list matches the visible features; breadcrumbs; the FAQ's structured data has every visible question word for word, and each answer opens with a paragraph under 60 words.
 
