@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +16,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/singh-pk/browserfriend/browser"
+	"github.com/singh-pk/browserfriend/browser/browsertest"
+	"github.com/singh-pk/browserfriend/codemode"
 	"github.com/singh-pk/browserfriend/humanize"
 	"github.com/singh-pk/browserfriend/mcptool"
 )
@@ -171,6 +177,73 @@ func TestConfig(t *testing.T) {
 
 	if settings, err := load(home); err != nil || settings.Browser.Port != 9333 {
 		t.Errorf("settings.json: %v %v", settings.Browser.Port, err)
+	}
+}
+
+// Options.Browser replaces the browser in the home folder, Console following the console feature; a
+// session with it reads a page in that browser and leaves the home folder without a profile. Run with
+// BF_CDP_TEST=1.
+func TestBrowserOptionInChrome(t *testing.T) {
+	browsertest.Require(t)
+
+	home, elsewhere := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"timing": {"pace": 0}, "features": {"console": true}}`), 0o600)
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+
+	var saved []int
+
+	given := browser.Config{
+		ProfileDir: filepath.Join(elsewhere, "profile"), SessionFile: filepath.Join(elsewhere, "session"), Port: port,
+		Executable: browsertest.FakeBrowser(t), SavePort: func(port int) error { saved = append(saved, port); return nil },
+	}
+
+	executable, _ := os.Executable()
+
+	server, err := New(Options{Home: home, Worker: codemode.Command(executable, "test"), Browser: &given})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config := server.browserConfig()
+	if config.ProfileDir != given.ProfileDir || config.SessionFile != given.SessionFile || config.Port != port || !config.Console || config.SavePort == nil {
+		t.Fatalf("config: %+v", config)
+	}
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<!doctype html><title>Elsewhere</title><p>Read</p>`)
+	}))
+	defer site.Close()
+
+	session := &session{t, connect(t, server), server}
+	t.Cleanup(func() {
+		server.Close()
+
+		if err := browser.Close(server.browserConfig()); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if text := session.code(`bf.open({url: "`+site.URL+`"}); return bf.snapshot()`, false); !strings.Contains(text, "Read") {
+		t.Fatalf("snapshot: %s", text)
+	}
+
+	if _, err := os.Stat(filepath.Join(given.ProfileDir, "Default")); err != nil {
+		t.Errorf("no profile where Options.Browser put it: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(home, "profile")); !os.IsNotExist(err) {
+		t.Errorf("the home folder has a profile: %v", err)
+	}
+
+	if len(saved) != 0 {
+		t.Errorf("the port moved: %v", saved)
 	}
 }
 

@@ -37,6 +37,10 @@ import (
 type Options struct {
 	Home   string
 	Worker codemode.Worker
+	// Browser, when set, is the browser the session drives in place of the one in Home: its profile,
+	// session file, port, program, and SavePort, which keeps a port the browser moved to. Home still
+	// holds settings.json, whose browser part is then unused; Console follows the console feature.
+	Browser *browser.Config
 	// Rewrite, when set, changes each address a tab loads (cdp.Tabs.Rewrite).
 	Rewrite func(address string) string
 }
@@ -210,6 +214,13 @@ func (s *Session) browserConfig() browser.Config {
 	s.mutex.Lock()
 	browserSettings, features := s.sessionSettings.Browser, s.sessionSettings.Features
 	s.mutex.Unlock()
+
+	if s.options.Browser != nil {
+		config := *s.options.Browser
+		config.Console = features.Console
+
+		return config
+	}
 
 	return browser.Config{
 		ProfileDir:  filepath.Join(s.options.Home, "profile"),
