@@ -10,17 +10,17 @@ import (
 
 func TestMainWorldAndRuntimeProbe(t *testing.T) {
 	t.Parallel()
-	var mu sync.Mutex
+	var mutex sync.Mutex
 	var value any = "hello"
 	var expression string
-	answer := func(next any) { mu.Lock(); value = next; mu.Unlock() }
+	answer := func(next any) { mutex.Lock(); value = next; mutex.Unlock() }
 	fake := newFake(t, func(message fakeMessage) (reply, bool) {
 		if message.Method != "Runtime.evaluate" {
 			return reply{}, false
 		}
 
-		mu.Lock()
-		defer mu.Unlock()
+		mutex.Lock()
+		defer mutex.Unlock()
 		expression, _ = message.Params["expression"].(string)
 		if value == "fail" {
 			return reply{err: "Internal error"}, true
@@ -34,9 +34,9 @@ func TestMainWorldAndRuntimeProbe(t *testing.T) {
 		t.Fatalf("MainWorld: %q %v", result, err)
 	}
 
-	mu.Lock()
+	mutex.Lock()
 	sent := expression
-	mu.Unlock()
+	mutex.Unlock()
 	if !strings.Contains(sent, "createElement('script')") || !strings.Contains(sent, `done(\"hello\")`) {
 		t.Errorf("expression does not run the code as a page script: %s", sent)
 	}

@@ -14,9 +14,9 @@ import (
 // screen runs the guard over the text in content (a snapshot's text, or a query's JSON, whose strings it
 // checks one by one), as the settings say: cut what is aimed at AI agents, stop, or leave it.
 func (s *Server) screen(id string, content any) (any, error) {
-	s.mu.Lock()
+	s.mutex.Lock()
 	mode := s.sessionSettings.Guard
-	s.mu.Unlock()
+	s.mutex.Unlock()
 	if mode == "off" {
 		return content, nil
 	}

@@ -53,7 +53,7 @@ type args struct {
 type Server struct {
 	options         Options
 	registry        *cdp.Tabs
-	mu              sync.Mutex
+	mutex           sync.Mutex
 	sessionSettings Settings
 	connection      *cdp.Browser
 	targetIDs       map[string]string   // a tab's short id (t1) to its target id
@@ -128,9 +128,9 @@ func objectSchema(required []string, properties mcptool.Object) mcptool.Object {
 
 // Close closes the tabs the server opened. The browser keeps running, signed in, for the next session.
 func (s *Server) Close() {
-	s.mu.Lock()
+	s.mutex.Lock()
 	connection := s.connection
-	s.mu.Unlock()
+	s.mutex.Unlock()
 
 	if connection != nil && !connection.Closed() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -141,17 +141,17 @@ func (s *Server) Close() {
 }
 
 func (s *Server) config() browser.Config {
-	s.mu.Lock()
+	s.mutex.Lock()
 	browserSettings := s.sessionSettings.Browser
-	s.mu.Unlock()
+	s.mutex.Unlock()
 
 	return browser.Config{
 		Name: "the browserfriend browser", ProfileDir: filepath.Join(s.options.Home, "profile"),
 		SessionFile: filepath.Join(s.options.Home, "browser-session"), Port: browserSettings.Port, Browser: browserSettings.Kind, Executable: browserSettings.Executable,
 		SavePort: func(port int) error {
-			s.mu.Lock()
+			s.mutex.Lock()
 			s.sessionSettings.Browser.Port = port
-			s.mu.Unlock()
+			s.mutex.Unlock()
 			return savePort(s.options.Home, port)
 		},
 	}
@@ -159,9 +159,9 @@ func (s *Server) config() browser.Config {
 
 // browser is the connection to the server's browser, starting the browser when it is not running.
 func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
-	s.mu.Lock()
+	s.mutex.Lock()
 	connection := s.connection
-	s.mu.Unlock()
+	s.mutex.Unlock()
 	if connection != nil && !connection.Closed() {
 		return connection, nil
 	}
@@ -175,8 +175,8 @@ func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 		return nil, err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	connection.SetTiming(s.sessionSettings.Timing)
 	s.connection, s.attached = connection, map[string]*cdp.Tab{}
 	return connection, nil
@@ -189,12 +189,12 @@ func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 		return nil, "", err
 	}
 
-	s.mu.Lock()
+	s.mutex.Lock()
 	if id == "" {
 		id = s.currentTab
 	}
 	tab, target := s.attached[id], s.targetIDs[id]
-	s.mu.Unlock()
+	s.mutex.Unlock()
 
 	if target == "" {
 		if id == "" {
@@ -208,22 +208,22 @@ func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 		}
 	}
 
-	s.mu.Lock()
+	s.mutex.Lock()
 	s.attached[id], s.currentTab = tab, id
-	s.mu.Unlock()
+	s.mutex.Unlock()
 	return tab, id, nil
 }
 
 // note adds a line to the next result.
 func (s *Server) note(format string, args ...any) {
-	s.mu.Lock()
+	s.mutex.Lock()
 	s.notes = append(s.notes, fmt.Sprintf(format, args...))
-	s.mu.Unlock()
+	s.mutex.Unlock()
 }
 
 func (s *Server) events() []any {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	notes := s.notes
 	s.notes = nil
 	return notes
@@ -259,13 +259,13 @@ func (s *Server) settle(ctx context.Context, tab *cdp.Tab, id string) (any, erro
 // pace waits until a page load on address's site is due, then sets when the next one is.
 func (s *Server) pace(ctx context.Context, address string) error {
 	host := siteOf(address)
-	s.mu.Lock()
+	s.mutex.Lock()
 	wait := time.Until(s.nextLoad[host])
 	gap := s.sessionSettings.SiteGap
 	if s.captchaSites[host] {
 		gap = s.sessionSettings.CaptchaGap
 	}
-	s.mu.Unlock()
+	s.mutex.Unlock()
 
 	if wait > 0 {
 		if err := clock.Sleep(ctx, wait); err != nil {
@@ -273,17 +273,17 @@ func (s *Server) pace(ctx context.Context, address string) error {
 		}
 	}
 
-	s.mu.Lock()
+	s.mutex.Lock()
 	s.nextLoad[host] = time.Now().Add(humanize.Span(humanize.Global(), gap))
-	s.mu.Unlock()
+	s.mutex.Unlock()
 	return nil
 }
 
 // sawCaptcha makes page loads on address's site wait the captcha gap from now on.
 func (s *Server) sawCaptcha(address string) {
-	s.mu.Lock()
+	s.mutex.Lock()
 	s.captchaSites[siteOf(address)] = true
-	s.mu.Unlock()
+	s.mutex.Unlock()
 }
 
 func siteOf(address string) string {

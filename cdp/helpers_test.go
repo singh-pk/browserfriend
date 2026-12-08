@@ -26,7 +26,7 @@ type fakeChrome struct {
 	t          *testing.T
 	server     *httptest.Server
 	address    string // websocket URL to Connect to
-	mu         sync.Mutex
+	mutex      sync.Mutex
 	writeMu    sync.Mutex
 	connection *websocket.Conn
 	messages   []fakeMessage
@@ -71,15 +71,15 @@ func refuse(method, errorMessage string) func(fakeMessage) (reply, bool) {
 
 // setHandle replaces the script while the connection is live.
 func (f *fakeChrome) setHandle(handle func(fakeMessage) (reply, bool)) {
-	f.mu.Lock()
+	f.mutex.Lock()
 	f.handle = handle
-	f.mu.Unlock()
+	f.mutex.Unlock()
 }
 
 func (f *fakeChrome) serve(socket *websocket.Conn) {
-	f.mu.Lock()
+	f.mutex.Lock()
 	f.connection = socket
-	f.mu.Unlock()
+	f.mutex.Unlock()
 
 	for {
 		var data string
@@ -93,10 +93,10 @@ func (f *fakeChrome) serve(socket *websocket.Conn) {
 			continue
 		}
 
-		f.mu.Lock()
+		f.mutex.Lock()
 		f.messages = append(f.messages, message)
 		handle := f.handle
-		f.mu.Unlock()
+		f.mutex.Unlock()
 
 		response, ok := reply{}, false
 		if handle != nil {
@@ -163,9 +163,9 @@ func evaluated(value any) reply {
 
 func (f *fakeChrome) send(value any) {
 	encoded, _ := json.Marshal(value)
-	f.mu.Lock()
+	f.mutex.Lock()
 	connection := f.connection
-	f.mu.Unlock()
+	f.mutex.Unlock()
 	f.writeMu.Lock()
 	defer f.writeMu.Unlock()
 	websocket.Message.Send(connection, string(encoded))
@@ -177,8 +177,8 @@ func (f *fakeChrome) event(session, method string, params any) {
 }
 
 func (f *fakeChrome) close() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
 	f.connection.Close()
 }
 
@@ -193,8 +193,8 @@ func (f *fakeChrome) inputs() []fakeMessage {
 }
 
 func (f *fakeChrome) matching(match func(method string) bool) []fakeMessage {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
 
 	var out []fakeMessage
 
@@ -208,8 +208,8 @@ func (f *fakeChrome) matching(match func(method string) bool) []fakeMessage {
 }
 
 func (f *fakeChrome) methods() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
 
 	var out []string
 
@@ -247,11 +247,11 @@ func (f *fakeChrome) waitForConnection(t *testing.T, browser *Browser) {
 // with the person's own tab USER. gone closes a tab as the person would, by hand.
 func pageWorld(t *testing.T) (fake *fakeChrome, gone func(id string)) {
 	t.Helper()
-	var mu sync.Mutex
+	var mutex sync.Mutex
 	created, open := 0, map[string]bool{}
 	fake = newFake(t, func(message fakeMessage) (reply, bool) {
-		mu.Lock()
-		defer mu.Unlock()
+		mutex.Lock()
+		defer mutex.Unlock()
 
 		switch message.Method {
 		case "Target.createTarget":
@@ -275,9 +275,9 @@ func pageWorld(t *testing.T) (fake *fakeChrome, gone func(id string)) {
 	})
 
 	gone = func(id string) {
-		mu.Lock()
+		mutex.Lock()
 		delete(open, id)
-		mu.Unlock()
+		mutex.Unlock()
 	}
 
 	return fake, gone

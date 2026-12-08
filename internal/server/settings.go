@@ -130,8 +130,8 @@ func (s *Server) addSettings(tool *mcptool.Tool) {
 }
 
 func (s *Server) settings(_ context.Context, change json.RawMessage) (any, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 
 	if len(change) > 0 && string(change) != "null" && string(change) != "{}" {
 		changed, err := s.sessionSettings.patch(change)

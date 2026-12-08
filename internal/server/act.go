@@ -124,8 +124,8 @@ func (s *Server) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 		return nil, "", err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	s.tabCount++
 	id := "t" + strconv.Itoa(s.tabCount)
 	s.targetIDs[id], s.attached[id], s.currentTab = string(tab.TargetID), tab, id
@@ -327,13 +327,13 @@ func (s *Server) close(ctx context.Context, arguments args) (any, error) {
 	}
 
 	err = tab.Close(ctx)
-	s.mu.Lock()
+	s.mutex.Lock()
 	delete(s.targetIDs, id)
 	delete(s.attached, id)
 	if s.currentTab == id {
 		s.currentTab = ""
 	}
-	s.mu.Unlock()
+	s.mutex.Unlock()
 
 	return "closed " + id, err
 }

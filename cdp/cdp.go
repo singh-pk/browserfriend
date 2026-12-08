@@ -37,7 +37,7 @@ var ErrClosed = errors.New("browser connection closed")
 type Browser struct {
 	connection *remote.Conn
 	nextID     atomic.Int64
-	mu         sync.Mutex
+	mutex      sync.Mutex
 	pending    map[int64]chan *cdproto.Message
 	tabs       map[target.SessionID]*Tab
 	closed     chan struct{}
@@ -91,12 +91,12 @@ func (b *Browser) Closed() bool {
 
 // Close closes the connection. Tabs opened through it stay open unless closed first.
 func (b *Browser) Close() error {
-	b.mu.Lock()
+	b.mutex.Lock()
 	tabs := make([]*Tab, 0, len(b.tabs))
 	for _, tab := range b.tabs {
 		tabs = append(tabs, tab)
 	}
-	b.mu.Unlock()
+	b.mutex.Unlock()
 
 	for _, tab := range tabs {
 		tab.forget()
@@ -115,30 +115,30 @@ func (b *Browser) read() {
 				continue
 			}
 
-			b.mu.Lock()
+			b.mutex.Lock()
 			b.err = err
 			for id, replies := range b.pending {
 				close(replies)
 				delete(b.pending, id)
 			}
-			b.mu.Unlock()
+			b.mutex.Unlock()
 			return
 		}
 
 		if message.ID != 0 {
-			b.mu.Lock()
+			b.mutex.Lock()
 			replies := b.pending[message.ID]
 			delete(b.pending, message.ID)
-			b.mu.Unlock()
+			b.mutex.Unlock()
 			if replies != nil {
 				replies <- message
 			}
 			continue
 		}
 
-		b.mu.Lock()
+		b.mutex.Lock()
 		tab := b.tabs[message.SessionID]
-		b.mu.Unlock()
+		b.mutex.Unlock()
 		if tab != nil {
 			tab.events.push(event{Method: string(message.Method), Params: message.Params})
 		}
@@ -160,26 +160,26 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 
 	replies := make(chan *cdproto.Message, 1)
 
-	b.mu.Lock()
+	b.mutex.Lock()
 	if b.err != nil {
-		b.mu.Unlock()
+		b.mutex.Unlock()
 		return fmt.Errorf("%w: %w", ErrClosed, b.err)
 	}
 	b.pending[id] = replies
-	b.mu.Unlock()
+	b.mutex.Unlock()
 
 	if err := b.connection.Write(ctx, message); err != nil {
-		b.mu.Lock()
+		b.mutex.Lock()
 		delete(b.pending, id)
-		b.mu.Unlock()
+		b.mutex.Unlock()
 		return err
 	}
 
 	select {
 	case <-ctx.Done():
-		b.mu.Lock()
+		b.mutex.Lock()
 		delete(b.pending, id)
-		b.mu.Unlock()
+		b.mutex.Unlock()
 		return ctx.Err()
 	case answer, ok := <-replies:
 		if !ok {
@@ -209,7 +209,7 @@ type event struct {
 
 // queue is an unbounded event queue, so the reader never blocks on a slow handler.
 type queue struct {
-	mu        sync.Mutex
+	mutex     sync.Mutex
 	condition *sync.Cond
 	items     []event
 	closed    bool
@@ -217,22 +217,22 @@ type queue struct {
 
 func newQueue() *queue {
 	created := &queue{}
-	created.condition = sync.NewCond(&created.mu)
+	created.condition = sync.NewCond(&created.mutex)
 	return created
 }
 
 func (q *queue) push(item event) {
-	q.mu.Lock()
+	q.mutex.Lock()
 	if !q.closed {
 		q.items = append(q.items, item)
 		q.condition.Signal()
 	}
-	q.mu.Unlock()
+	q.mutex.Unlock()
 }
 
 func (q *queue) pop() (event, bool) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
 
 	for len(q.items) == 0 && !q.closed {
 		q.condition.Wait()
@@ -249,8 +249,8 @@ func (q *queue) pop() (event, bool) {
 }
 
 func (q *queue) close() {
-	q.mu.Lock()
+	q.mutex.Lock()
 	q.closed = true
 	q.condition.Broadcast()
-	q.mu.Unlock()
+	q.mutex.Unlock()
 }

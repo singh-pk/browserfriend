@@ -148,9 +148,9 @@ func TestCallErrors(t *testing.T) {
 		t.Errorf("unanswered: %v", err)
 	}
 
-	browser.mu.Lock()
+	browser.mutex.Lock()
 	left := len(browser.pending)
-	browser.mu.Unlock()
+	browser.mutex.Unlock()
 	if left != 0 {
 		t.Errorf("%d pending calls left after timeout", left)
 	}
@@ -170,9 +170,9 @@ func TestNonTextFramesAreSkipped(t *testing.T) {
 	fake := newFake(t, nil)
 	browser := connect(t, fake)
 	fake.waitForConnection(t, browser)
-	fake.mu.Lock()
+	fake.mutex.Lock()
 	connection := fake.connection
-	fake.mu.Unlock()
+	fake.mutex.Unlock()
 	fake.writeMu.Lock()
 	websocket.Message.Send(connection, []byte{1, 2, 3}) // a binary frame
 	fake.writeMu.Unlock()
@@ -223,9 +223,9 @@ func TestBrowserClose(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	browser.mu.Lock()
+	browser.mutex.Lock()
 	routed := len(browser.tabs)
-	browser.mu.Unlock()
+	browser.mutex.Unlock()
 	if routed != 0 {
 		t.Errorf("%d tabs still routed", routed)
 	}

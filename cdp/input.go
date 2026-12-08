@@ -75,9 +75,9 @@ func (t *Tab) move(ctx context.Context, x, y float64, extra map[string]any) erro
 	for i := 1; i <= steps; i++ {
 		progress := float64(i) / float64(steps)
 		progress = 1 - (1-progress)*(1-progress) // ease out
-		remaining := 1 - progress
-		pointX := remaining*remaining*remaining*startX + 3*remaining*remaining*progress*control1X + 3*remaining*progress*progress*control2X + progress*progress*progress*x
-		pointY := remaining*remaining*remaining*startY + 3*remaining*remaining*progress*control1Y + 3*remaining*progress*progress*control2Y + progress*progress*progress*y
+		pointX := bezier(startX, control1X, control2X, x, progress)
+		pointY := bezier(startY, control1Y, control2Y, y, progress)
+
 		if err := t.mouse(ctx, "mouseMoved", pointX, pointY, extra); err != nil {
 			return err
 		}
@@ -90,6 +90,14 @@ func (t *Tab) move(ctx context.Context, x, y float64, extra map[string]any) erro
 	t.mouseX, t.mouseY = x, y
 
 	return nil
+}
+
+// bezier is the point at progress (0 to 1) along a cubic Bézier curve from start to end.
+func bezier(start, control1, control2, end, progress float64) float64 {
+	remaining := 1 - progress
+
+	return remaining*remaining*remaining*start + 3*remaining*remaining*progress*control1 +
+		3*remaining*progress*progress*control2 + progress*progress*progress*end
 }
 
 // Click moves to (x, y), hovers briefly, and clicks with a short hold.
@@ -221,8 +229,8 @@ func (t *Tab) Type(ctx context.Context, text string) error {
 
 // typist is the tab's typing session, started on first use: one speed for every field in the tab, until the typing style changes.
 func (t *Tab) typist() *humanize.Typist {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
 
 	if style := t.browser.Timing().Typing; t.typing == nil || t.typing.Style() != style {
 		t.typing = humanize.New(humanize.Seeded(rand.Uint64(), rand.Uint64()), style)

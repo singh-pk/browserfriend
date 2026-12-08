@@ -26,7 +26,7 @@ import (
 // are closed through another. The zero Tabs is an empty registry that loads every URL as it is.
 type Tabs struct {
 	rewrite func(url string) string // nil: URLs load as they are
-	mu      sync.Mutex
+	mutex   sync.Mutex
 	shown   map[target.ID]bool
 	owner   map[target.ID]string // every recorded tab: the browser it was opened in (browserKey of its address)
 }
@@ -71,7 +71,7 @@ func hostOf(key string) string {
 }
 
 // mine reports whether tab id belongs to the browser recorded as key. A tab of a browser that was at the same
-// address under another debugging id is gone: it is forgotten (o.mu held).
+// address under another debugging id is gone: it is forgotten (o.mutex held).
 func (o *Tabs) mine(id target.ID, key string) bool {
 	recorded := o.owner[id]
 	if recorded == key {
@@ -87,8 +87,8 @@ func (o *Tabs) mine(id target.ID, key string) bool {
 }
 
 func (o *Tabs) add(address string, id target.ID, show bool) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
 
 	if o.owner == nil {
 		o.shown, o.owner = map[target.ID]bool{}, map[target.ID]string{}
@@ -102,8 +102,8 @@ func (o *Tabs) add(address string, id target.ID, show bool) {
 
 // drop forgets the tab: closed.
 func (o *Tabs) drop(id target.ID) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
 	delete(o.shown, id)
 	delete(o.owner, id)
 }
@@ -111,8 +111,8 @@ func (o *Tabs) drop(id target.ID) {
 // busy reports whether a shown tab of the browser at address is still alive, forgetting its shown tabs that
 // are not (closed by the person). Other browsers' tabs are left alone.
 func (o *Tabs) busy(address string, alive map[target.ID]bool) bool {
-	o.mu.Lock()
-	defer o.mu.Unlock()
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
 
 	busy, key := false, browserKey(address)
 	for id := range o.shown {
@@ -132,8 +132,8 @@ func (o *Tabs) busy(address string, alive map[target.ID]bool) bool {
 
 // take removes and returns the tabs of the browser at address.
 func (o *Tabs) take(address string) []target.ID {
-	o.mu.Lock()
-	defer o.mu.Unlock()
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
 
 	var out []target.ID
 	key := browserKey(address)

@@ -51,9 +51,9 @@ func TestNewTabAttachesWithoutRuntime(t *testing.T) {
 		t.Errorf("detach %+v", detaches)
 	}
 
-	browser.mu.Lock()
+	browser.mutex.Lock()
 	routed := len(browser.tabs)
-	browser.mu.Unlock()
+	browser.mutex.Unlock()
 	if routed != 0 {
 		t.Error("detached tab still routed")
 	}
@@ -428,8 +428,8 @@ func TestDialogsAreAnswered(t *testing.T) {
 
 // frameOf is the tab's main frame as last recorded.
 func frameOf(tab *Tab) string {
-	tab.mu.Lock()
-	defer tab.mu.Unlock()
+	tab.mutex.Lock()
+	defer tab.mutex.Unlock()
 	return string(tab.frame)
 }
 
@@ -568,9 +568,9 @@ func TestEvalUsesOneIsolatedWorld(t *testing.T) {
 	fake.event("S1", "Page.frameNavigated", map[string]any{"frame": map[string]any{"id": "F2", "loaderId": "L", "url": "x", "securityOrigin": "x", "mimeType": "text/html"}})
 	deadline := time.Now().Add(2 * time.Second)
 	for {
-		tab.mu.Lock()
+		tab.mutex.Lock()
 		world, frame := tab.world, tab.frame
-		tab.mu.Unlock()
+		tab.mutex.Unlock()
 		if world == 0 && frame == "F2" {
 			break
 		}
@@ -594,15 +594,15 @@ func TestEvalUsesOneIsolatedWorld(t *testing.T) {
 
 func TestEvalErrors(t *testing.T) {
 	t.Parallel()
-	var mu sync.Mutex
+	var mutex sync.Mutex
 	mode, evaluations := "", 0
 	fake := newFake(t, func(message fakeMessage) (reply, bool) {
 		if message.Method != "Runtime.evaluate" {
 			return reply{}, false
 		}
 
-		mu.Lock()
-		defer mu.Unlock()
+		mutex.Lock()
+		defer mutex.Unlock()
 		evaluations++
 
 		switch mode {
@@ -646,9 +646,9 @@ func TestEvalErrors(t *testing.T) {
 		{"other", "Internal error", 1},
 		{"odd", "", 1}, // the value is not the shape asked for: a decode error
 	} {
-		mu.Lock()
+		mutex.Lock()
 		mode, evaluations = test.mode, 0
-		mu.Unlock()
+		mutex.Unlock()
 		var out any
 		if test.mode == "odd" {
 			out = &struct{ N int }{}
@@ -663,9 +663,9 @@ func TestEvalErrors(t *testing.T) {
 			t.Errorf("%s: %v, want %q", test.mode, err, test.want)
 		}
 
-		mu.Lock()
+		mutex.Lock()
 		evaluations := evaluations
-		mu.Unlock()
+		mutex.Unlock()
 		if evaluations != test.evaluations {
 			t.Errorf("%s: %d evaluations, want %d", test.mode, evaluations, test.evaluations)
 		}
@@ -676,9 +676,9 @@ func TestEvalErrors(t *testing.T) {
 	}
 
 	fake.setHandle(refuse("Page.getFrameTree", "no frame"))
-	tab.mu.Lock()
+	tab.mutex.Lock()
 	tab.world, tab.frame = 0, ""
-	tab.mu.Unlock()
+	tab.mutex.Unlock()
 	if err := tab.Eval(testContext(t), "x", nil); err == nil || !strings.Contains(err.Error(), "no frame") {
 		t.Errorf("frame tree error: %v", err)
 	}
@@ -734,9 +734,9 @@ func TestSetFiles(t *testing.T) {
 	}
 
 	fake.setHandle(refuse("Page.createIsolatedWorld", "no world"))
-	tab.mu.Lock()
+	tab.mutex.Lock()
 	tab.world = 0
-	tab.mu.Unlock()
+	tab.mutex.Unlock()
 	if err := tab.SetFiles(testContext(t), "x", []string{"x"}); err == nil || !strings.Contains(err.Error(), "no world") {
 		t.Errorf("world error: %v", err)
 	}

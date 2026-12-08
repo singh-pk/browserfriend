@@ -28,7 +28,7 @@ type Tab struct {
 	TargetID target.ID
 	events   *queue
 
-	mu       sync.Mutex
+	mutex    sync.Mutex
 	handlers []func(method string, params jsonv2.Value)
 	world    runtime.ExecutionContextID // isolated world in the current document, 0 when unknown
 	frame    cdp.FrameID
@@ -141,9 +141,9 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	}
 
 	tab := &Tab{browser: b, Session: attached.SessionID, TargetID: id, events: newQueue(), loaded: make(chan struct{}, 1), ready: make(chan struct{}, 1), mouseX: 200, mouseY: 200}
-	b.mu.Lock()
+	b.mutex.Lock()
 	b.tabs[attached.SessionID] = tab
-	b.mu.Unlock()
+	b.mutex.Unlock()
 	go tab.dispatch()
 
 	if err := tab.Call(ctx, "Page.enable", nil, nil); err != nil {
@@ -231,9 +231,9 @@ func (t *Tab) dispatch() {
 				Type    string `json:"type"`
 			}
 			Decode(received.Params, &dialog)
-			t.mu.Lock()
+			t.mutex.Lock()
 			t.dialogs = append(t.dialogs, dialog.Type+": "+dialog.Message)
-			t.mu.Unlock()
+			t.mutex.Unlock()
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
@@ -242,15 +242,15 @@ func (t *Tab) dispatch() {
 		case "Page.frameNavigated":
 			var navigation page.EventFrameNavigated
 			if jsonv2.Unmarshal(received.Params, &navigation, chromedp.DefaultUnmarshalOptions) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
-				t.mu.Lock()
+				t.mutex.Lock()
 				t.world, t.frame = 0, navigation.Frame.ID // a new document: the old isolated world is gone
-				t.mu.Unlock()
+				t.mutex.Unlock()
 			}
 		}
 
-		t.mu.Lock()
+		t.mutex.Lock()
 		handlers := append([]func(string, jsonv2.Value){}, t.handlers...)
-		t.mu.Unlock()
+		t.mutex.Unlock()
 
 		for _, handler := range handlers {
 			handler(received.Method, received.Params)
@@ -260,9 +260,9 @@ func (t *Tab) dispatch() {
 
 // forget stops routing the session's events to the tab and ends its dispatch goroutine.
 func (t *Tab) forget() {
-	t.browser.mu.Lock()
+	t.browser.mutex.Lock()
 	delete(t.browser.tabs, t.Session)
-	t.browser.mu.Unlock()
+	t.browser.mutex.Unlock()
 	t.events.close()
 }
 
@@ -271,8 +271,8 @@ func (t *Tab) Pointer() (float64, float64) { return t.mouseX, t.mouseY }
 
 // Dialogs returns the messages of dialogs the page opened since the last call.
 func (t *Tab) Dialogs() []string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
 
 	dialogs := t.dialogs
 	t.dialogs = nil
@@ -282,9 +282,9 @@ func (t *Tab) Dialogs() []string {
 // On adds an event handler. Handlers run one at a time on the tab's event goroutine; one that needs to
 // call the browser must do so in its own goroutine.
 func (t *Tab) On(handler func(method string, params jsonv2.Value)) {
-	t.mu.Lock()
+	t.mutex.Lock()
 	t.handlers = append(t.handlers, handler)
-	t.mu.Unlock()
+	t.mutex.Unlock()
 }
 
 // Decode unmarshals event params.
@@ -333,9 +333,9 @@ func (t *Tab) navigate(ctx context.Context, pageURL string, until chan struct{})
 		return fmt.Errorf("navigating to %s: %s", pageURL, result.ErrorText)
 	}
 
-	t.mu.Lock()
+	t.mutex.Lock()
 	t.frame = result.FrameID
-	t.mu.Unlock()
+	t.mutex.Unlock()
 
 	select {
 	case <-until:
@@ -366,9 +366,9 @@ func drain(slot chan struct{}) {
 }
 
 func (t *Tab) mainFrame(ctx context.Context) (cdp.FrameID, error) {
-	t.mu.Lock()
+	t.mutex.Lock()
 	frame := t.frame
-	t.mu.Unlock()
+	t.mutex.Unlock()
 	if frame != "" {
 		return frame, nil
 	}
@@ -384,9 +384,9 @@ func (t *Tab) mainFrame(ctx context.Context) (cdp.FrameID, error) {
 		return "", err
 	}
 
-	t.mu.Lock()
+	t.mutex.Lock()
 	t.frame = tree.FrameTree.Frame.ID
-	t.mu.Unlock()
+	t.mutex.Unlock()
 
 	return tree.FrameTree.Frame.ID, nil
 }
@@ -410,9 +410,9 @@ func (t *Tab) worldName() string {
 // isolatedWorld returns the execution context of the tab's isolated world in the current document
 // (Chrome returns the same world for the same name, so its globals persist until the page navigates).
 func (t *Tab) isolatedWorld(ctx context.Context) (runtime.ExecutionContextID, error) {
-	t.mu.Lock()
+	t.mutex.Lock()
 	world := t.world
-	t.mu.Unlock()
+	t.mutex.Unlock()
 	if world != 0 {
 		return world, nil
 	}
@@ -427,9 +427,9 @@ func (t *Tab) isolatedWorld(ctx context.Context) (runtime.ExecutionContextID, er
 		return 0, err
 	}
 
-	t.mu.Lock()
+	t.mutex.Lock()
 	t.world = result.ExecutionContextID
-	t.mu.Unlock()
+	t.mutex.Unlock()
 
 	return result.ExecutionContextID, nil
 }
@@ -447,9 +447,9 @@ func (t *Tab) Eval(ctx context.Context, expression string, out any) error {
 		err = t.Call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "contextId": world, "returnByValue": true, "awaitPromise": true}, &result)
 		if err != nil {
 			if attempt == 0 && strings.Contains(err.Error(), "context") {
-				t.mu.Lock()
+				t.mutex.Lock()
 				t.world, t.frame = 0, "" // navigated meanwhile: make a new world
-				t.mu.Unlock()
+				t.mutex.Unlock()
 				continue
 			}
 			return err

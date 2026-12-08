@@ -46,21 +46,21 @@ func (s *Server) addReads(tool *mcptool.Tool) {
 
 // tabs lists the session's tabs in order, dropping those that are gone.
 func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
-	s.mu.Lock()
+	s.mutex.Lock()
 	ids := make([]string, 0, len(s.targetIDs))
 	for id := range s.targetIDs {
 		ids = append(ids, id)
 	}
-	s.mu.Unlock()
+	s.mutex.Unlock()
 
 	out := []status{}
 	for _, id := range sorted(ids) {
 		tab, _, err := s.tab(ctx, id)
 		if err != nil {
-			s.mu.Lock()
+			s.mutex.Lock()
 			delete(s.targetIDs, id)
 			delete(s.attached, id)
-			s.mu.Unlock()
+			s.mutex.Unlock()
 			continue
 		}
 		tabStatus, _ := s.status(ctx, tab, id)

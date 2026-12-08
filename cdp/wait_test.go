@@ -36,12 +36,12 @@ func loaded(fake *fakeChrome) func() {
 
 func TestWaitFor(t *testing.T) {
 	t.Parallel()
-	var mu sync.Mutex
+	var mutex sync.Mutex
 	var lastExpression string
 	fake, _ := evaluates(t, func(_ *fakeChrome, _ int64, expression string) reply {
-		mu.Lock()
+		mutex.Lock()
 		lastExpression = expression
-		mu.Unlock()
+		mutex.Unlock()
 
 		switch {
 		case strings.Contains(expression, "NEVER"):
@@ -65,9 +65,9 @@ func TestWaitFor(t *testing.T) {
 		t.Fatalf("WaitFor: %v %v %+v", ok, err, out)
 	}
 
-	mu.Lock()
+	mutex.Lock()
 	sent := lastExpression
-	mu.Unlock()
+	mutex.Unlock()
 	if !strings.Contains(sent, "(document.querySelector('#x'))") || !strings.Contains(sent, "MutationObserver") {
 		t.Errorf("wait script %s", sent)
 	}
