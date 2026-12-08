@@ -1,5 +1,6 @@
 [tools]
 go = "1.27.2"
+node = "24.23.0"
 
 [tasks.test]
 description = "vet and unit tests"
@@ -78,3 +79,13 @@ done
 description = "everything CI runs, plus the race detector and real Chrome"
 depends = ["lint", "test"]
 run = ["go test -count=1 -race ./...", "BF_CDP_TEST=1 go test -count=1 ./..."]
+
+[tasks.site]
+description = "the website (site/) at http://localhost:4321, rebuilt as you edit"
+dir = "site"
+run = ["npm ci", "npm run dev"]
+
+[tasks.site-check]
+description = "build the website into _site/ and check it: links, accessibility, layout, size, search"
+dir = "site"
+run = ["npm ci", "npm run build", "npm run check"]

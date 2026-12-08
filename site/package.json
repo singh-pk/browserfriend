@@ -1,0 +1,25 @@
+{
+  "name": "browserfriend-site",
+  "private": true,
+  "type": "module",
+  "description": "The browserfriend website and docs, built from the repository's Markdown.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "node check.mjs",
+    "deploy": "wrangler pages deploy ../_site --project-name browserfriend"
+  },
+  "dependencies": {
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "axe-core": "4.11.0",
+    "pagefind": "1.6.0",
+    "subset-font": "2.10.0",
+    "wrangler": "4.171.1"
+  }
+}

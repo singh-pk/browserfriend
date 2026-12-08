@@ -27,6 +27,8 @@
 
 ---
 
+## Getting started
+
 ### What is browserfriend?
 
 browserfriend is an open-source MCP server that gives AI agents a real Chrome browser to use. The agent can open pages, read them, click, type, fill in forms and upload files. It acts at a human pace in a normal, visible browser, and uses far fewer tokens than other browser MCP servers.
@@ -47,6 +49,8 @@ macOS, Linux and Windows, on x64 and arm64. It works with Chrome, Edge, Brave an
 
 Yes. browserfriend is open source under the Apache-2.0 license.
 
+## Compared with other tools
+
 ### How is it different from Playwright MCP and Chrome DevTools MCP?
 
 Both give the agent one tool per action, and the agent reads the page as a whole accessibility-tree snapshot. They drive the browser the way test automation does. browserfriend differs in three ways:
@@ -65,6 +69,8 @@ Yes, for agent-driven testing. Ask the agent to go through a flow as a user woul
 
 Yes, from any language. Write your project's functions as tools of an ordinary MCP server, and run browserfriend with `--config`. The agent then gets one tool under your project's name, holding the browser functions and yours together, so one program can call both. Go projects can also embed it in their own process. You can also drive the browser from your own code, through any MCP client. See [Embedding](embedding.md).
 
+## Detection and speed
+
 ### Will websites detect it as a bot?
 
 It's built not to look like one. It runs a normal, visible Chrome without automation flags, never turns on detectable DevTools features, and sends real, human-paced input. All 9 public bot-detection tests we run, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
@@ -82,6 +88,8 @@ Set `timing.pace` to `0`, or lower than `1`, in [settings](settings.md#pace), or
 ### Can it run headless, on a server or in CI?
 
 browserfriend runs a visible Chrome on purpose, because headless Chrome is easy for sites to detect. So it needs a desktop session. It's made for agents working alongside a person, not for unattended CI pipelines.
+
+## Privacy and safety
 
 ### Does it use my everyday Chrome profile?
 

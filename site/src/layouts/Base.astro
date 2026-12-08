@@ -1,0 +1,67 @@
+---
+// Every page's shell: the head (title, description, link-preview card, structured data, fonts, icons),
+// the nav, the page, the footer and search.
+//   path         the page's address, e.g. "/" or "/docs/usage"; null for the 404 page (not indexed)
+//   title        the <title>; description: the meta description and the link-preview text
+//   ld           JSON-LD for search and answer engines (an object or a list), or none
+//   current      the nav section to mark ("docs")
+//   serif, mono  preload the serif (for headlines) or the code font, when the page shows them at once
+import { Font } from "astro:assets";
+import "../styles/base.css";
+import Nav from "../components/Nav.astro";
+import Footer from "../components/Footer.astro";
+import Search from "../components/Search.astro";
+import Prerender from "../components/Prerender.astro";
+import Analytics from "../components/Analytics.astro";
+import favicon from "../../../assets/brand/logo.svg?url";
+import icon32 from "../../../assets/brand/icon-32.png?url";
+import touch from "../../../assets/brand/apple-touch-icon.png?url";
+import { SITE, mdPath } from "../lib/repo.mjs";
+
+const { path = null, title, description, ld, current, serif = false, mono = false } = Astro.props;
+const url = path && SITE + path;
+const card = path && `${SITE}/og/${path === "/" ? "home" : path.slice(1).replace(/\//g, "-")}.png`;
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{title}</title>
+{description && <meta name="description" content={description}>}
+<meta name="theme-color" content="#fbfaf7">
+<meta name="color-scheme" content="light">
+<Font cssVariable="--font-geist" preload />
+<Font cssVariable="--font-serif" preload={serif} />
+<Font cssVariable="--font-mono" preload={mono} />
+<link rel="icon" href={favicon} type="image/svg+xml">
+<link rel="icon" href={icon32} sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href={touch}>
+{path ? <>
+<link rel="canonical" href={url}>
+<link rel="alternate" type="text/markdown" href={mdPath(path)} title="This page in Markdown">
+<meta property="og:type" content={path === "/" ? "website" : "article"}>
+<meta property="og:url" content={url}>
+<meta property="og:site_name" content="browserfriend">
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
+<meta property="og:image" content={card}>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content={title}>
+<meta name="twitter:card" content="summary_large_image">
+{ld && <script type="application/ld+json" set:html={JSON.stringify(ld)} />}
+</> : <meta name="robots" content="noindex">}
+<slot name="head" />
+<Prerender />
+<Analytics />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<Nav current={current} />
+<slot />
+<Footer />
+<Search />
+<script>import "../scripts/site.js";</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+---
+// Chrome and Edge open the site's pages at once: a page is prerendered while the pointer rests on a link to
+// it (about 200 ms of hover, or on touch). Files such as *.md and *.json are left out.
+const RULES = { prerender: [{ where: { and: [{ href_matches: "/*" }, { not: { href_matches: "/*.*" } }] }, eagerness: "moderate" }] };
+---
+<script is:inline type="speculationrules" set:html={JSON.stringify(RULES)} />

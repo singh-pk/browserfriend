@@ -1,0 +1,13 @@
+---
+// The footer on every page: the project's links, the licence, the version, and what the site counts.
+import { ANALYTICS_TOKEN, REPO } from "../lib/repo.mjs";
+import { release } from "../lib/landing.mjs";
+const LINKS = [["/docs", "Docs"], ["/docs/faq", "FAQ"], ["/docs/security", "Security"], [`${REPO}/releases`, "Releases"], ["https://www.npmjs.com/package/browserfriend", "npm"], [`${REPO}/blob/main/CONTRIBUTING.md`, "Contributing"], [REPO, "GitHub"]];
+---
+<footer>
+  <div class="wrap foot">
+    <span>browserfriend {release} · open source under <a href={`${REPO}/blob/main/LICENSE`}>Apache-2.0</a></span>
+    <nav aria-label="Project">{LINKS.map(([href, name]) => <a href={href}>{name}</a>)}</nav>
+    <p class="privacy">{ANALYTICS_TOKEN ? "This site counts visits with Cloudflare Web Analytics, which sets no cookies and collects no personal data." : "This site sets no cookies and collects no personal data."}</p>
+  </div>
+</footer>

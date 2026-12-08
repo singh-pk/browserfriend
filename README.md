@@ -13,7 +13,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 [![npm](https://badgen.net/npm/v/browserfriend)](https://www.npmjs.com/package/browserfriend)
 [![License](https://badgen.net/badge/license/Apache-2.0/blue)](LICENSE)
 
-[Install](#install) · [Bot detection](#bot-detection) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
+[Website](https://browserfriend.pages.dev) · [Install](#install) · [Bot detection](#bot-detection) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
 
 </div>
 

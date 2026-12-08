@@ -1,0 +1,12 @@
+---
+// The search dialog, opened by the nav's Search button, ⌘K / Ctrl+K or "/". site.js fills it from the
+// Pagefind index (built over the docs after the site is built), loaded the first time it opens.
+---
+<dialog class="search" id="search" aria-label="Search the docs">
+  <form method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" name="q" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false">
+    <kbd>Esc</kbd>
+  </form>
+  <ol aria-live="polite"></ol>
+</dialog>

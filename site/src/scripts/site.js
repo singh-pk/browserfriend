@@ -1,0 +1,129 @@
+// The site's only script, on every page: the nav's frosted bar, copy buttons on code, search, the install
+// tabs on the home page, and the docs' "On this page" highlight. Everything works without it except search.
+
+// The nav turns frosted once the page has scrolled.
+const nav = document.querySelector(".nav");
+const stick = () => nav.classList.toggle("stuck", scrollY > 8);
+addEventListener("scroll", stick, { passive: true });
+stick();
+
+// A copy button on every code block.
+for (const pre of document.querySelectorAll("pre")) {
+  const button = Object.assign(document.createElement("button"), { type: "button", className: "copy", textContent: "Copy" });
+  button.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(pre.querySelector("code")?.innerText ?? pre.innerText);
+    button.textContent = "Copied";
+    button.classList.add("done");
+    setTimeout(() => { button.textContent = "Copy"; button.classList.remove("done"); }, 1600);
+  });
+  pre.append(button);
+}
+
+// A table wider than its column scrolls, so it can take keyboard focus to be scrolled.
+for (const box of document.querySelectorAll(".table")) {
+  if (box.scrollWidth > box.clientWidth) Object.assign(box, { tabIndex: 0, role: "region", ariaLabel: "Table, scrolls sideways" });
+}
+
+// "Copy page": the page's Markdown, from its .md address.
+for (const button of document.querySelectorAll("[data-copy-md]")) {
+  button.addEventListener("click", async () => {
+    const text = await (await fetch(button.dataset.copyMd)).text();
+    await navigator.clipboard.writeText(text);
+    const label = button.textContent;
+    button.textContent = "Copied";
+    setTimeout(() => { button.textContent = label; }, 1600);
+  });
+}
+
+// Tabs: [role=tablist] buttons with aria-controls; arrow keys move between them.
+for (const list of document.querySelectorAll("[role=tablist]")) {
+  const tabs = [...list.querySelectorAll("[role=tab]")];
+  const pick = tab => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    }
+  };
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => pick(tab));
+    tab.addEventListener("keydown", e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
+      pick(next);
+      next.focus();
+    });
+  }
+}
+
+// "On this page": marks the section being read.
+const toc = document.querySelector(".toc");
+if (toc) {
+  const links = new Map([...toc.querySelectorAll("a")].map(a => [a.hash.slice(1), a]));
+  const heads = [...links.keys()].map(id => document.getElementById(id)).filter(Boolean);
+  const mark = () => {
+    let current = heads[0];
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) current = h;
+    for (const [id, a] of links) a.toggleAttribute("aria-current", id === current?.id);
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+}
+
+// Search: Pagefind's index, loaded the first time the dialog opens.
+const dialog = document.getElementById("search");
+const input = dialog.querySelector("input");
+const results = dialog.querySelector("ol");
+let pagefind;
+
+async function open() {
+  if (!dialog.open) dialog.showModal();
+  input.select();
+  try {
+    pagefind ??= await import(/* @vite-ignore */ "/pagefind/pagefind.js");
+  } catch {
+    results.innerHTML = '<li class="empty">Search works on the built site (npm run build, then npm run preview).</li>';
+  }
+}
+
+const escape = s => s.replace(/[&<>"]/g, c => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
+let latest = 0;
+input.addEventListener("input", async () => {
+  if (!pagefind) return;
+  const query = input.value.trim(), ask = ++latest;
+  if (!query) { results.innerHTML = ""; return; }
+  const found = await pagefind.debouncedSearch(query, {}, 120);
+  if (!found || ask !== latest) return;
+  const hits = await Promise.all(found.results.slice(0, 8).map(r => r.data()));
+  if (ask !== latest) return;
+  results.innerHTML = hits.length
+    ? hits.flatMap(page => (page.sub_results?.length ? page.sub_results.slice(0, 2) : [page]).map(sub =>
+        `<li><a href="${escape(sub.url.replace(/\.html(?=#|$)/, ""))}"><b>${escape(page.meta.title)}${sub.title && sub.title !== page.meta.title ? ` · ${escape(sub.title)}` : ""}</b><span>${sub.excerpt}</span></a></li>`)).join("")
+    : `<li class="empty">Nothing found for “${escape(query)}”.</li>`;
+});
+
+// Up and down arrows move through the results; Enter follows the first.
+dialog.addEventListener("keydown", e => {
+  const items = [...results.querySelectorAll("a")];
+  if (!items.length) return;
+  const at = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const next = e.key === "ArrowDown" ? Math.min(at + 1, items.length - 1) : at - 1;
+    (next < 0 ? input : items[next]).focus();
+  } else if (e.key === "Enter" && document.activeElement === input) {
+    e.preventDefault();
+    location.href = items[0].href;
+  }
+});
+dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
+for (const b of document.querySelectorAll("[data-search]")) b.addEventListener("click", open);
+addEventListener("keydown", e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+  if (((e.metaKey || e.ctrlKey) && e.key === "k") || (e.key === "/" && !typing)) {
+    e.preventDefault();
+    open();
+  }
+});

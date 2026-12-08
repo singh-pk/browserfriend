@@ -1,0 +1,13 @@
+---
+// Every docs page, one per Markdown file in src/lib/repo.mjs (GROUPS). docs/README.md is /docs.
+import { getCollection, render } from "astro:content";
+import Doc from "../../layouts/Doc.astro";
+
+export async function getStaticPaths() {
+  const docs = await getCollection("docs");
+  return docs.map(entry => ({ params: { slug: entry.data.url.replace(/^\/docs\/?/, "") || undefined }, props: { entry } }));
+}
+const { entry } = Astro.props;
+const { headings } = await render(entry);
+---
+<Doc entry={entry} html={entry.rendered.html} headings={headings} />

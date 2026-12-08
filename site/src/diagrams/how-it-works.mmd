@@ -1,0 +1,6 @@
+flowchart LR
+    A[AI agent] -- "one bf program" --> S[browserfriend]
+    S -- "runs it in" --> W[sandboxed worker]
+    W -- "bf.* calls" --> S
+    S -- "DevTools protocol, 127.0.0.1" --> C[its own Chrome]
+    S -- "only what the program returns,<br>screened by the guard" --> A

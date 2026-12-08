@@ -1,0 +1,23 @@
+---
+// The page for any address the site doesn't have. Cloudflare Pages serves it at that address, so links
+// here are absolute.
+import Base from "../layouts/Base.astro";
+import pip from "../art/pip.svg?raw";
+---
+<Base title="Page not found · browserfriend" serif>
+  <main id="main" tabindex="-1" class="wrap lost">
+    <figure aria-hidden="true"><Fragment set:html={pip} /></figure>
+    <h1>Pip looked everywhere. <span class="serif">No page here.</span></h1>
+    <p>The address may have changed. Try the docs or search.</p>
+    <div class="ctas"><a class="btn" href="/docs">Go to the docs <span class="arr" aria-hidden="true">→</span></a><button class="btn quiet" type="button" data-search>Search</button></div>
+  </main>
+</Base>
+<style>
+  .lost { text-align: center; padding-top: 48px; }
+  .lost figure { width: min(280px, 70vw); margin: 0 auto; }
+  .lost :global(svg) { width: 100%; height: auto; }
+  .lost h1 { margin-top: 12px; font-size: clamp(2rem, 1.5rem + 2vw, 3rem); letter-spacing: -0.04em; line-height: 1.08; }
+  .lost h1 .serif { color: var(--accent-2); }
+  .lost p { margin-top: 14px; color: var(--ink2); font-size: 1.125rem; }
+  .lost .ctas { display: flex; gap: 12px; justify-content: center; margin-top: 26px; }
+</style>

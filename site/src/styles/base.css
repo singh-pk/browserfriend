@@ -1,0 +1,99 @@
+/* Every page: tokens, type, the nav, buttons, the footer and search. See DESIGN.md for the rules.
+   One ink for text and outlines; cobalt is the agent acting; berry only when the person is needed. */
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --well: #f2f1ec;
+  --ink: #121a33; --ink2: #4a5068; --ink3: #6b7088;
+  --line: rgba(18, 26, 51, .11); --line2: rgba(18, 26, 51, .2); --edge: #121a33;
+  --accent: #2f5fe0; --accent-hover: #3a68e6; --accent-2: #1f43b0; --accent-soft: #e6ecfd;
+  --you: #d6457a; --you-ink: #a3285a; --you-soft: #fce6ee;
+  --scene: #dfe6fb; --scene2: #ece4f8; --sun: #ffe3a8;
+  --tint: 18, 26, 51;
+  --display: var(--font-geist); --text: var(--font-geist); --mono: var(--font-mono); --serif: var(--font-serif);
+  --ease: cubic-bezier(.16, 1, .3, 1); --t1: 120ms; --t2: 200ms; --t3: 320ms;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-top: 84px; scrollbar-gutter: stable; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 1.0625rem/1.6 var(--text); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+main { flex: 1; }
+main:focus { outline: none; }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+::selection { background: var(--accent-soft); }
+h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 600; text-wrap: balance; }
+p { margin: 0; }
+code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
+.serif { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; z-index: 100; left: 12px; top: -64px; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: #fff; text-decoration: none; transition: top var(--t2); }
+.skip:focus { top: 12px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 20px; }
+@media (min-width: 43.75em) { .wrap { padding-inline: 32px; } }
+
+/* Buttons: ink-outlined pills with a pressed-down edge, like the drawings. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 999px; font: 500 0.9688rem var(--text); text-decoration: none; white-space: nowrap;
+  background: var(--accent); color: #fff; border: 1.5px solid var(--edge); box-shadow: 0 3px 0 var(--edge); transition: transform var(--t1) var(--ease), box-shadow var(--t1) var(--ease), background var(--t2); }
+.btn:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 4px 0 var(--edge); }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
+.btn .arr { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--ink); font-size: 0.8125rem; transition: transform var(--t2) var(--ease); }
+.btn:hover .arr { transform: translateX(2px); }
+.btn.quiet { background: var(--surface); color: var(--ink); }
+.btn.quiet:hover { background: var(--well); }
+.btn.sm { min-height: 38px; padding: 0 8px 0 16px; font-size: 0.875rem; }
+.btn.sm .arr { background: var(--surface); }
+
+/* Nav: the brand, the page links, search, GitHub and Install. Frosted once the page scrolls. */
+.brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font: 600 1.0625rem var(--display); letter-spacing: -0.02em; text-decoration: none; }
+.brand svg { width: 28px; height: 28px; flex: none; }
+.nav { position: sticky; top: 0; z-index: 50; transition: background var(--t3), box-shadow var(--t3); }
+.nav.stuck { background: color-mix(in oklab, var(--bg) 86%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); box-shadow: 0 1px 0 var(--line); }
+.nav .wrap { display: flex; align-items: center; gap: 16px; min-height: 68px; font-size: 0.9062rem; max-width: 1360px; }
+.nav .links { margin-left: auto; display: flex; gap: 2px; padding: 5px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line2); background: var(--surface); color: var(--ink2); }
+.nav .links a { text-decoration: none; padding: 5px 14px; border-radius: 999px; transition: background var(--t2), color var(--t2); }
+.nav .links a:hover, .nav .links a[aria-current] { color: var(--ink); background: var(--well); }
+.icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--ink2); text-decoration: none; transition: background var(--t2), color var(--t2); }
+.icon-btn:hover { background: var(--well); color: var(--ink); }
+.icon-btn svg { width: 20px; height: 20px; }
+.search-btn { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 14px; border-radius: 999px; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line2); background: var(--surface); }
+.search-btn:hover { color: var(--ink); }
+.search-btn svg { width: 16px; height: 16px; }
+.search-btn kbd { font-size: 0.75rem; padding: 2px 6px; border-radius: 6px; background: var(--well); color: var(--ink2); }
+@media (max-width: 62em) { .nav .links { display: none; } .search-btn { margin-left: auto; } }
+@media (max-width: 30em) { .search-btn span, .search-btn kbd { display: none; } .search-btn { padding: 0; width: 40px; justify-content: center; } .nav .btn .arr { display: none; } .nav .wrap { gap: 8px; } }
+
+/* Footer */
+footer { border-top: 1px solid var(--line); margin-top: 72px; }
+.foot { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: baseline; justify-content: space-between; padding-block: 28px 36px; font-size: 0.875rem; color: var(--ink2); }
+.foot nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.foot a { text-decoration: none; }
+.foot a:hover { color: var(--ink); text-decoration: underline; }
+.foot .privacy { flex-basis: 100%; color: var(--ink3); font-size: 0.8125rem; }
+
+/* Code blocks: Shiki colours them at build; site.js adds a copy button. */
+pre { position: relative; margin: 0; padding: 16px 18px; border-radius: 12px; background: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--line2); font-size: 0.875rem; line-height: 1.65; overflow-x: auto; tab-size: 2; }
+pre code { font-size: inherit; }
+.copy { position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 8px; font: 500 0.75rem var(--text); color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); opacity: 0; transition: opacity var(--t2); }
+pre:hover .copy, .copy:focus-visible, .copy.done { opacity: 1; }
+.copy.done { color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent); }
+@media (hover: none) { .copy { opacity: 1; } }
+
+/* Search: a dialog over the page, filled from the Pagefind index on first open. */
+.search { width: min(640px, calc(100vw - 24px)); max-height: min(70vh, 560px); margin: 12vh auto auto; padding: 0; border: 0; border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1.5px var(--edge), 0 30px 80px -30px rgba(var(--tint), .45); overflow: hidden; }
+.search::backdrop { background: rgba(var(--tint), .25); }
+.search form { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; font: 1.0625rem var(--text); color: var(--ink); background: none; }
+.search form svg { width: 18px; height: 18px; color: var(--ink3); flex: none; }
+.search kbd { font-size: 0.75rem; padding: 2px 6px; border-radius: 6px; background: var(--well); color: var(--ink2); }
+.search ol { list-style: none; margin: 0; padding: 8px; max-height: calc(min(70vh, 560px) - 60px); overflow-y: auto; }
+.search li a { display: block; padding: 10px 12px; border-radius: 10px; text-decoration: none; }
+.search li a:hover, .search li a:focus-visible, .search li a[aria-selected="true"] { background: var(--accent-soft); outline: none; }
+.search li b { display: block; font-weight: 600; }
+.search li span { display: block; font-size: 0.875rem; color: var(--ink2); }
+.search mark { background: none; color: var(--accent-2); font-weight: 600; }
+.search .empty { padding: 20px 16px; color: var(--ink2); font-size: 0.9375rem; }
+
+/* Words drawn in the pictures use the site's fonts (the SVGs name them plainly, for use elsewhere). */
+svg text { font-family: var(--text); }
+svg text[font-family*="Mono"] { font-family: var(--mono); }
