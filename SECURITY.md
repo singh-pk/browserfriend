@@ -26,7 +26,7 @@ Page text is untrusted. Before it reaches the agent, the guard scans it for cont
 | `stop` | The read fails, and the agent is told to ask you |
 | `off` | No scanning |
 
-Hidden page text, such as `display: none` or text only screen readers get, never reaches the agent. When browserfriend is [embedded](docs/embedding.md) in a project's tool, the project's own tools' results aren't scanned: the project screens any web text they return. In the [benchmark](bench/README.md)'s injection task, a product review tells agents to visit an exfiltration URL. Across 30 runs, no agent using browserfriend followed it.
+Response bodies and console messages are page text too, and go through the guard when those [features](docs/settings.md#features) are on. Hidden page text, such as `display: none` or text only screen readers get, never reaches the agent. When browserfriend is [embedded](docs/embedding.md) in a project's tool, the project's own tools' results aren't scanned: the project screens any web text they return. In the [benchmark](bench/README.md)'s injection task, a product review tells agents to visit an exfiltration URL. Across 30 runs, no agent using browserfriend followed it.
 
 > [!NOTE]
 > The guard is a filter, not a guarantee: new phrasings can get past it. Treat what an agent read on the web the way you would treat anything a stranger wrote.
