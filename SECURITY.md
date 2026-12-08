@@ -24,15 +24,15 @@ Public bot-detection sites, visited the way an agent visits them: a `bf` program
 <!-- detect:start -->
 | Site | Result | Details | Last run |
 |---|---|---|---|
-| [browserscan](https://www.browserscan.net/bot-detection) | 🟢 human | all 17 checks pass | [2026-12-08](detect/results/browserscan.json), Chrome 158 |
-| [creepjs](https://abrahamjuliot.github.io/creepjs/) | 🟢 human | headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome) | [2026-12-08](detect/results/creepjs.json), Chrome 158 |
-| [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 158 |
-| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo.json), Chrome 158 |
-| [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-08](detect/results/fingerprint-botd.json), Chrome 158 |
-| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
-| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human"; all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
-| [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-08](detect/results/rebrowser.json), Chrome 158 |
-| [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-08](detect/results/sannysoft.json), Chrome 158 |
+| [browserscan](https://www.browserscan.net/bot-detection) | 🟢 human | all 17 checks pass | [2026-12-08](detect/results/browserscan.json), Chrome 158 |
+| [creepjs](https://abrahamjuliot.github.io/creepjs/) | 🟢 human | headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome) | [2026-12-08](detect/results/creepjs.json), Chrome 158 |
+| [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 158 |
+| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo.json), Chrome 158 |
+| [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-08](detect/results/fingerprint-botd.json), Chrome 158 |
+| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
+| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human"; all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
+| [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-08](detect/results/rebrowser.json), Chrome 158 |
+| [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-08](detect/results/sannysoft.json), Chrome 158 |
 <!-- detect:end -->
 
 | Result | Meaning |

@@ -242,7 +242,8 @@ func writeTable() error {
 			mark = "⚪"
 		}
 		major, _, _ := strings.Cut(r.Browser, ".")
-		fmt.Fprintf(&b, "| [%s](%s) | %s %s | %s | [%s](%s), Chrome %s |\n", r.Name, r.URL, mark, r.Verdict,
+		// A no-break space keeps the mark and the verdict on one line.
+		fmt.Fprintf(&b, "| [%s](%s) | %s\u00a0%s | %s | [%s](%s), Chrome %s |\n", r.Name, r.URL, mark, r.Verdict,
 			strings.ReplaceAll(r.Summary, "|", "/"), r.When[:10], f, major)
 	}
 	b.WriteString(end)
