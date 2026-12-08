@@ -26,3 +26,14 @@
 {"browser":"158.0.8127.108","browserfriend":"v0.1.1-18-ge723f72-dirty","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-08T14:51:34+05:30"}
 {"browser":"158.0.8127.108","browserfriend":"v0.1.1-18-ge723f72-dirty","name":"incolumitas","summary":"35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-08T14:51:47+05:30"}
 {"browser":"158.0.8127.108","browserfriend":"v0.1.1-18-ge723f72-dirty","name":"pixelscan","summary":"\"You're Definitely a Human\"; all 97 checks pass","verdict":"human","when":"2026-12-08T14:52:13+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"rebrowser","summary":"all 20 checks pass","verdict":"human","when":"2026-12-08T14:58:26+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"sannysoft","summary":"unreadable program result","verdict":"unknown","when":"2026-12-08T14:58:41+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"creepjs","summary":"headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome)","verdict":"human","when":"2026-12-08T14:58:54+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"browserscan","summary":"all 17 checks pass","verdict":"human","when":"2026-12-08T14:59:10+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"deviceandbrowserinfo","summary":"all 22 checks pass","verdict":"human","when":"2026-12-08T14:59:26+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"deviceandbrowserinfo-behaviour","summary":"all 26 checks pass","verdict":"human","when":"2026-12-08T14:59:40+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-08T15:00:03+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"incolumitas","summary":"unreadable program result","verdict":"unknown","when":"2026-12-08T15:00:15+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"pixelscan","summary":"\"You're Definitely a Human\"; all 97 checks pass","verdict":"human","when":"2026-12-08T15:00:44+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"sannysoft","summary":"all 24 checks pass","verdict":"human","when":"2026-12-08T15:01:31+05:30"}
+{"browser":"158.0.8127.108","browserfriend":"v0.1.1-19-g4b30836-dirty","name":"incolumitas","summary":"35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-08T15:01:44+05:30"}

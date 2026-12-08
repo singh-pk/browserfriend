@@ -51,7 +51,7 @@ func TestProbePort(t *testing.T) {
 	}
 
 	fake := newFakeBrowser(t)
-	recordSession(config, fake.webSocket, false)
+	recordSession(config, record{webSocket: fake.webSocket})
 
 	if state := probePort(fake.config(config)); !state.Owned || state.webSocket != fake.webSocket || decidePort(state) != reuse {
 		t.Errorf("own browser: %+v", state)

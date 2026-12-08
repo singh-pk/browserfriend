@@ -68,6 +68,8 @@ type Session struct {
 	nextLoad        map[string]time.Time // per site, the earliest next page load
 	captchaSites    map[string]bool      // sites that showed a captcha
 	notes           []any                // notes for the next result
+	consoleRead     int64                // where in the browser's console log console() reads from next
+	consoleNoted    int64                // where the note of uncaught errors reads from next
 	imported        []*mcp.ClientSession // the project servers whose tools Import added
 }
 
@@ -109,6 +111,10 @@ func (s *Session) AddTo(tool *mcptool.Tool) {
 
 	if s.sessionSettings.Features.Network {
 		s.addNetwork(tool)
+	}
+
+	if s.sessionSettings.Features.Console {
+		s.addConsole(tool)
 	}
 }
 
@@ -165,12 +171,13 @@ func (s *Session) Close() {
 
 func (s *Session) browserConfig() browser.Config {
 	s.mutex.Lock()
-	browserSettings := s.sessionSettings.Browser
+	browserSettings, features := s.sessionSettings.Browser, s.sessionSettings.Features
 	s.mutex.Unlock()
 
 	return browser.Config{
 		ProfileDir:  filepath.Join(s.options.Home, "profile"),
 		SessionFile: filepath.Join(s.options.Home, "browser-session"), Port: browserSettings.Port, Browser: browserSettings.Kind, Executable: browserSettings.Executable,
+		Console: features.Console,
 		SavePort: func(port int) error {
 			s.mutex.Lock()
 			s.sessionSettings.Browser.Port = port
@@ -222,10 +229,14 @@ func (s *Session) browser(ctx context.Context) (*cdp.Browser, error) {
 		return connection, nil
 	}
 
-	webSocketURL, err := browser.Ensure(s.browserConfig())
+	config := s.browserConfig()
+
+	webSocketURL, err := browser.Ensure(config)
 	if err != nil {
 		return nil, err
 	}
+
+	_, consoleEnd, _ := browser.Console(config, -1) // the session reads what pages print from now on
 
 	connection, err = cdp.Connect(ctx, webSocketURL, s.registry)
 	if err != nil {
@@ -242,6 +253,7 @@ func (s *Session) browser(ctx context.Context) (*cdp.Browser, error) {
 	}
 
 	s.connection, s.attached = connection, map[string]*cdp.Tab{}
+	s.consoleRead, s.consoleNoted = consoleEnd, consoleEnd
 
 	return connection, nil
 }
@@ -310,8 +322,20 @@ func (s *Session) note(format string, args ...any) {
 }
 
 func (s *Session) events() []any {
+	config := s.browserConfig()
+
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
+	if config.Console && s.connection != nil {
+		if messages, next, err := browser.Console(config, s.consoleNoted); err == nil {
+			s.consoleNoted = next
+
+			if uncaught := uncaughtErrors(messages); uncaught > 0 {
+				s.notes = append(s.notes, fmt.Sprintf("console: uncaught errors: %d (console() lists them)", uncaught))
+			}
+		}
+	}
 
 	for id, tab := range s.attached {
 		if failed := tab.Failed(); failed > 0 {
