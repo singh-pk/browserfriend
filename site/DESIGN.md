@@ -11,7 +11,7 @@ The site shares its approach with its siblings, Interview Magnet and Snowfence: 
 | `--bg`, `--surface`, `--well` | `#fffcf7`, `#ffffff`, `#f7f4ed` | Cream paper, white cards, insets |
 | `--accent` | `#2338b8` (ultramarine) | The agent acting: the main button, ticks, bars, Pip's scarf |
 | `--accent-2` | `#1c2d94` | Ultramarine text: links, browserfriend's own column |
-| `--accent-edge` | `#0b1252` | The edge and pressed shadow of an ultramarine button or tile, so it reads as one colour |
+| `--accent-edge` | `#18268c` | The 4 px lip under an ultramarine button and the logo tile's edge: blue, never black |
 | `--you` | `#c2416b` (berry) | Only where the person is needed: "your turn", important callouts |
 | `--scene` | `#e5e8f7` | The faded ultramarine behind drawings |
 | `--line`, `--line2` | ink at 10% and 17% | Dividers inside a card; the edge of a card or control |
@@ -22,6 +22,8 @@ How colour is used, as on Interview Magnet:
 - The accent is deep and used in small doses. The italic words in headlines are ink, not accent.
 - Hovers go to the paper well with an ink edge, never to a tinted fill. Only the main button changes colour.
 - Drawings sit on the faded accent; step 5 ("your turn") on faded berry.
+
+Buttons: the main one is ultramarine with no outline, a 4 px `--accent-edge` lip, a faint top highlight and a soft ultramarine shadow. The white one has the same shape, its outline and lip in ink at about 30%. Both rise on hover and sink when pressed.
 
 Light theme only. Text meets WCAG AA; `npm run check` runs axe on every page.
 
