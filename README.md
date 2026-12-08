@@ -13,18 +13,36 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 [![npm](https://badgen.net/npm/v/browserfriend)](https://www.npmjs.com/package/browserfriend)
 [![License](https://badgen.net/badge/license/Apache-2.0/blue)](LICENSE)
 
-[Install](#install) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
+[Install](#install) · [Bot detection](#bot-detection) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
 
 </div>
 
 ## Why browserfriend
 
 - 🧑 **Acts like a person.** Clicks, typing and scrolling are real input events at a human pace, with curved mouse paths and natural typing rhythm.
-- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags, which never turns on the DevTools features pages can detect. All 9 public bot-detection tests say human ([results](SECURITY.md#bot-detection)).
+- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags, which never turns on the DevTools features pages can detect. All 9 public bot-detection tests say human ([results](#bot-detection)).
 - 🪙 **Few tokens.** One tool: the agent sends a short JavaScript program and gets back only what it asked for. **4.5× fewer tokens than Playwright MCP, 6.7× fewer than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
 - 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
 - 🛡️ **Guards against prompt injection.** Page text aimed at AI agents ("ignore previous instructions…") is cut before the agent reads it.
 - 📦 **Sandboxed programs.** The agent's code runs in a separate, limited process with no file or network access, and with limits on time, calls and memory.
+
+## Bot detection
+
+Every public bot-detection test we run says human. Each site is opened by an agent, in a visible Chrome at the default pace ([how it's tested and why it passes](docs/bot-detection.md)):
+
+<!-- detect:start -->
+| Site | Result | Details | Last run |
+|---|---|---|---|
+| [browserscan](https://www.browserscan.net/bot-detection) | 🟢 human | all 17 checks pass | [2026-12-08](detect/results/browserscan.json), Chrome 158 |
+| [creepjs](https://abrahamjuliot.github.io/creepjs/) | 🟢 human | headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome) | [2026-12-08](detect/results/creepjs.json), Chrome 158 |
+| [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 158 |
+| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo.json), Chrome 158 |
+| [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-08](detect/results/fingerprint-botd.json), Chrome 158 |
+| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
+| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human"; all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
+| [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-08](detect/results/rebrowser.json), Chrome 158 |
+| [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-08](detect/results/sannysoft.json), Chrome 158 |
+<!-- detect:end -->
 
 ## Use cases
 
@@ -85,9 +103,10 @@ The same 10 browser tasks, 3 runs each, by a Claude Sonnet agent ([full results]
 | [Usage](docs/usage.md) | The `bf` tool, its functions, example programs, what a snapshot looks like |
 | [Settings](docs/settings.md) | Pace, timing, per-site gaps, the guard, program limits |
 | [How it works](docs/how-it-works.md) | Why it looks human, and why it needs few tokens |
+| [Bot detection](docs/bot-detection.md) | How the sites are tested, why it passes, how to rerun it |
 | [Comparison](docs/comparison.md) | The benchmark against Playwright MCP and Chrome DevTools MCP |
 | [FAQ](docs/faq.md) | Common questions |
-| [Security](SECURITY.md) | Bot-detection results, prompt injection, reporting a vulnerability |
+| [Security](SECURITY.md) | Prompt injection, what isn't hidden, reporting a vulnerability |
 
 ## Contributing
 

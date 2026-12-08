@@ -6,11 +6,12 @@ Install in any MCP client: `{"mcpServers": {"browserfriend": {"command": "npx", 
 
 ## Docs
 
-- [README](https://github.com/singh-pk/browserfriend/blob/main/README.md): what it is, use cases, install, comparison
+- [README](https://github.com/singh-pk/browserfriend/blob/main/README.md): what it is, bot-detection results, use cases, install, comparison
 - [Install](https://github.com/singh-pk/browserfriend/blob/main/docs/install.md): plugins, npm, Go, updating, verification of the downloaded binary
 - [Usage](https://github.com/singh-pk/browserfriend/blob/main/docs/usage.md): the single `bf` tool, its functions, snapshot format, example programs
 - [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): pace, timing, per-site gaps, prompt-injection guard, program limits
 - [How it works](https://github.com/singh-pk/browserfriend/blob/main/docs/how-it-works.md): why it looks human and why it uses few tokens
+- [Bot detection](https://github.com/singh-pk/browserfriend/blob/main/docs/bot-detection.md): results against 9 public bot-detection sites, how they're tested, why it passes
 - [Comparison](https://github.com/singh-pk/browserfriend/blob/main/docs/comparison.md): benchmark against Playwright MCP and Chrome DevTools MCP
 - [FAQ](https://github.com/singh-pk/browserfriend/blob/main/docs/faq.md): common questions
-- [Security](https://github.com/singh-pk/browserfriend/blob/main/SECURITY.md): bot-detection results, prompt injection
+- [Security](https://github.com/singh-pk/browserfriend/blob/main/SECURITY.md): prompt injection, reporting a vulnerability

@@ -3,7 +3,7 @@
 // opens the page, scrolls like a person, waits, and returns what the site shows. The browser is a
 // visible Chrome on a fresh profile at the default pace. Only the extracted verdicts are saved, never
 // page text (detector pages show the visitor's IP address): results/<site>.json, a line per result
-// in results/history.jsonl, and the table in SECURITY.md.
+// in results/history.jsonl, and the table in the README.
 //
 //	mise run detect                       # every site
 //	mise run detect -- -only creepjs,pixelscan
@@ -225,9 +225,9 @@ func save(r Result) {
 	}
 }
 
-// writeTable puts the latest result of every site into SECURITY.md, between its detect markers.
+// writeTable puts the latest result of every site into the README, between its detect markers.
 func writeTable() error {
-	const doc, start, end = "SECURITY.md", "<!-- detect:start -->", "<!-- detect:end -->"
+	const doc, start, end = "README.md", "<!-- detect:start -->", "<!-- detect:end -->"
 	var b strings.Builder
 	b.WriteString(start + "\n| Site | Result | Details | Last run |\n|---|---|---|---|\n")
 	files, _ := filepath.Glob(filepath.Join(results, "*.json"))

@@ -56,7 +56,7 @@ mise install
 | `plugin` | The Claude Code and Codex plugins, and the launcher, which is also the npm package's command |
 | `docs` | User documentation |
 | `bench` | Benchmarks against other browser MCP servers ([results](bench/README.md)) |
-| `detect` | The bot-detection run (`mise run detect`), with results in [SECURITY.md](SECURITY.md#bot-detection) |
+| `detect` | The bot-detection run (`mise run detect`), with results in the [README](README.md#bot-detection) |
 
 Packages outside `internal/` can be imported by other projects, so keep their exported API small and documented. Their reference docs are on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browserfriend).
 

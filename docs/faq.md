@@ -62,7 +62,7 @@ Yes, for agent-driven testing. Ask the agent to go through a flow as a user woul
 
 ### Will websites detect it as a bot?
 
-It's built not to look like one. It runs a normal, visible Chrome without automation flags, never turns on detectable DevTools features, and sends real, human-paced input. All 9 public bot-detection tests we run, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. [Results and how to rerun them](../SECURITY.md#bot-detection).
+It's built not to look like one. It runs a normal, visible Chrome without automation flags, never turns on detectable DevTools features, and sends real, human-paced input. All 9 public bot-detection tests we run, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
 
 Detection is an arms race, so no tool can promise never to be flagged. Your IP address and network are not hidden.
 
