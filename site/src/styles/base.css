@@ -153,3 +153,4 @@ pre:hover .copy, .copy:focus-visible, .copy.done { opacity: 1; transform: none; 
 /* Words drawn in the pictures use the site's fonts (the SVGs name them plainly, for use elsewhere). */
 svg text { font-family: var(--text); }
 svg text[font-family*="Mono"] { font-family: var(--mono); }
+.nowrap { white-space: nowrap; }

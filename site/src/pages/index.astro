@@ -11,6 +11,8 @@ import { clients, compare, compareIntro, detect, firstAsk, humans, inline, lastR
 
 const story = import.meta.glob("../art/story-*.svg", { query: "?raw", import: "default", eager: true });
 const fewer = (tokens[1].k / tokens[0].k).toFixed(1);
+// The biggest saving, against Chrome DevTools MCP, as the README states it (worked out there from unrounded results).
+const fewerMost = tagline[0].match(/([\d.]+)× fewer than (Chrome DevTools MCP)/) ?? (() => { throw new Error("README.md: tagline has no '× fewer than Chrome DevTools MCP'"); })();
 const STORY = [
   ["Your agent asks", "You ask Claude Code, Codex or Cursor for something. Your agent hands the job to Pip, browserfriend's mouse."],
   ["Opens its own browser", "A separate Chrome profile, apart from yours. Sign in once and Pip stays signed in."],
@@ -47,7 +49,7 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
   <div class="wrap">
     <a class="eyebrow" href={`${REPO}/releases`}><span class="ver">{release}</span>Open-source browser MCP server<span class="arr" aria-hidden="true">→</span></a>
     <h1>Give your agent a browser it uses <span class="serif">like a person.</span></h1>
-    <p class="lede">A real Chrome at a human pace, hard for sites to tell from a person.<br />And {fewer}× fewer tokens than {tokens[1].name}.</p>
+    <p class="lede">A real Chrome at a human pace, hard for sites to tell from a person.<br />And {fewerMost[1]}× fewer tokens than <span class="nowrap">{fewerMost[2]}</span>.</p>
     <div class="ctas">
       <a class="btn" href="#install">Install <span class="arr" aria-hidden="true">→</span></a>
       <a class="btn quiet" href="/docs">Read the docs</a>
