@@ -9,6 +9,7 @@ Thanks for helping make browserfriend better. All contributions are welcome: bug
 - [Writing tests](#writing-tests)
 - [Pull requests](#pull-requests)
 - [Releases](#releases)
+- [Repository settings](#repository-settings)
 
 ## Ways to help
 
@@ -86,13 +87,23 @@ If your change could affect token use or bot detection, run the benchmark (`go r
 
 ## Releases
 
-Maintainers run the release workflow with a version:
+Every change, a release included, lands on `main` through a pull request.
 
-```sh
-gh workflow run release.yml -f version=0.2.0
-```
+1. On a branch, pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, and sets the version in `package.json` and both plugins.
+2. Open a pull request with those files and merge it.
+3. Publish: `gh workflow run release.yml`. It rebuilds the binaries; builds are reproducible, so if any hash differs from what was merged, it stops. Then it tags the release, publishes it on GitHub, and publishes to npm through trusted publishing, so no token is stored.
 
-It tests and builds every platform, pins each binary's SHA-256 in `plugin/release.json`, and bumps the plugin and npm versions. Then it tags and publishes the GitHub release, and publishes to npm through trusted publishing, so no token is stored. Plugin users get the new version on their next update, and npx users on their next start.
+Plugin users get the new version on their next update, and npx users on their next start.
+
+## Repository settings
+
+The rulesets and repository settings live in `.github/` (`rulesets/*.json`, `repository.json`, `CODEOWNERS`). A maintainer applies them with `mise run github`.
+
+| Rule | Applies to |
+|---|---|
+| Changes land through a pull request, squash-merged, with lint and the tests on Linux, macOS and Windows passing | Everyone |
+| A maintainer (code owner) approves; new commits dismiss earlier approvals; review conversations are resolved | Contributors. Maintainers may merge their own pull requests. |
+| No force-pushes, no deletion of `main`; release tags can't be moved or deleted | Everyone |
 
 ---
 
