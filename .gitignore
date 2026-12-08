@@ -7,3 +7,4 @@
 /_site/
 site/node_modules/
 site/.astro/
+/detect/detect
