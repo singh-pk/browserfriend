@@ -8,6 +8,7 @@
 | [Usage](usage.md) | See what the agent sends and gets back: the `bf` tool, functions, snapshots, example programs |
 | [Settings](settings.md) | Change the pace, per-site gaps, the prompt-injection guard and program limits |
 | [How it works](how-it-works.md) | Understand why it looks human and why it uses few tokens |
+| [Bot detection](bot-detection.md) | See how it's tested against 9 bot-detection sites, and why it passes |
 | [Comparison](comparison.md) | Compare it with Playwright MCP and Chrome DevTools MCP on the same tasks |
 | [FAQ](faq.md) | Find quick answers to common questions |
 
@@ -15,6 +16,6 @@ Also in the repository:
 
 | File | What's in it |
 |---|---|
-| [SECURITY.md](../SECURITY.md) | Bot-detection results, prompt injection, reporting a vulnerability |
+| [SECURITY.md](../SECURITY.md) | Prompt injection, what isn't hidden, reporting a vulnerability |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | Developing browserfriend: setup, layout, tests, releases |
 | [bench/README.md](../bench/README.md) | The full benchmark method and numbers |

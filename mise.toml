@@ -28,7 +28,7 @@ done
 '''
 
 [tasks.detect]
-description = "bot-detection sites in a visible Chrome; results to detect/results and SECURITY.md"
+description = "bot-detection sites in a visible Chrome; results to detect/results and the README"
 run = "go run ./detect"
 
 [tasks.release-files]
