@@ -2,14 +2,16 @@ package browsertest
 
 import (
 	"context"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/singh-pk/browserfriend/cdp"
 )
 
-// A throwaway test browser lists the tab it opened, and FakeBrowser writes a stand-in executable. Run with
-// BF_CDP_TEST=1.
+// A throwaway test browser lists the tab it opened, EvalIn acts in that tab, and FakeBrowser writes a
+// stand-in executable that passes its flags on. Run with BF_CDP_TEST=1.
 func TestThrowawayInChrome(t *testing.T) {
 	t.Parallel()
 	Require(t)
@@ -35,7 +37,17 @@ func TestThrowawayInChrome(t *testing.T) {
 		t.Fatalf("pages %v %v", pages, err)
 	}
 
-	if executable := FakeBrowser(t); executable == "" {
-		t.Error("no stand-in executable")
+	if err := EvalIn(webSocket, string(tab.TargetID), `document.title = "acted"`); err != nil {
+		t.Fatal(err)
+	}
+
+	var title string
+	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "acted" {
+		t.Errorf("title after EvalIn %q, %v", title, err)
+	}
+
+	script, err := os.ReadFile(FakeBrowser(t, "--host-resolver-rules=MAP it's.test 127.0.0.1:1"))
+	if err != nil || !strings.Contains(string(script), ` --headless=new '--host-resolver-rules=MAP it'\''s.test 127.0.0.1:1' "$@"`) {
+		t.Errorf("stand-in script %q, %v", script, err)
 	}
 }
