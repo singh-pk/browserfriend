@@ -4,7 +4,7 @@ Two questions: which page format costs the fewest tokens (stage A), and how brow
 
 ## Stage A: page formats
 
-`go run ./bench/snapshot $(cat bench/pages.txt)` renders every candidate format for 12 public pages (shop, news, Wikipedia, MDN, GitHub, forms, search…). `python3 bench/count/count.py bench/out/*/*.txt` counts each file: one Haiku run per file with no tools, minus an empty run.
+`go run ./bench/snapshot $(cat bench/pages.txt)` renders every candidate format for 12 public pages (shop, news, Wikipedia, MDN, GitHub, forms, search…). `go run ./bench/count bench/out/*/*.txt` counts each file: one Haiku run per file with no tools, minus an empty run.
 
 Total tokens over the 12 pages:
 
