@@ -3,14 +3,14 @@
 package browser
 
 import (
-	"errors"
+	"fmt"
 	"os"
 )
 
 // stopProcess is never called on Windows (holder never reports ourHolder there: Chrome keeps no
 // SingletonLock naming its process).
-func stopProcess(config Config, _ int) error {
-	return errors.New(config.title() + " does not answer: quit it and try again")
+func stopProcess(Config, int) error {
+	return fmt.Errorf("%s does not answer: quit it and try again", browserTitle)
 }
 
 // kill ends the process pid at once.

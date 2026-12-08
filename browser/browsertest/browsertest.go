@@ -4,18 +4,13 @@
 package browsertest
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/singh-pk/browserfriend/browser"
-	"github.com/singh-pk/browserfriend/cdp"
-	"github.com/singh-pk/browserfriend/internal/proc/proctest"
 )
 
 // Require skips the test unless BF_CDP_TEST=1: it drives a real Chrome.
@@ -44,32 +39,18 @@ func Chrome(t testing.TB) string {
 	return executable
 }
 
-// Throwaway starts Chrome the way package browser does (browser.LaunchArgs, so background tabs are not
-// throttled), headless, on port 0 and with a temporary profile, for tests that need only a browser to
-// drive. It returns the debugging websocket. Chrome and its helpers are killed when the test ends, and
-// the cleanup waits until they are gone; the test is skipped when no Chrome is installed.
+// Throwaway starts a throwaway headless Chrome (browser.Headless) for tests that need only a browser to
+// drive, and returns its debugging websocket. It is closed when the test ends, and the cleanup waits
+// until it and its helpers are gone; the test is skipped when no Chrome is installed.
 func Throwaway(t testing.TB) string {
 	t.Helper()
 
-	executable := Chrome(t)
-	profile := t.TempDir()
-	// Port 0: Chrome picks a free port and says which on stderr.
-	args := append(browser.LaunchArgs(browser.Config{ProfileDir: profile}), "--headless=new", "--window-size=1200,800")
-	command := exec.Command(executable, append(args, "about:blank")...)
-
-	stderr, err := command.StderrPipe()
+	webSocket, stop, err := browser.Headless(Chrome(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := proctest.Start(t, command, profile); err != nil {
-		t.Fatal(err)
-	}
-
-	webSocket, ok := <-browser.ReadDevToolsURL(stderr)
-	if !ok {
-		t.Fatal("Chrome exited before its debugging port opened")
-	}
+	t.Cleanup(stop)
 
 	return webSocket
 }
@@ -93,31 +74,4 @@ func FakeBrowser(t testing.TB) string {
 	}
 
 	return path
-}
-
-// Pages lists the page tabs of the browser at webSocket (id -> URL).
-func Pages(webSocket string) (map[string]string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-
-	connection, err := cdp.Connect(ctx, webSocket, &cdp.Tabs{})
-	if err != nil {
-		return nil, err
-	}
-	defer connection.Close()
-
-	targets, err := connection.Targets(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	pages := map[string]string{}
-
-	for _, target := range targets {
-		if target.Type == "page" {
-			pages[string(target.ID)] = target.URL
-		}
-	}
-
-	return pages, nil
 }

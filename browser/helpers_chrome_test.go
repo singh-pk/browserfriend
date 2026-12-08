@@ -60,7 +60,6 @@ func testSession(t *testing.T, port int) (*session, string) {
 	home := t.TempDir()
 	settings := &session{port: port}
 	settings.base = browser.Config{
-		Name:        "the test browser",
 		ProfileDir:  filepath.Join(home, "chrome-profile"),
 		SessionFile: filepath.Join(home, "browser-session"),
 		Executable:  browsertest.FakeBrowser(t),

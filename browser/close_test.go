@@ -1,7 +1,6 @@
 package browser
 
 import (
-	"errors"
 	"os"
 	"runtime"
 	"strconv"
@@ -21,7 +20,7 @@ func TestClose(t *testing.T) {
 		t.Fatalf("closed a browser it did not open: %v", err)
 	}
 
-	if !IsRunning(config).Running {
+	if WebSocketURL(config) == "" {
 		t.Fatal("the other browser stopped")
 	}
 
@@ -31,7 +30,7 @@ func TestClose(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !fake.called("Browser.close") || IsRunning(config).Running {
+	if !fake.called("Browser.close") || WebSocketURL(config) != "" {
 		t.Fatal("own browser not closed")
 	}
 
@@ -40,23 +39,15 @@ func TestClose(t *testing.T) {
 	}
 }
 
-// Close refuses a browser on the port that the session never recorded, with a message for the person,
-// and one that names no debugging address.
+// Close refuses a browser on the port that the session never recorded, with a message for the person.
 func TestCloseRefusesAnother(t *testing.T) {
 	t.Parallel()
 
 	fake := newFakeBrowser(t)
 
 	config := fake.config(temporaryConfig(t))
-	if err := Close(config); err == nil || !strings.HasPrefix(err.Error(), "the browser on "+URL(config)+" is not the test browser") || fake.closed.Load() {
+	if err := Close(config); err == nil || !strings.HasPrefix(err.Error(), "the browser on http://127.0.0.1:"+strconv.Itoa(config.Port)+" is not the browserfriend browser") || fake.closed.Load() {
 		t.Errorf("close of another browser: %v", err)
-	}
-
-	recordSession(config, fake.webSocket)
-	fake.set(func() { fake.webSocket = "" })
-
-	if err := Close(config); err == nil || !strings.Contains(err.Error(), "is not the test browser") || fake.called("Browser.close") {
-		t.Errorf("close of a browser with no debugging address: %v", err)
 	}
 }
 
@@ -83,7 +74,7 @@ func TestCloseIncompleteConfig(t *testing.T) {
 	recordSession(config, fake.webSocket)
 	config.SessionFile = "browser-session"
 
-	if err := Close(config); !errors.Is(err, ErrBadConfig) || len(fake.methodsCalled()) != 0 {
+	if err := Close(config); !incomplete(err) || len(fake.methodsCalled()) != 0 {
 		t.Errorf("close: %v, calls %v", err, fake.methodsCalled())
 	}
 }
@@ -162,7 +153,7 @@ func TestCloseEndsOneThatWillNotClose(t *testing.T) {
 		config := fake.config(temporaryConfig(t))
 		recordSession(config, fake.webSocket)
 
-		if err := Close(config); err == nil || err.Error() != "the test browser did not close: close its window and try again" {
+		if err := Close(config); err == nil || err.Error() != "the browserfriend browser did not close: close its window and try again" {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -237,7 +228,7 @@ func TestCloseRefusesAnUncheckableHolder(t *testing.T) {
 func TestCloseWithAProfileLock(t *testing.T) {
 	t.Parallel()
 
-	const refused = "the test browser does not answer: quit it and try again"
+	const refused = "the browserfriend browser does not answer: quit it and try again"
 
 	for _, test := range []struct {
 		name   string

@@ -2,13 +2,14 @@ package browsertest
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/singh-pk/browserfriend/cdp"
 )
 
-// A throwaway test browser lists its tabs, and FakeBrowser writes a stand-in executable. Run with
+// A throwaway test browser lists the tab it opened, and FakeBrowser writes a stand-in executable. Run with
 // BF_CDP_TEST=1.
 func TestThrowawayInChrome(t *testing.T) {
 	t.Parallel()
@@ -30,9 +31,9 @@ func TestThrowawayInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pages, err := Pages(webSocket)
-	if _, ok := pages[string(tab.TargetID)]; err != nil || !ok {
-		t.Fatalf("pages %v %v", pages, err)
+	targets, err := connection.Targets(ctx)
+	if err != nil || !slices.ContainsFunc(targets, func(target cdp.Target) bool { return target.ID == tab.TargetID }) {
+		t.Fatalf("targets %v %v", targets, err)
 	}
 
 	if executable := FakeBrowser(t); executable == "" {

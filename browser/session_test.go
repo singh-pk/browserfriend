@@ -1,44 +1,40 @@
 package browser
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-// An empty address is never recorded, and the record is not written into a folder EnsureDir refuses
-// to make (its data was deleted).
+// The record is written in a private folder of its own making, and not where no folder can be made.
 func TestRecordSession(t *testing.T) {
 	t.Parallel()
 
 	config := temporaryConfig(t)
-	if err := recordSession(config, ""); err != nil || exists(config.SessionFile) {
-		t.Errorf("an empty debugging address was recorded: %v", err)
-	}
+	config.SessionFile = filepath.Join(filepath.Dir(config.SessionFile), "sessions", "a", "browser-session")
 
 	const webSocket = "ws://127.0.0.1:9333/devtools/browser/x"
 	if err := recordSession(config, webSocket); err != nil || readSession(config) != webSocket {
 		t.Errorf("recorded %q: %v", readSession(config), err)
 	}
 
-	config.SessionFile = filepath.Join(filepath.Dir(config.SessionFile), "deleted", "browser-session")
-
-	config.EnsureDir = func(folder string, permissions os.FileMode) error {
-		if permissions != 0o700 {
-			t.Errorf("folder asked for with %v", permissions)
-		}
-
-		return errors.New("the data was deleted")
+	if info, err := os.Stat(filepath.Dir(config.SessionFile)); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
+		t.Errorf("folder not made private: %v", err)
 	}
-	if err := recordSession(config, webSocket); err == nil || exists(filepath.Dir(config.SessionFile)) {
-		t.Errorf("session written into a refused folder: %v", err)
+
+	blocker := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(blocker, nil, 0o600)
+
+	config.SessionFile = filepath.Join(blocker, "browser-session") // its folder is a file
+	if err := recordSession(config, webSocket); err == nil {
+		t.Error("session written under a file")
 	}
 }
 
-// The session file's first line is the address; older records add a second line, which is ignored.
+// The session file holds the address, around which space is ignored.
 func TestReadSession(t *testing.T) {
 	t.Parallel()
 
@@ -48,7 +44,7 @@ func TestReadSession(t *testing.T) {
 	}
 
 	webSocket := "ws://127.0.0.1:9333/devtools/browser/abc"
-	for text, want := range map[string]string{webSocket + "\nauto\n": webSocket, webSocket + "\n": webSocket, webSocket: webSocket, "": "", "\n\n": ""} {
+	for text, want := range map[string]string{webSocket + "\n": webSocket, webSocket: webSocket, "": "", "\n\n": ""} {
 		os.WriteFile(config.SessionFile, []byte(text), 0o600)
 
 		if got := readSession(config); got != want {
@@ -61,8 +57,7 @@ func TestOwned(t *testing.T) {
 	t.Parallel()
 	fake := newFakeBrowser(t)
 	config := fake.config(temporaryConfig(t))
-	sessionFile, profile := config.SessionFile, config.ProfileDir
-	port := strconv.Itoa(fake.port)
+	sessionFile := config.SessionFile
 
 	if Owned(config) {
 		t.Error("unrecorded browser owned")
@@ -74,25 +69,11 @@ func TestOwned(t *testing.T) {
 		t.Error("recorded session not owned")
 	}
 
-	// A stale record does not count, but Chrome's own DevToolsActivePort in the profile does.
+	// A stale record does not count.
 	os.WriteFile(sessionFile, []byte("ws://127.0.0.1:1/devtools/browser/old\n"), 0o600)
 
 	if Owned(config) {
 		t.Error("stale session record accepted")
-	}
-
-	os.MkdirAll(profile, 0o755)
-
-	for text, want := range map[string]bool{
-		port + "\n/devtools/browser/0b6c1f2e-1234\n": true,
-		port + "\n/devtools/browser/other\n":         false,
-		port + "\n":                                  false,
-	} {
-		os.WriteFile(filepath.Join(profile, "DevToolsActivePort"), []byte(text), 0o600)
-
-		if Owned(config) != want {
-			t.Errorf("DevToolsActivePort %q: owned %v, want %v", text, !want, want)
-		}
 	}
 
 	// A browser that reports no debugging address is never ours.
@@ -154,7 +135,6 @@ func TestSessionsSideBySide(t *testing.T) {
 	t.Parallel()
 	fakeA, fakeB := newFakeBrowser(t), newFakeBrowser(t)
 	configA, configB := fakeA.config(temporaryConfig(t)), fakeB.config(temporaryConfig(t))
-	configA.Name, configB.Name = "the browser for a", "the browser for b"
 	recordSession(configA, fakeA.webSocket)
 	recordSession(configB, fakeB.webSocket)
 
@@ -173,7 +153,7 @@ func TestSessionsSideBySide(t *testing.T) {
 		t.Error("b took a's browser for its own")
 	}
 
-	if err := Close(other); err == nil || !strings.Contains(err.Error(), "is not the browser for b") || fakeA.called("Browser.close") {
+	if err := Close(other); err == nil || !strings.Contains(err.Error(), "is not the browserfriend browser") || fakeA.called("Browser.close") {
 		t.Errorf("b closed a's browser: %v", err)
 	}
 

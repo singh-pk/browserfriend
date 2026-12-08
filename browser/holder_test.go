@@ -1,7 +1,6 @@
 package browser
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -65,31 +64,6 @@ func TestHolderLockfile(t *testing.T) {
 	}
 }
 
-// When the system cannot say what process holds the profile (no ps, no /proc), the profile counts as
-// held by something unknown and Ensure asks the person (Refuse): it neither launches a second browser
-// on the profile nor stops a process it cannot check.
-func TestHolderLookupFails(t *testing.T) {
-	t.Parallel()
-
-	profile := t.TempDir()
-	lockTo(t, profile, os.Getpid())
-
-	failing := func(int) ([]string, bool, error) { return nil, false, errors.New("ps: not found") }
-
-	pid, held := holderWith(profile, failing)
-	if held != unknownHolder || pid != 0 {
-		t.Fatalf("lookup failed: pid %d state %v", pid, held)
-	}
-
-	if action := DecidePort(PortState{Locked: held == unknownHolder, OursAlive: held == ourHolder}); action != Refuse {
-		t.Errorf("decided %v, want Refuse", action)
-	}
-
-	if action := DecidePort(PortState{Busy: true, Locked: true}); action != Refuse {
-		t.Errorf("busy port, unknown holder: %v", action)
-	}
-}
-
 // A lock left by a crash whose pid now belongs to a system process (pid 1, another user's, whose
 // arguments may be unreadable) is not the browser: the profile is free and the browser launches.
 func TestHolderReusedBySystemProcess(t *testing.T) {
@@ -106,8 +80,8 @@ func TestHolderReusedBySystemProcess(t *testing.T) {
 		t.Errorf("pid 1 taken for the holder: %d %v", pid, held)
 	}
 
-	if state := probePort(config); DecidePort(state) != Launch {
-		t.Errorf("decided %v on %+v, want Launch", DecidePort(state), state)
+	if state := probePort(config); decidePort(state) != launchOnPort {
+		t.Errorf("decided %v on %+v, want launchOnPort", decidePort(state), state)
 	}
 }
 
@@ -130,8 +104,8 @@ func TestLockTargetPID(t *testing.T) {
 		}
 	}
 
-	if _, ok := lockPID(t.TempDir()); ok {
-		t.Error("a pid from a profile with no lock")
+	if target := lockTarget(t.TempDir()); target != "" {
+		t.Errorf("a lock in a profile with none: %q", target)
 	}
 }
 
@@ -176,22 +150,6 @@ func TestIsHelper(t *testing.T) {
 	}
 }
 
-// A hung browser's pid is signalled only when it is a real process other than this one: kill(0) and
-// kill(-1) would reach this process's group or every process of the person's.
-func TestStoppable(t *testing.T) {
-	t.Parallel()
-
-	for _, pid := range []int{0, -1, -42, os.Getpid()} {
-		if stoppable(pid) {
-			t.Errorf("pid %d stoppable", pid)
-		}
-	}
-
-	if !stoppable(os.Getpid() + 1) {
-		t.Error("another pid refused")
-	}
-}
-
 // waitFor checks at once, and gives up once its time has passed.
 func TestWaitFor(t *testing.T) {
 	t.Parallel()
@@ -207,9 +165,9 @@ func TestWaitFor(t *testing.T) {
 	}
 }
 
-// helpersOn lists the helpers on exactly the profile, and browserOn the browser itself: not those on
-// another profile, or on one inside this folder. exited waits for both.
-func TestHelpersOn(t *testing.T) {
+// onProfile finds the browser and its helpers on exactly the profile: not those on another profile, or
+// on one inside this folder. exited waits for both.
+func TestOnProfile(t *testing.T) {
 	t.Parallel()
 
 	profile := quietConfig(t).ProfileDir
@@ -217,16 +175,17 @@ func TestHelpersOn(t *testing.T) {
 	fakeProcess(t, profile+" 2", "--type=renderer")
 	waiting(t, ":", "--type=renderer", "--user-data-dir="+profile+"/inner")
 
-	if got := helpersOn(profile); !slices.Equal(got, []int{helper.Process.Pid}) {
-		t.Fatalf("helpers on the profile: %v, want only %d", got, helper.Process.Pid)
+	browser, helpers := onProfile(profile)
+	if !slices.Equal(helpers, []int{helper.Process.Pid}) {
+		t.Fatalf("helpers on the profile: %v, want only %d", helpers, helper.Process.Pid)
 	}
 
-	if browserOn(profile) || exited(0, profile) {
+	if browser || exited(0, profile) {
 		t.Error("a helper alone counts as the browser, or as nothing")
 	}
 
-	browser := fakeProcess(t, profile)
-	if !browserOn(profile) || exited(browser.Process.Pid, profile) {
+	started := fakeProcess(t, profile)
+	if browser, _ := onProfile(profile); !browser || exited(started.Process.Pid, profile) {
 		t.Error("the browser on the profile was not seen")
 	}
 
@@ -254,7 +213,7 @@ func TestEndHelpers(t *testing.T) {
 
 	browser.Process.Kill()
 
-	if !waitFor(2*time.Second, func() bool { return !browserOn(config.ProfileDir) }) {
+	if !waitFor(2*time.Second, func() bool { browser, _ := onProfile(config.ProfileDir); return !browser }) {
 		t.Fatal("the browser did not end")
 	}
 

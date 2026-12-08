@@ -40,16 +40,8 @@ func TestLaunchArgsHaveNoAutomationFlags(t *testing.T) {
 	}
 }
 
-func TestURL(t *testing.T) {
-	t.Parallel()
-
-	if got := URL(Config{Port: 9333}); got != "http://127.0.0.1:9333" {
-		t.Errorf("URL %s", got)
-	}
-}
-
 // Find takes the configured executable when it exists, else the first installed one of the kind asked
-// for; every kind has install locations on every system.
+// for; chrome, edge and brave have install locations on every system.
 func TestFind(t *testing.T) {
 	t.Parallel()
 
@@ -65,7 +57,7 @@ func TestFind(t *testing.T) {
 		t.Errorf("unknown browser with a missing executable: %q", got)
 	}
 
-	for _, name := range []string{"chrome", "edge", "brave", "chromium"} {
+	for _, name := range []string{"chrome", "edge", "brave"} {
 		if _, ok := candidates()[name]; !ok {
 			t.Errorf("no install locations for %s", name)
 		}
@@ -77,25 +69,24 @@ func TestFind(t *testing.T) {
 	}
 }
 
-func TestIsRunning(t *testing.T) {
+func TestWebSocketURL(t *testing.T) {
 	t.Parallel()
 
 	fake := newFakeBrowser(t)
 
 	config := fake.config(Config{})
-	if running := IsRunning(config); !running.Running || running.Version != "Chrome/142.0.0.0" || running.webSocket != fake.webSocket || WebSocketURL(config) != fake.webSocket {
-		t.Errorf("running browser: %+v", running)
+	if got := WebSocketURL(config); got != fake.webSocket {
+		t.Errorf("running browser: %q", got)
 	}
 
 	fake.set(func() { fake.status = 500 })
 
-	if IsRunning(config).Running {
-		t.Error("a 500 is not a browser")
+	if got := WebSocketURL(config); got != "" {
+		t.Errorf("a 500 is not a browser: %q", got)
 	}
 
-	gone := Config{Port: closedPort(t)}
-	if running := IsRunning(gone); running.Running || WebSocketURL(gone) != "" {
-		t.Errorf("nothing on the port: %+v", running)
+	if got := WebSocketURL(Config{Port: closedPort(t)}); got != "" {
+		t.Errorf("nothing on the port: %q", got)
 	}
 }
 
@@ -103,11 +94,11 @@ func TestReadDevToolsURL(t *testing.T) {
 	t.Parallel()
 
 	stderr := io.NopCloser(strings.NewReader("[1:2] some warning\nDevTools listening on ws://127.0.0.1:4242/devtools/browser/abc \nmore\n"))
-	if webSocket := <-ReadDevToolsURL(stderr); webSocket != "ws://127.0.0.1:4242/devtools/browser/abc" {
+	if webSocket := <-readDevToolsURL(stderr); webSocket != "ws://127.0.0.1:4242/devtools/browser/abc" {
 		t.Errorf("ws %q", webSocket)
 	}
 
-	if webSocket, ok := <-ReadDevToolsURL(io.NopCloser(strings.NewReader("crashed\n"))); ok {
+	if webSocket, ok := <-readDevToolsURL(io.NopCloser(strings.NewReader("crashed\n"))); ok {
 		t.Errorf("a stream without the line gave %q", webSocket)
 	}
 }
@@ -206,7 +197,7 @@ func TestEnsureRefusesBrowserOffItsPort(t *testing.T) {
 	config := quietConfig(t)
 
 	config.Executable = fakeExecutable(t, `echo x >> "$(dirname "$0")/ran"; echo "DevTools listening on `+elsewhere.webSocket+`" >&2`)
-	if _, err := Ensure(config); err == nil || err.Error() != "The test browser would not start cleanly. Quit it and try again." {
+	if _, err := Ensure(config); err == nil || err.Error() != "The browserfriend browser would not start cleanly. Quit it and try again" {
 		t.Errorf("browser off its port: %v", err)
 	}
 
@@ -241,15 +232,17 @@ func TestEnsureUnrecordedSession(t *testing.T) {
 	}
 }
 
-// EnsureDir may refuse to make the profile folder (its data was deleted): nothing is launched.
+// A profile folder that cannot be made stops the launch.
 func TestEnsureRefusedProfile(t *testing.T) {
 	t.Parallel()
 
 	config := quietConfig(t)
 	config.Executable = fakeExecutable(t, `echo "launched" > "$(dirname "$0")/ran"`)
+	blocker := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(blocker, nil, 0o600)
 
-	config.EnsureDir = func(string, os.FileMode) error { return errors.New("the data was deleted") }
-	if _, err := Ensure(config); err == nil || err.Error() != "Could not prepare the browser profile: the data was deleted" {
+	config.ProfileDir = filepath.Join(blocker, "chrome-profile") // its folder is a file
+	if _, err := Ensure(config); err == nil || !strings.HasPrefix(err.Error(), "Could not prepare the browser profile: ") {
 		t.Errorf("refused profile: %v", err)
 	}
 
@@ -279,7 +272,7 @@ func TestEnsureUncheckableProfile(t *testing.T) {
 	config.Executable = fakeExecutable(t, `echo "launched" > "$(dirname "$0")/ran"`)
 	holdLockfile(t, config.ProfileDir)
 
-	if _, err := Ensure(config); err == nil || err.Error() != "The test browser is open but does not answer. Quit it and try again." {
+	if _, err := Ensure(config); err == nil || err.Error() != "The browserfriend browser is open but does not answer. Quit it and try again" {
 		t.Errorf("ensure: %v", err)
 	}
 
@@ -351,7 +344,7 @@ func TestEnsureMovedThenFailed(t *testing.T) {
 	config.Executable = fakeExecutable(t, `exit 3`)
 
 	from := config.Port
-	if _, err := Ensure(config); err == nil || !strings.HasPrefix(err.Error(), "Port ") || !strings.Contains(err.Error(), "taken by another program, so the test browser now uses port") || !strings.Contains(err.Error(), "exited before its debugging port opened") {
+	if _, err := Ensure(config); err == nil || !strings.HasPrefix(err.Error(), "Port ") || !strings.Contains(err.Error(), "taken by another program, so the browserfriend browser now uses port") || !strings.Contains(err.Error(), "exited before its debugging port opened") {
 		t.Errorf("moved, then failed: %v (from %d)", err, from)
 	}
 }
