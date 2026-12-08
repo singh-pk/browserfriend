@@ -10,7 +10,7 @@
 - [Is it free?](#is-it-free)
 
 **Compared with other tools**
-- [How is it different from Playwright MCP?](#how-is-it-different-from-playwright-mcp)
+- [How is it different from Playwright MCP and Chrome DevTools MCP?](#how-is-it-different-from-playwright-mcp-and-chrome-devtools-mcp)
 - [Can I use it to test my web app?](#can-i-use-it-to-test-my-web-app)
 
 **Detection and speed**
@@ -46,11 +46,11 @@ macOS, Linux and Windows, on x64 and arm64. It works with Chrome, Edge, Brave an
 
 Yes. browserfriend is open source under the Apache-2.0 license.
 
-### How is it different from Playwright MCP?
+### How is it different from Playwright MCP and Chrome DevTools MCP?
 
-Playwright MCP gives the agent one tool per action and returns the page's accessibility tree after each step. It drives the browser the way test automation does. browserfriend differs in three ways:
+Both give the agent one tool per action, and the agent reads the page as a whole accessibility-tree snapshot. They drive the browser the way test automation does. browserfriend differs in three ways:
 
-- **Few tokens.** The agent sends one short program per step and gets back only the answer: 4.5× fewer tokens on the same tasks, with the same accuracy ([comparison](comparison.md)).
+- **Few tokens.** The agent sends one short program per step and gets back only the answer: 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP on the same tasks, with the same accuracy ([comparison](comparison.md)).
 - **Human input.** Clicks and typing come at a human pace with natural movement, not instantly.
 - **Fewer traces.** It doesn't turn on the DevTools features pages can detect, and it guards against prompt injection.
 

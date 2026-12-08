@@ -4,7 +4,7 @@
 
 # browserfriend
 
-**A browser MCP server that lets AI agents use a real Chrome like a person: at a human pace, hard to tell from a person, with 4.5× fewer tokens than Playwright MCP.**
+**A browser MCP server that lets AI agents use a real Chrome like a person: at a human pace, hard to tell from a person, with 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP.**
 
 Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline and any other MCP client.
 

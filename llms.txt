@@ -1,6 +1,6 @@
 # browserfriend
 
-> browserfriend is an open-source browser MCP server (Model Context Protocol) that lets AI agents use a real Chrome like a person: human-paced clicks and typing, a normal visible Chrome without automation flags, and 4.5× fewer tokens than Playwright MCP. It works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline and any MCP client. Apache-2.0, written in Go, runs on macOS, Linux and Windows.
+> browserfriend is an open-source browser MCP server (Model Context Protocol) that lets AI agents use a real Chrome like a person: human-paced clicks and typing, a normal visible Chrome without automation flags, and 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP. It works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline and any MCP client. Apache-2.0, written in Go, runs on macOS, Linux and Windows.
 
 Install in any MCP client: `{"mcpServers": {"browserfriend": {"command": "npx", "args": ["-y", "browserfriend@latest"]}}}`. Claude Code: `/plugin install browserfriend --marketplace singh-pk/browserfriend`.
 
