@@ -13,7 +13,7 @@ const docs = defineCollection({
       for (const page of pages()) {
         const body = read(page.path);
         const rendered = await renderMarkdown(body);
-        rendered.html = docHTML(rendered.html, page.path);
+        rendered.html = docHTML(rendered.html, page.path, page.name);
         store.set({ id: page.path, data: { ...page }, body, rendered, digest: generateDigest(body) });
       }
       watcher?.add(join(ROOT, "docs"));

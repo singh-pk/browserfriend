@@ -1,5 +1,6 @@
 // Turns a docs page's Markdown, rendered by Astro, into the site's page. The Markdown is written for
 // GitHub; the site differs in these ways:
+//   0. The title is the page's sidebar name, which may be shorter than the Markdown's.
 //   1. The navigation written for GitHub goes: the "← Docs" link and the list of the page's own sections
 //      (the site has a sidebar and an "On this page" list).
 //   2. Links to repository files go to the site's page for that file, or to the file on GitHub.
@@ -28,8 +29,12 @@ const ICONS = {
 };
 const unescape = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
-export function docHTML(html, from) {
+export function docHTML(html, from, title) {
   const name = from.replace(/^.*\//, "").replace(/\.md$/, "").toLowerCase();
+
+  // 0. The title is the page's name in the sidebar ("Overview", "Comparison"), so the two always match;
+  //    the Markdown keeps its own, fuller title for GitHub.
+  if (title) html = html.replace(/<h1([^>]*)>[\s\S]*?<\/h1>/, `<h1$1>${title}</h1>`);
 
   // 1. GitHub-only navigation.
   html = html.replace(/<p><a href="(?:\.\.\/)?README\.md">←[^<]*<\/a><\/p>\s*/, "");

@@ -25,11 +25,11 @@
   .side a[aria-current] { color: #fff; background: var(--ink); box-shadow: none; }
 }
 
-/* Above the article: where it is, and "Copy page". */
-.doc-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 46rem; margin-bottom: 14px; }
-.crumb { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--ink3); }
-.crumb a { color: var(--ink2); text-decoration: none; }
-.crumb a:hover { color: var(--ink); }
+/* "Copy page", on the title's first line at the article's right edge; the title keeps clear of it. */
+.docs main { position: relative; }
+.copy-page { position: absolute; z-index: 1; right: max(0px, 100% - 46rem); top: calc((var(--h1) * 1.08 - 30px) / 2); }
+.docs main { --h1: clamp(2rem, 1.6rem + 1.6vw, 2.5rem); }
+.prose > h1:first-child { padding-right: 8.5rem; }
 .tool { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border-radius: 999px; font-size: 0.8125rem; color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); transition: color var(--t2), box-shadow var(--t2); }
 .tool:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
 .tool.done { color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -38,7 +38,7 @@
 /* The article. */
 .prose { max-width: 46rem; color: var(--ink); }
 .prose > * + * { margin-top: 1.15em; }
-.prose h1 { font-size: clamp(2rem, 1.6rem + 1.6vw, 2.5rem); letter-spacing: -0.04em; line-height: 1.08; }
+.prose h1 { font-size: var(--h1); letter-spacing: -0.04em; line-height: 1.08; }
 .prose h1 + p { margin-top: 14px; font-size: 1.1562rem; line-height: 1.6; color: var(--ink2); text-wrap: pretty; }
 /* The page's head, its title and lede, is set off from the body by one line. */
 .prose > h1:first-child + p:not(:has(+ .doc-cards)) { padding-bottom: 32px; border-bottom: 1px solid var(--line); }
@@ -128,13 +128,14 @@
 /* Phones (up to 520 px): the home page's phone scale. */
 @media (max-width: 32.5em) {
   .prose { font-size: 0.9375rem; line-height: 1.6; }
-  .prose h1 { font-size: 1.875rem; }
   .prose h1 + p { margin-top: 10px; font-size: 1rem; }
   .prose > h1:first-child + p:not(:has(+ .doc-cards)) { padding-bottom: 24px; }
   .prose h2 { margin-top: 2.2em; font-size: 1.3125rem; }
   .prose h3 { font-size: 1.0312rem; }
-  .doc-top { margin-bottom: 10px; }
-  .crumb, .tool { font-size: 0.8125rem; }
+  .docs main { --h1: 1.875rem; }
+  .copy-page { width: 34px; min-height: 34px; padding: 0; justify-content: center; top: calc((var(--h1) * 1.08 - 34px) / 2); }
+  .copy-page span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .prose > h1:first-child { padding-right: 44px; }
   .prose .code pre { padding: 14px; font-size: 0.7812rem; }
   .code-bar { min-height: 34px; padding-left: 12px; }
   .table table { font-size: 0.8438rem; }
