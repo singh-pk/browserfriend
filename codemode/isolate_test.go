@@ -162,6 +162,13 @@ func TestIsolatedWorkerGoneWrong(t *testing.T) {
 		}
 	}
 
+	// One that exits before taking the program still says why: this program outgrows the pipe, so
+	// sending it fails once the worker is gone.
+	large := "return 1 // " + strings.Repeat("x", 1<<20)
+	if _, err := Isolated(context.Background(), env, testLimits, large, worker(t, "worker-garbles")); err == nil || !strings.Contains(err.Error(), "not the protocol") {
+		t.Errorf("worker gone before the program: %v", err)
+	}
+
 	out, err := Isolated(context.Background(), env, testLimits, `return 1`, worker(t, "worker-rogue"))
 	if err != nil || !strings.Contains(string(out), "not available") || counts.calls.Load() != 0 {
 		t.Errorf("rogue worker: %s %v, %d calls ran", out, err, counts.calls.Load())
