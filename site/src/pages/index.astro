@@ -19,7 +19,7 @@ const STORY = [
   ["Reads it like a person", "It reads what the page shows. Text aimed at AI agents is cut before your agent sees it."],
   ["Clicks and types like a person", "Real mouse moves on a curved path, key-by-key typing, human pauses in between."],
   ["Passes the bot check, stops for you", "Sites see a normal person. If one asks for a captcha, bf stops and raises a flag for you."],
-  ["Brings back only what you asked", `One small result instead of the whole page: ${fewer}× fewer tokens than ${tokens[1].name}.`],
+  ["Brings back only what you asked", `One small result instead of the whole page: ${fewerMost[1]}× fewer tokens than ${fewerMost[2]}.`],
 ];
 const max = Math.max(...tokens.map(t => t.k));
 // A small drawing beside each "Why" point, chosen by its title; a new point gets the plain dot until it has one.
