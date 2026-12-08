@@ -1,4 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" fill="none" aria-hidden="true" focusable="false"><rect x="20" y="22" width="200" height="30" rx="8" fill="#ffffff" stroke="#0d1230" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></rect><text x="32" y="42" font-family="Geist, sans-serif" font-size="11.5" fill="#0d1230">ada@exam</text><path d="M84 30 v14" stroke="#2b59ff" stroke-width="2"></path><rect x="132" y="112" width="84" height="30" rx="15" fill="#0d1230"></rect><rect x="132" y="109" width="84" height="30" rx="15" fill="#2b59ff" stroke="#0d1230" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></rect><text x="174" y="128" text-anchor="middle" font-family="Geist, sans-serif" font-size="11.5" font-weight="500" fill="#ffffff">Sign in</text><path d="M40 170 C70 120 100 190 140 150 S170 120 196 128" stroke="#2b59ff" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"></path><text x="54" y="186" font-family="Geist Mono, monospace" font-size="9" fill="#63687f">0.42s</text><text x="120" y="176" font-family="Geist Mono, monospace" font-size="9" fill="#63687f">0.71s</text><path transform="translate(196 126) scale(0.8)" d="M0 0 v24 l6 -6 l5 11 l4 -2 l-5 -10 l8 0z" fill="#ffffff" stroke="#0d1230" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></path><g transform="translate(300 158) scale(-0.74 0.74)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" fill="none" aria-hidden="true" focusable="false"><rect x="20" y="20" width="206" height="148" rx="10" fill="#ffffff" stroke="#0d1230" stroke-width="1.5" stroke-linejoin="round"></rect>
+<text x="36" y="44" font-family="Geist, sans-serif" font-size="12" font-weight="600" fill="#0d1230">Sign in</text>
+<text x="36" y="62" font-family="Geist, sans-serif" font-size="8.5" fill="#63687f">Email</text>
+<rect x="36" y="68" width="174" height="26" rx="6" fill="#ffffff" stroke="#2b59ff" stroke-width="1.5"></rect>
+<rect x="34" y="66" width="178" height="30" rx="8" stroke="#e8edff" stroke-width="2.5"></rect>
+<text x="45" y="81" dominant-baseline="central" font-family="Geist Mono, monospace" font-size="10.5" fill="#0d1230">ada@exam</text>
+<path class="caret" d="M97 74 v14" stroke="#2b59ff" stroke-width="1.6" stroke-linecap="round"></path>
+<text x="36" y="108" font-family="Geist Mono, monospace" font-size="8" fill="#63687f">key by key, with pauses</text>
+<rect x="38" y="125" width="78" height="26" rx="7" fill="#0d1230"></rect>
+<rect x="36" y="123" width="78" height="26" rx="7" fill="#2b59ff" stroke="#0d1230" stroke-width="1.5"></rect>
+<text x="75" y="136" text-anchor="middle" dominant-baseline="central" font-family="Geist, sans-serif" font-size="10.5" font-weight="500" fill="#ffffff">Sign in</text>
+<path class="trail" d="M254 120 C 236 96, 204 162, 164 152 S 126 140, 112 138" stroke="#2b59ff" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round"></path>
+<rect x="224" y="90" width="74" height="17" rx="8.5" fill="#ffffff" stroke="#2b59ff" stroke-width="1"></rect>
+<text x="261" y="98.5" text-anchor="middle" dominant-baseline="central" font-family="Geist Mono, monospace" font-size="8" fill="#1d3fd6">curved, 0.71s</text>
+<path transform="translate(104 132) scale(0.72)" d="M0 0 v24 l6 -6 l5 11 l4 -2 l-5 -10 l8 0z" fill="#ffffff" stroke="#0d1230" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path>
+<g transform="translate(300 158) scale(-0.74 0.74)">
 <path d="M20 22 C48 30 44 62 78 58 S104 40 118 52" fill="none" stroke="#0d1230" stroke-width="2.2" stroke-linecap="round"></path>
 <rect x="116" y="45" width="16" height="14" rx="3" fill="#e2e9ff" stroke="#0d1230" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M132 49h5M132 55h5" stroke="#0d1230" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></path>
 <ellipse cx="2" cy="14" rx="28" ry="22" fill="#ffffff" stroke="#0d1230" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></ellipse>

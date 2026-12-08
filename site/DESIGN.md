@@ -51,7 +51,7 @@ Geist for text and headings; Geist Mono for code; Source Serif 4 italic for the 
 
 ## Pip
 
-Pip is the mouse's name in these notes and the code only. Visitors never see it: the words on the site name browserfriend, or "it", so there is one name to learn. Never gloss a short form in brackets, such as "(bf for short)".
+Pip is the mouse's name in these notes and the code only. Visitors never see it: the words on the site name browserfriend, bf in the story where space is short, or "it", so there is one name to learn. Never gloss a short form in brackets, such as "(bf for short)".
 
 Pip is browserfriend: a white mouse whose tail is the cable to your agent, ending in a plug. Pip wears a blue scarf and has pink ears and a berry nose.
 
