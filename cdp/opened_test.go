@@ -175,3 +175,28 @@ func TestCloseOpenedRefused(t *testing.T) {
 		t.Errorf("still recorded: %v", got)
 	}
 }
+
+// A parked tab comes to the front and is the person's: the process's end leaves it open, and closes
+// the rest.
+func TestParkedTabStaysOpen(t *testing.T) {
+	t.Parallel()
+	fake := pageWorld(t)
+	browser := connect(t, fake)
+	ctx := testContext(t)
+	parked, _ := browser.NewTab(ctx, true)
+	other, _ := browser.NewTab(ctx, true)
+
+	if err := browser.Park(ctx, parked.TargetID); err != nil {
+		t.Fatal(err)
+	}
+
+	if shown := fake.calls("Target.activateTarget"); len(shown) != 1 || shown[0].Params["targetId"] != string(parked.TargetID) {
+		t.Errorf("activated %v", shown)
+	}
+
+	CloseOpened(ctx, browser)
+
+	if got := closedIDs(fake, 0); !slices.Equal(got, []string{string(other.TargetID)}) {
+		t.Errorf("closed %v, want only %s", got, other.TargetID)
+	}
+}

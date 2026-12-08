@@ -181,7 +181,11 @@ func TestSettingsFunction(t *testing.T) {
 		t.Errorf("bad change: %v", err)
 	}
 
-	if server.sessionSettings.Guard != "off" || server.sessionSettings.Timing.Pace != defaults().Timing.Pace {
+	if _, err := server.settings(ctx, json.RawMessage(`{"features": {"session": true}}`)); err == nil || !strings.Contains(err.Error(), "next session") {
+		t.Errorf("features changed for the session: %v", err)
+	}
+
+	if server.sessionSettings.Guard != "off" || server.sessionSettings.Timing.Pace != defaults().Timing.Pace || server.sessionSettings.Features.Session {
 		t.Errorf("a refused change changed the settings: %+v", server.sessionSettings)
 	}
 }

@@ -32,6 +32,11 @@ type Settings struct {
 		Result   int `json:"result"`   // bytes of a program's result
 		Parallel int `json:"parallel"` // calls batch runs at once
 	} `json:"program"`
+	// Features are the parts that are off unless asked for: each adds functions to the description and
+	// may cost the browser work. They are read when the session starts.
+	Features struct {
+		Session bool `json:"session"` // park and finish: hand tabs to the person, end the session's work
+	} `json:"features"`
 }
 
 // defaults: a person's pace, no wait between pages on a site until it shows a captcha.
@@ -130,7 +135,7 @@ func (s *Session) addSettings(tool *mcptool.Tool) {
 		Name: "settings", Summary: "read or change the settings",
 		Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 			"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
-			"Program limits and the browser take effect on the next start.",
+			"Program limits and the browser take effect on the next start, features only from settings.json.",
 		Schema: mcptool.Object{"type": "object", "additionalProperties": true},
 	}, s.settings)
 }
@@ -142,6 +147,10 @@ func (s *Session) settings(_ context.Context, change json.RawMessage) (any, erro
 	changed, err := s.sessionSettings.patch(change)
 	if err != nil {
 		return nil, err
+	}
+
+	if changed.Features != s.sessionSettings.Features {
+		return nil, errors.New("settings: features take effect in the next session: set them in settings.json")
 	}
 
 	s.sessionSettings = changed

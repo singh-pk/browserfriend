@@ -15,6 +15,7 @@ Durations are in milliseconds. A `[low, high]` range is drawn at random each tim
 - [Prompt-injection guard](#prompt-injection-guard)
 - [Program limits](#program-limits)
 - [Browser](#browser)
+- [Features](#features)
 
 ## All settings and their defaults
 
@@ -33,7 +34,8 @@ Durations are in milliseconds. A `[low, high]` range is drawn at random each tim
   "site_gap_ms": [0, 0],                // wait between page loads on one site
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
-  "program": {"time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4}
+  "program": {"time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4},
+  "features": {"session": false}        // parts that are off unless asked for
 }
 ```
 
@@ -86,3 +88,11 @@ Program limits take effect on the next start.
 | `browser.port` | `9230` | The local debugging port, bound to 127.0.0.1 only. If another program has the port, browserfriend moves to a free one and saves it here. |
 
 Browser settings take effect on the next start.
+
+## Features
+
+Some parts are off unless you turn them on, so a session that doesn't need them pays nothing for them: their functions stay out of the agent's description, and the browser does no extra work. Turn them on in `settings.json`. They take effect in the next session; `bf.settings` can't change them.
+
+| Feature | What it adds | What it costs when on |
+|---|---|---|
+| `session` | `park({tab?})` brings a tab to the front for you, such as to sign in or solve a captcha, and leaves it open when the session ends. `finish()` closes the session's tabs, and the browser when the session started it and nothing is left open for you. | Two lines in the description |

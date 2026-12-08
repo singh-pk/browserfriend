@@ -182,7 +182,7 @@ func launchFor(config Config) (webSocket string, again bool, err error) {
 		return "", true, nil
 	}
 
-	if err := recordSession(config, webSocket); err != nil {
+	if err := recordSession(config, webSocket, false); err != nil {
 		closeBrowser(webSocket) // a browser the session cannot recognise would be closed as stale next time
 		return "", false, errors.New("Could not record the browser session: " + err.Error())
 	}

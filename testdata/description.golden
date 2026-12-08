@@ -4,7 +4,9 @@ back({tab?}) — go back a page
 check() — what pages can see of the browser
 click({ref, tab?}) — click a control
 close({tab}) — close a tab
+finish() — close the session's tabs
 open({url, tab?}) — load a URL
+park({tab?}) — hand a tab to the person
 press({key: Enter|Tab|Backspace|..., tab?}) — press a key
 query({js, tab?}) — run JavaScript on the page's DOM
 scroll({dy?: number, tab?}) — scroll the page
@@ -98,4 +100,12 @@ Parameters:
 - tab: The tab to close (t1...).
 
 bf.settings()
-Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, {guard: "stop"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. Program limits and the browser take effect on the next start.
+Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, {guard: "stop"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. Program limits and the browser take effect on the next start, features only from settings.json.
+
+bf.park({tab?})
+Brings the tab to the front for the person (to sign in, or solve a captcha) and leaves it open when the session ends. It can still be read.
+Parameters:
+- tab: The tab (t1...); the last one used when left out.
+
+bf.finish()
+Closes the tabs this session opened, except parked ones, and the browser when the session started it and nothing is left open for the person.
