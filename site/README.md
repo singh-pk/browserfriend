@@ -16,7 +16,7 @@ Nothing on the site is a copy. Each page is read from the repository when the si
 | On the site | From |
 |---|---|
 | `/` | `README.md` (tagline, why, use cases, install, comparison), `detect/results/*.json`, `plugin/release.json` |
-| `/docs`, `/docs/<page>` | `docs/*.md`; `/docs/security` is `SECURITY.md`, `/docs/benchmarks` is `bench/README.md` |
+| `/docs`, `/docs/<page>` | `docs/*.md`; `/docs/security` is `SECURITY.md`; `bench/README.md` stays on GitHub |
 | The sidebar's names and the pages' descriptions | The tables in `docs/README.md` |
 | `/index.md`, `/docs/<page>.md` | The same Markdown, with links made absolute, for agents and "Copy page" |
 | `/llms.txt` | The repository's `llms.txt`, linking to those Markdown pages |
