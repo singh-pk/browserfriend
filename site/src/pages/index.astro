@@ -32,6 +32,13 @@ const ICONS = {
   "Sandboxed programs": '<path d="M12 3.2l7.8 4.4v8.8L12 20.8l-7.8-4.4V7.6z"/><path d="M4.4 7.7 12 12l7.6-4.3M12 12v8.6"/>',
 };
 const icon = title => ICONS[title] ?? '<circle cx="12" cy="12" r="3"/>';
+// The install commands, coloured by role: the command, its flags, the values, and the rest; JSON keys and values.
+// Each shell word stays whole when the line wraps.
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const paint = (lang: string, code: string) => lang === "json"
+  ? esc(code).replace(/("[^"]*")(\s*:)?|([{}\[\],:])/g, (m, str, colon, punct) => punct ? `<span class="p">${punct}</span>` : colon ? `<span class="key">${str}</span><span class="p">${colon}</span>` : `<span class="str">${str}</span>`)
+  : code.split("\n").map(line => line.split(" ").map((w, j) =>
+      `<span class="w ${j === 0 ? "cmd" : w.startsWith("--") ? "flag" : /[\/@]/.test(w) ? "val" : "sub"}">${esc(w)}</span>`).join(" ")).join("\n");
 const clientsShown = clients.map(c => ({ ...c, tab: c.lang === "json" ? "Any MCP client" : c.name }));
 const cell = c => c === "✅" ? '<span class="yes">Yes</span>' : c === "❌" ? '<span class="no">No</span>' : inline(c);
 
@@ -77,7 +84,7 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
       {clientsShown.map((c, i) => (
         <div class="panel" role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} hidden={i !== 0}>
           {c.lang === "json" && <p class="for">{c.name.replace(/, or any MCP client$/, "")} or any other MCP client: add this to its MCP settings.</p>}
-          <pre><code>{c.lang === "json" ? c.code : c.code.split(" ").map((w, j) => <Fragment>{j > 0 && " "}<span class="w">{w}</span></Fragment>)}</code></pre>
+          <pre><code set:html={paint(c.lang, c.code)} /></pre>
         </div>
       ))}
       <div class="ask">
