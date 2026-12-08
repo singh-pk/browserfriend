@@ -2,11 +2,14 @@
 
 | File | What it is | Used by |
 |---|---|---|
-| `logo.svg` | The logo: Pip's browser window on a blue tile | The site's favicon and header |
-| `app-icon.svg` | The same, full bleed, for platforms that round the corners themselves | Source of the two PNGs below |
-| `icon-512.png` | `logo.svg` at 512 px | The README; copied to `plugin/assets/icon.png` for the plugins |
-| `apple-touch-icon.png`, `icon-32.png` | `app-icon.svg` at 180 and 32 px | The site |
-| `icon-192.png`, `icon-maskable-512.png` | `app-icon.svg` at 192 and 512 px | The site's web manifest (`/manifest.webmanifest`); the maskable one is full bleed for Android's own shape |
-| `render.mjs` | Renders the PNGs with headless Chrome | `bun assets/brand/render.mjs` after changing an SVG |
+| `logo.svg` | The logo: Pip's browser window on a rounded blue tile | The source of every icon shown as it is; the site's favicon and header |
+| `app-icon.svg` | The same, full bleed, for platforms that cut their own shape | The source of the two icons those platforms use |
+| `icon-512.png` | `logo.svg` at 512 px | The README, the web manifest; written to `plugin/assets/icon.png` too, for the plugins |
+| `icon-192.png` | `logo.svg` at 192 px | The web manifest |
+| `icon-32.png`, `favicon.ico` | `logo.svg` at 32 px, and at 32 and 48 px | The favicon where SVG isn't read, and `/favicon.ico` |
+| `apple-touch-icon.png` | `app-icon.svg` at 180 px | The iPhone home screen |
+| `icon-maskable-512.png` | `app-icon.svg` at 512 px | The web manifest's maskable icon: Android cuts its own shape |
+| `render.mjs` | Renders every icon above with headless Chrome | `bun assets/brand/render.mjs` after changing an SVG |
+| `rendered.json` | Written by `render.mjs`: each SVG's SHA-256, and every file made from it with its size | `go test` |
 
-The PNGs are committed, since Chrome versions render them slightly differently. `site/check.mjs` checks that the plugin's icon is `icon-512.png` and that the site's header logo draws `logo.svg`. Colours and drawing rules are in [site/DESIGN.md](../../site/DESIGN.md). Licensed under the repository's [Apache-2.0](../../LICENSE).
+The icons are committed, since Chrome versions render them slightly differently. `go test` fails if an SVG has changed since its icons were rendered, if an icon is missing or the wrong size, or if two copies of one icon (`icon-512.png` and the plugins') differ. Colours and drawing rules are in [site/DESIGN.md](../../site/DESIGN.md). Licensed under the repository's [Apache-2.0](../../LICENSE).
