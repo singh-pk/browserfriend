@@ -1,0 +1,16 @@
+# browserfriend
+
+> browserfriend is an open-source browser MCP server (Model Context Protocol) that lets AI agents use a real Chrome like a person: human-paced clicks and typing, a normal visible Chrome without automation flags, and 4.5× fewer tokens than Playwright MCP. It works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline and any MCP client. Apache-2.0, written in Go, runs on macOS, Linux and Windows.
+
+Install in any MCP client: `{"mcpServers": {"browserfriend": {"command": "npx", "args": ["-y", "browserfriend@latest"]}}}`. Claude Code: `/plugin install browserfriend --marketplace singh-pk/browserfriend`.
+
+## Docs
+
+- [README](https://github.com/singh-pk/browserfriend/blob/main/README.md): what it is, use cases, install, comparison
+- [Install](https://github.com/singh-pk/browserfriend/blob/main/docs/install.md): plugins, npm, Go, updating, verification of the downloaded binary
+- [Usage](https://github.com/singh-pk/browserfriend/blob/main/docs/usage.md): the single `bf` tool, its functions, snapshot format, example programs
+- [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): pace, timing, per-site gaps, prompt-injection guard, program limits
+- [How it works](https://github.com/singh-pk/browserfriend/blob/main/docs/how-it-works.md): why it looks human and why it uses few tokens
+- [Comparison](https://github.com/singh-pk/browserfriend/blob/main/docs/comparison.md): benchmark against Playwright MCP and Chrome DevTools MCP
+- [FAQ](https://github.com/singh-pk/browserfriend/blob/main/docs/faq.md): common questions
+- [Security](https://github.com/singh-pk/browserfriend/blob/main/SECURITY.md): bot-detection results, prompt injection

@@ -32,6 +32,7 @@ To try your build in an MCP client, run `go build ./cmd/browserfriend` and point
 | `internal/server` | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, and the guard on results (`screen.go`) |
 | `internal/proc`, `internal/clock`, `internal/safefile` | process lookup, context-aware sleep, atomic file writes |
 | `plugin` | the Claude Code and Codex plugin: manifests and the launcher |
+| `docs` | user documentation, linked from the README |
 | `bench` | token and task benchmarks against other browser MCP servers ([results](bench/README.md)) |
 | `detect` | the bot-detection runner (`mise run detect`), with results in [SECURITY.md](SECURITY.md) |
 
