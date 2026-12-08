@@ -148,12 +148,7 @@ func (s *Server) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, e
 		return nil, "", err
 	}
 
-	ok, err := page.Driver{Tab: tab}.ClickRef(ctx, ref)
-	if err == nil && !ok {
-		err = errors.New(ref + " is not on the page now: take a new snapshot")
-	}
-
-	return tab, id, err
+	return tab, id, page.ClickRef(ctx, tab, ref)
 }
 
 func (s *Server) click(ctx context.Context, arguments args) (any, error) {

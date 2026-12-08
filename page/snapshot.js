@@ -1,10 +1,8 @@
 // The page snapshot, run in the isolated world: the page's visible text in reading order, as lines of
 // strings and controls ({ref, role, name, value, state, href}). Hidden content (display, visibility,
 // opacity, zero-size clipped boxes such as sr-only text) never appears. Refs stay the same for an
-// element as long as the document lives (pageTools.ref). scope is 'view' (only what is in the viewport) or
-// 'full'.
-(scope => {
-  const viewOnly = scope === 'view';
+// element as long as the document lives (pageTools.ref). Only what is in the viewport unless full.
+(full => {
   const viewWidth = innerWidth;
   const viewHeight = innerHeight;
 
@@ -199,7 +197,7 @@
   }
 
   function walkText(node) {
-    if (viewOnly) {
+    if (!full) {
       const range = document.createRange();
       range.selectNodeContents(node);
       if (!inView(range.getBoundingClientRect())) return;
@@ -245,7 +243,7 @@
     // A control is one part, named from its text; anything else is read for its children.
     const role = visible && roleOf(element);
     if (role) {
-      if (!viewOnly || inView(box)) add(control(element, role));
+      if (full || inView(box)) add(control(element, role));
     } else {
       for (const child of element.shadowRoot?.childNodes || []) walk(child, visible);
       for (const child of element.childNodes) walk(child, visible);
@@ -263,6 +261,6 @@
     title: document.title,
     lines,
     captcha: !!document.querySelector(CAPTCHA_FRAMES) || CHALLENGE_TITLE.test(document.title),
-    more: viewOnly && scrollY + viewHeight < document.documentElement.scrollHeight - 4,
+    more: !full && scrollY + viewHeight < document.documentElement.scrollHeight - 4,
   };
 })
