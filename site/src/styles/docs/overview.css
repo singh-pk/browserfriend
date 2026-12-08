@@ -60,24 +60,6 @@
   color: var(--ink2);
   text-wrap: pretty;
 }
-.doc-cards.files .ico {
-  background: var(--well);
-}
-.doc-cards.files b {
-  font: 500 0.9375rem var(--mono);
-  letter-spacing: 0;
-}
-.prose p:has(+ .doc-cards.files) {
-  margin-top: 48px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink3);
-}
-.prose p + .doc-cards.files {
-  margin-top: 12px;
-}
 @media (max-width: 40em) {
   .doc-cards {
     grid-template-columns: minmax(0, 1fr);

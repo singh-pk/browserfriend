@@ -42,6 +42,8 @@ jobs:
           install_args: node
       - run: npm ci
         working-directory: site
+      - run: npm run lint
+        working-directory: site
       - run: npm run build
         working-directory: site
       - run: npm run check

@@ -1,15 +1,38 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["src/**/*.css"] },
-  "formatter": { "enabled": false },
-  "assist": { "enabled": false },
-  "javascript": { "linter": { "enabled": false } },
-  "json": { "linter": { "enabled": false } },
-  "css": { "linter": { "enabled": true } },
+  "files": {
+    "includes": ["src/**/*.css"]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "javascript": {
+    "linter": {
+      "enabled": false
+    }
+  },
+  "json": {
+    "linter": {
+      "enabled": false
+    }
+  },
+  "css": {
+    "linter": {
+      "enabled": true
+    }
+  },
   "linter": {
     "rules": {
-      "recommended": true,
-      "complexity": { "noImportantStyles": "off" }
+      "preset": "recommended",
+      "complexity": {
+        "noImportantStyles": "off"
+      },
+      "style": {
+        "noDescendingSpecificity": "off"
+      }
     }
   }
 }

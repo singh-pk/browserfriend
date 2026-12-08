@@ -4,6 +4,8 @@ The site shares its approach with its siblings, Interview Magnet and Snowfence: 
 
 ## Colour
 
+Every colour is a token, written once in `src/styles/tokens.css`. Other stylesheets use only the tokens (`npm run check` fails on a raw colour anywhere else), and `src/lib/tokens.mjs` reads them for what CSS can't reach: the link-preview cards, the code colours and the web manifest.
+
 | Token                         | Value                           | Means                                                            |
 | ----------------------------- | ------------------------------- | ---------------------------------------------------------------- |
 | `--ink`                       | `#0d1230`                       | Text, the italic serif words, and every outline                  |

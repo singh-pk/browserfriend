@@ -1,14 +1,15 @@
 ---
 // The page for any address the site doesn't have. Cloudflare Pages serves it at that address, so links
 // here are absolute.
+import "../styles/not-found.css";
+import mascot from "../art/pip.svg?raw";
 import Base from "../layouts/Base.astro";
-import pip from "../art/pip.svg?raw";
 ---
 
 <Base title="Page not found · browserfriend" serif>
   <main id="main" tabindex="-1" class="wrap lost">
     <figure aria-hidden="true">
-      <Fragment set:html={pip} />
+      <Fragment set:html={mascot} />
     </figure>
     <h1>
       We looked everywhere. <span class="serif">No page here.</span>
@@ -27,37 +28,3 @@ import pip from "../art/pip.svg?raw";
     </div>
   </main>
 </Base>
-<style>
-  .lost {
-    text-align: center;
-    padding-top: 48px;
-  }
-  .lost figure {
-    width: min(280px, 70vw);
-    margin: 0 auto;
-  }
-  .lost :global(svg) {
-    width: 100%;
-    height: auto;
-  }
-  .lost h1 {
-    margin-top: 12px;
-    font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
-    letter-spacing: -0.04em;
-    line-height: 1.08;
-  }
-  .lost h1 .serif {
-    color: var(--accent-2);
-  }
-  .lost p {
-    margin-top: 14px;
-    color: var(--ink2);
-    font-size: 1.125rem;
-  }
-  .lost .ctas {
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-    margin-top: 26px;
-  }
-</style>

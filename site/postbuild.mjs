@@ -19,86 +19,118 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import subsetFont from "subset-font";
 import * as pagefind from "pagefind";
-import { ROOT, REPO, SITE, list } from "./src/lib/repo.mjs";
-import { cards } from "./og.mjs";
+import subsetFont from "subset-font";
+import { drawCards } from "./og.mjs";
+import { REPO, SITE } from "./src/lib/config.mjs";
+import { ROOT, list } from "./src/lib/repo.mjs";
+
+const PRINTABLE_ASCII = String.fromCharCode(...Array.from({ length: 95 }, (_, i) => 32 + i), 160);
+
+const kilobytes = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+
+// 1. Cuts Geist to the characters in the pages and scripts, and returns its old and new file names.
+async function cutGeist(root, pages, logger) {
+  const fonts = join(root, "_astro/fonts");
+  const oldName = pages[0].html.match(/font-family:Geist-[0-9a-f]+;src:url\("\/_astro\/fonts\/([^"]+)"/)?.[1];
+
+  if (!oldName) throw new Error("postbuild: no Geist @font-face in the pages");
+
+  const scripts = readdirSync(join(root, "_astro"))
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => readFileSync(join(root, "_astro", file), "utf8"));
+  const used = PRINTABLE_ASCII + pages.map((page) => page.html).join("") + scripts.join("");
+  const characters = [...new Set(used)].join("");
+
+  const font = readFileSync(join(fonts, oldName));
+  const cut = await subsetFont(font, characters, { targetFormat: "woff2" });
+  const newName = `${createHash("sha256").update(cut).digest("hex").slice(0, 16)}.woff2`;
+
+  writeFileSync(join(fonts, newName), cut);
+  rmSync(join(fonts, oldName));
+  logger.info(
+    `Geist cut to ${characters.length} characters: ${kilobytes(font.length)} to ${kilobytes(cut.length)}`,
+  );
+
+  return { oldName, newName };
+}
+
+// 2. Each page's font preloads, as _headers blocks.
+function earlyHints(pages) {
+  const preload = /<link rel="preload" href="([^"]+)" as="font" type="([^"]+)" crossorigin>/g;
+
+  return pages
+    .filter((page) => page.file !== "404.html")
+    .map((page) => {
+      const path = `/${page.file
+        .replace(/\\/g, "/")
+        .replace(/(^|\/)?index\.html$/, "")
+        .replace(/\.html$/, "")}`;
+      const links = [...page.html.matchAll(preload)].map(([, href, type]) => {
+        return `  Link: <${href}>; rel=preload; as=font; type="${type}"; crossorigin\n`;
+      });
+
+      return `${path}\n${links.join("")}`;
+    })
+    .join("");
+}
+
+// 3. The bot-detection results.
+function copyResults(root) {
+  mkdirSync(join(root, "results"), { recursive: true });
+
+  for (const file of list("detect/results").filter((name) => name.endsWith(".json"))) {
+    copyFileSync(join(ROOT, "detect/results", file), join(root, "results", file));
+  }
+}
+
+// 4. security.txt (RFC 9116), valid for a year from the build.
+function writeSecurityTxt(root) {
+  const year = 365 * 24 * 60 * 60 * 1000;
+  const expires = new Date(Date.now() + year).toISOString().replace(/\.\d+Z$/, "Z");
+  const lines = [
+    `Contact: ${REPO}/security/advisories/new`,
+    `Expires: ${expires}`,
+    `Policy: ${SITE}/docs/security`,
+    "Preferred-Languages: en",
+    `Canonical: ${SITE}/.well-known/security.txt`,
+  ];
+
+  mkdirSync(join(root, ".well-known"), { recursive: true });
+  writeFileSync(join(root, ".well-known/security.txt"), `${lines.join("\n")}\n`);
+}
+
+// 5. The search index.
+async function indexForSearch(root) {
+  const { index } = await pagefind.createIndex();
+
+  await index.addDirectory({ path: root });
+  await index.writeFiles({ outputPath: join(root, "pagefind") });
+  await pagefind.close();
+}
+
+async function afterBuild({ dir, logger }) {
+  const root = fileURLToPath(dir);
+  const pages = readdirSync(root, { recursive: true })
+    .filter((file) => file.endsWith(".html"))
+    .map((file) => ({ file, html: readFileSync(join(root, file), "utf8") }));
+
+  const { oldName, newName } = await cutGeist(root, pages, logger);
+
+  for (const page of pages) {
+    page.html = page.html.replaceAll(oldName, newName);
+    writeFileSync(join(root, page.file), page.html);
+  }
+
+  appendFileSync(join(root, "_headers"), earlyHints(pages));
+  copyResults(root);
+  writeSecurityTxt(root);
+  await indexForSearch(root);
+
+  if (!process.env.NO_CARDS) logger.info(`${drawCards(root)} link-preview cards drawn`);
+}
 
 export const postBuild = () => ({
   name: "browserfriend-postbuild",
-  hooks: {
-    "astro:build:done": async ({ dir, logger }) => {
-      const root = fileURLToPath(dir);
-      const pages = readdirSync(root, { recursive: true })
-        .filter((f) => f.endsWith(".html"))
-        .map((f) => [f, readFileSync(join(root, f), "utf8")]);
-
-      // 1. Geist: found by its @font-face, cut to every character in the pages and scripts, plus printable ASCII.
-      const geist = pages[0][1].match(/font-family:Geist-[0-9a-f]+;src:url\("\/_astro\/fonts\/([^"]+)"/)?.[1];
-      if (!geist) throw new Error("postbuild: no Geist @font-face in the pages");
-      const scripts = readdirSync(join(root, "_astro"))
-        .filter((f) => f.endsWith(".js"))
-        .map((f) => readFileSync(join(root, "_astro", f), "utf8"));
-      const text = [
-        ...new Set(
-          String.fromCharCode(...Array.from({ length: 95 }, (_, i) => 32 + i), 160) +
-            pages.map((p) => p[1]).join("") +
-            scripts.join(""),
-        ),
-      ].join("");
-      const font = readFileSync(join(root, "_astro/fonts", geist));
-      const cut = await subsetFont(font, text, { targetFormat: "woff2" });
-      const name = createHash("sha256").update(cut).digest("hex").slice(0, 16) + ".woff2";
-      writeFileSync(join(root, "_astro/fonts", name), cut);
-      rmSync(join(root, "_astro/fonts", geist));
-      logger.info(
-        `Geist cut to ${text.length} characters: ${(font.length / 1024).toFixed(1)} KB to ${(cut.length / 1024).toFixed(1)} KB`,
-      );
-
-      // 2. Early Hints.
-      let headers = "";
-      for (const p of pages) {
-        p[1] = p[1].replaceAll(geist, name);
-        writeFileSync(join(root, p[0]), p[1]);
-        if (p[0] === "404.html") continue;
-        const links = [
-          ...p[1].matchAll(/<link rel="preload" href="([^"]+)" as="font" type="([^"]+)" crossorigin>/g),
-        ];
-        const path =
-          "/" +
-          p[0]
-            .replace(/\\/g, "/")
-            .replace(/(^|\/)?index\.html$/, "")
-            .replace(/\.html$/, "");
-        headers +=
-          `${path}\n` +
-          links
-            .map(([, href, type]) => `  Link: <${href}>; rel=preload; as=font; type="${type}"; crossorigin\n`)
-            .join("");
-      }
-      appendFileSync(join(root, "_headers"), headers);
-
-      // 3. Bot-detection results.
-      mkdirSync(join(root, "results"), { recursive: true });
-      for (const f of list("detect/results").filter((f) => f.endsWith(".json")))
-        copyFileSync(join(ROOT, "detect/results", f), join(root, "results", f));
-
-      // 4. security.txt (RFC 9116), valid for a year from the build.
-      mkdirSync(join(root, ".well-known"), { recursive: true });
-      const expires = new Date(Date.now() + 365 * 864e5).toISOString().replace(/\.\d+Z$/, "Z");
-      writeFileSync(
-        join(root, ".well-known/security.txt"),
-        `Contact: ${REPO}/security/advisories/new\nExpires: ${expires}\nPolicy: ${SITE}/docs/security\nPreferred-Languages: en\nCanonical: ${SITE}/.well-known/security.txt\n`,
-      );
-
-      // 5. Search.
-      const { index } = await pagefind.createIndex();
-      await index.addDirectory({ path: root });
-      await index.writeFiles({ outputPath: join(root, "pagefind") });
-      await pagefind.close();
-
-      // 6. Link-preview cards.
-      if (!process.env.NO_CARDS) logger.info(`${await cards(root)} link-preview cards drawn`);
-    },
-  },
+  hooks: { "astro:build:done": afterBuild },
 });

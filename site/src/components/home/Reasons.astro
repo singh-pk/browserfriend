@@ -1,0 +1,24 @@
+---
+// "Why browserfriend": a tile for each point in the README, with a small drawing.
+//   reasons  each point's { title, html }
+import "../../styles/home/reasons.css";
+import { reasonIcon } from "../../lib/icons.mjs";
+import Section from "./Section.astro";
+
+const { reasons } = Astro.props;
+---
+
+<Section headingId="why-h">
+  <Fragment slot="title">
+    Why <span class="serif">browserfriend.</span>
+  </Fragment>
+  <ul class="grid3 tiles" data-reveal="each">
+    {reasons.map(({ title, html }) => (
+      <li class="card tile">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" set:html={reasonIcon(title)} />
+        <h3>{title}</h3>
+        <p set:html={html} />
+      </li>
+    ))}
+  </ul>
+</Section>

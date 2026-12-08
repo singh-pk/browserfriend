@@ -1,0 +1,66 @@
+---
+// The storyboard: six drawn steps of one job, from the ask to the answer. Its words are written here; the
+// drawings are src/art/story-1.svg to story-6.svg.
+//   saving  { times, server }: the biggest token saving, as the README states it
+import "../../styles/home/story.css";
+import Section from "./Section.astro";
+
+const { saving } = Astro.props;
+
+const drawings = import.meta.glob("../../art/story-*.svg", { query: "?raw", import: "default", eager: true });
+
+const STEPS = [
+  {
+    title: "Your agent asks",
+    text: "You ask Claude Code, Codex or Cursor for something. Your agent hands the job to bf.",
+  },
+  {
+    title: "Opens its own browser",
+    text: "A separate Chrome profile, apart from yours. Sign in once and it stays signed in.",
+  },
+  {
+    title: "Reads it like a person",
+    text: "It reads what the page shows. Text aimed at AI agents is cut before your agent sees it.",
+  },
+  {
+    title: "Clicks and types like a person",
+    text: "Real mouse moves on a curved path, key-by-key typing, human pauses in between.",
+  },
+  {
+    title: "Passes the bot check, stops for you",
+    text: "Sites see a normal person. If one asks for a captcha, bf stops and raises a flag for you.",
+    you: true,
+  },
+  {
+    title: "Brings back only what you asked",
+    text: `One small result instead of the whole page: ${saving.times}× fewer tokens than ${saving.server}.`,
+  },
+];
+---
+
+<Section id="how" headingId="how-h">
+  <Fragment slot="title">
+    One job, <span class="serif">from ask to answer.</span>
+  </Fragment>
+  <p slot="intro">
+    Your agent asks, bf does the browsing like a person would, and only the answer comes back. Six steps, one
+    real job.{" "}
+    <a class="go" href="/docs/how-it-works">
+      How it works, in detail
+    </a>
+  </p>
+  <ol class="grid3 story" data-reveal="each">
+    {STEPS.map(({ title, text, you }, i) => (
+      <li>
+        <figure class:list={["scene", { you }]}>
+          <Fragment set:html={drawings[`../../art/story-${i + 1}.svg`]} />
+        </figure>
+        <h3>
+          <span class="step">{i + 1}</span>
+          {title}
+        </h3>
+        <p>{text}</p>
+      </li>
+    ))}
+  </ol>
+</Section>

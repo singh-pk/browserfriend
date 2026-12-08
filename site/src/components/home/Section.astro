@@ -1,0 +1,20 @@
+---
+// A band of the home page: a centred head (its title and an optional line under it) over the content.
+//   id         the section's anchor, when the nav links to it
+//   headingId  the title's id, which names the section for screen readers
+//   class      extra classes for the band
+// Slots: "title" for the heading's words, "intro" for the line under it, and the content.
+const { id, headingId, class: className } = Astro.props;
+---
+
+<section class:list={["band", className]} id={id} aria-labelledby={headingId}>
+  <div class="wrap">
+    <div class="head">
+      <h2 id={headingId}>
+        <slot name="title" />
+      </h2>
+      {Astro.slots.has("intro") && <slot name="intro" />}
+    </div>
+    <slot />
+  </div>
+</section>

@@ -12,7 +12,6 @@
 .toc {
   position: sticky;
   top: calc(var(--nav) + 36px);
-  max-height: calc(100vh - var(--nav) - 64px);
   max-height: calc(100dvh - var(--nav) - 64px);
   overflow-y: auto;
   overscroll-behavior: contain;

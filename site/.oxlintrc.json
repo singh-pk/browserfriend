@@ -26,8 +26,8 @@
     "id-length": [
       "error",
       {
-        "min": 2,
-        "exceptions": ["i", "_"],
+        "min": 3,
+        "exceptions": ["i", "_", "id", "to", "at", "ok", "by", "of", "is", "on", "in", "up", "go"],
         "properties": "never"
       }
     ],

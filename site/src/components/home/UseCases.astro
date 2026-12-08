@@ -1,0 +1,22 @@
+---
+// What people use it for: the README's use cases, as a checklist in one card.
+//   useCases  each row's { title, html }
+import "../../styles/home/use-cases.css";
+import Section from "./Section.astro";
+
+const { useCases } = Astro.props;
+---
+
+<Section headingId="uses-h">
+  <Fragment slot="title">
+    What people <span class="serif">use it for.</span>
+  </Fragment>
+  <ul class="card uses" data-reveal>
+    {useCases.map(({ title, html }) => (
+      <li>
+        <b>{title}</b>
+        <p set:html={html} />
+      </li>
+    ))}
+  </ul>
+</Section>

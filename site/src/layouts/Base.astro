@@ -1,12 +1,11 @@
 ---
 // Every page's shell: the head (title, description, link-preview card, structured data, fonts, icons),
 // the nav, the page, the footer and search.
-//   path         the page's address, e.g. "/" or "/docs/usage"; null for the 404 page (not indexed)
-//   title        the <title> of a page with no path (the 404); every other page's title, description and
+//   path         the page's address, e.g. "/" or "/docs/usage"; none on the 404 page, which isn't indexed
+//   title        the <title> of a page with no path; every other page's title, description and
 //                link-preview card come from src/lib/seo.mjs
-//   ld           the page's own JSON-LD (an object or a list), joined into one graph with the site, the page
-//                and its maker
-//   current      the nav section to mark ("docs")
+//   items        the page's own structured-data items, added to its graph (src/lib/structured-data.mjs)
+//   section      the part of the site the page belongs to ("docs"), marked in the nav
 //   serif, mono  preload the serif (for headlines) or the code font, when the page shows them at once
 import { Font } from "astro:assets";
 import "../styles/tokens.css";
@@ -14,48 +13,26 @@ import "../styles/base.css";
 import "../styles/motion.css";
 import "../styles/buttons.css";
 import "../styles/code.css";
-import Nav from "../components/Nav.astro";
-import Footer from "../components/Footer.astro";
-import Search from "../components/Search.astro";
-import Prerender from "../components/Prerender.astro";
-import Analytics from "../components/Analytics.astro";
 import favicon from "../../../assets/brand/logo.svg?url";
+import touchIcon from "../../../assets/brand/apple-touch-icon.png?url";
 import icon32 from "../../../assets/brand/icon-32.png?url";
-import touch from "../../../assets/brand/apple-touch-icon.png?url";
-import { SITE, mdPath } from "../lib/repo.mjs";
-import { MAKER, X_CREATOR, X_SITE, card, cardFile, meta, x } from "../lib/seo.mjs";
+import Analytics from "../components/Analytics.astro";
+import Footer from "../components/Footer.astro";
+import Nav from "../components/Nav.astro";
+import Prerender from "../components/Prerender.astro";
+import Search from "../components/Search.astro";
+import { SITE, X_CREATOR, X_SITE } from "../lib/config.mjs";
+import { markdownPath } from "../lib/links.mjs";
+import { card, cardFile, meta } from "../lib/seo.mjs";
+import { pageGraph } from "../lib/structured-data.mjs";
+import { color } from "../lib/tokens.mjs";
 
-const { path = null, ld, current, serif = false, mono = false } = Astro.props;
+const { path, items = [], section, serif = false, mono = false } = Astro.props;
 const { title, description } = path ? meta(path) : { title: Astro.props.title, description: null };
 const url = path && SITE + path;
-const image = path && SITE + cardFile(path),
-  alt = path && card(path).alt;
-// One graph: the site, this page, its maker, and what the page adds (the app on the home page, an article in the docs).
-const graph = path && {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${SITE}/#website`,
-      url: `${SITE}/`,
-      name: "browserfriend",
-      inLanguage: "en-US",
-      publisher: { "@id": MAKER["@id"] },
-    },
-    {
-      "@type": "WebPage",
-      "@id": url,
-      url,
-      name: title,
-      description,
-      inLanguage: "en-US",
-      isPartOf: { "@id": `${SITE}/#website` },
-      primaryImageOfPage: { "@type": "ImageObject", url: image, width: 1200, height: 630 },
-    },
-    { ...MAKER, sameAs: [x(X_CREATOR), "https://github.com/singh-pk"] },
-    ...[ld ?? []].flat().map(({ "@context": _, ...item }) => item),
-  ],
-};
+const image = path && SITE + cardFile(path);
+const alt = path && card(path).alt;
+const graph = path && pageGraph({ path, title, description }, items);
 ---
 
 <!doctype html>
@@ -65,19 +42,19 @@ const graph = path && {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
-    <meta name="theme-color" content="#fffcf7" />
+    <meta name="theme-color" content={color("bg")} />
     <meta name="color-scheme" content="light" />
     <Font cssVariable="--font-geist" preload />
     <Font cssVariable="--font-serif" preload={serif} />
     <Font cssVariable="--font-mono" preload={mono} />
     <link rel="icon" href={favicon} type="image/svg+xml" />
     <link rel="icon" href={icon32} sizes="32x32" type="image/png" />
-    <link rel="apple-touch-icon" href={touch} />
+    <link rel="apple-touch-icon" href={touchIcon} />
     <link rel="manifest" href="/manifest.webmanifest" />
     {path ? (
       <>
         <link rel="canonical" href={url} />
-        <link rel="alternate" type="text/markdown" href={mdPath(path)} title="This page in Markdown" />
+        <link rel="alternate" type="text/markdown" href={markdownPath(path)} title="This page in Markdown" />
         <meta property="og:type" content={path === "/" ? "website" : "article"} />
         <meta property="og:url" content={url} />
         <meta property="og:site_name" content="browserfriend" />
@@ -98,7 +75,6 @@ const graph = path && {
     ) : (
       <meta name="robots" content="noindex" />
     )}
-    <slot name="head" />
     <Prerender />
     <Analytics />
   </head>
@@ -106,9 +82,9 @@ const graph = path && {
     <a class="skip" href="#main">
       Skip to content
     </a>
-    <Nav current={current} />
+    <Nav section={section} />
     <slot />
-    <Footer />
+    <Footer path={path} />
     <Search />
     <script>
       import "../scripts/site.js";

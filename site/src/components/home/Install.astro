@@ -1,0 +1,90 @@
+---
+// The install card: a tab for each AI app with its command, and the first thing to ask.
+//   requirements  the README's note above the commands
+//   clients       each app's { name, language, code }
+//   firstAsk      the first request to try, as HTML
+import "../../styles/home/install.css";
+import { escapeHTML } from "../../lib/markdown.mjs";
+import Section from "./Section.astro";
+
+const { requirements, clients, firstAsk } = Astro.props;
+
+// A shell word's role, for its colour: the command, a flag, a value (a path or a name with @), or the rest.
+function wordRole(word, i) {
+  if (i === 0) return "cmd";
+
+  if (word.startsWith("--")) return "flag";
+
+  return /[/@]/.test(word) ? "val" : "sub";
+}
+
+// Shell commands are coloured word by word, and each word stays whole when the line wraps.
+const paintLine = (line) =>
+  line
+    .split(" ")
+    .map((word, i) => `<span class="w ${wordRole(word, i)}">${escapeHTML(word)}</span>`)
+    .join(" ");
+
+const paintShell = (code) => code.split("\n").map(paintLine).join("\n");
+
+// JSON is coloured by keys, string values and punctuation.
+function paintJSON(code) {
+  return escapeHTML(code).replace(/("[^"]*")(\s*:)?|([{}[\],:])/g, (_, string, colon, punctuation) => {
+    if (punctuation) return `<span class="p">${punctuation}</span>`;
+
+    if (colon) return `<span class="key">${string}</span><span class="p">${colon}</span>`;
+
+    return `<span class="str">${string}</span>`;
+  });
+}
+
+const tabs = clients.map((client) => ({
+  ...client,
+  label: client.language === "json" ? "Any MCP client" : client.name,
+  html: client.language === "json" ? paintJSON(client.code) : paintShell(client.code),
+}));
+---
+
+<Section id="install" headingId="install-h">
+  <Fragment slot="title">
+    Install in <span class="serif">one line.</span>
+  </Fragment>
+  <p slot="intro">{requirements}</p>
+  <div class="install card" data-reveal>
+    <div class="bar">
+      <div class="seg" role="tablist" aria-label="Your AI app">
+        {tabs.map((tab, i) => (
+          <button
+            type="button"
+            role="tab"
+            id={`tab-${i}`}
+            aria-controls={`panel-${i}`}
+            aria-selected={i === 0 ? "true" : "false"}
+            tabindex={i === 0 ? 0 : -1}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+    </div>
+    {tabs.map((tab, i) => (
+      <div class="panel" role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} hidden={i !== 0}>
+        {tab.language === "json" && (
+          <p class="for">
+            {tab.name.replace(/, or any MCP client$/, "")} or any other MCP client: add this to its MCP
+            settings.
+          </p>
+        )}
+        <pre><code set:html={tab.html} /></pre>
+      </div>
+    ))}
+    <div class="ask">
+      <p>
+        Then ask your agent: <Fragment set:html={firstAsk} />
+      </p>
+      <a class="link" href="/docs/install">
+        Updating and more apps
+      </a>
+    </div>
+  </div>
+</Section>

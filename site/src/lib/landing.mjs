@@ -1,85 +1,121 @@
 // What the home page says, read from the repository: README.md for the words, detect/results/ for the
-// bot-detection results, plugin/release.json for the version. Each reader fails loudly if the file no longer
-// has the shape it expects, so a change to the README can't silently drop something from the site.
-import { linkTarget, list, read } from "./repo.mjs";
+// bot-detection results, plugin/release.json for the version. Each reader fails loudly if the file no
+// longer has the shape it expects, so a change to the README can't silently drop something from the site.
+import { inlineMarkdown } from "./markdown.mjs";
+import { list, read } from "./repo.mjs";
 
 const README = read("README.md");
 
+function fail(problem) {
+  throw new Error(`README.md: ${problem}`);
+}
+
+// The text of a "## Title" section, up to the next one.
 function section(title) {
-  const m = README.match(new RegExp(`^## ${title}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"));
-  if (!m) throw new Error(`README.md has no "## ${title}" section`);
-  return m[1];
+  const match = README.match(new RegExp(`^## ${title}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, "m"));
+
+  return match ? match[1] : fail(`no "## ${title}" section`);
 }
 
-// Inline Markdown to HTML: links (resolved for the site), bold, italics and code. Nothing else is expected.
-export function inline(md, from = "README.md") {
-  const esc = md.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  return esc
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-    .replace(
-      /\[([^\]]+)\]\(([^)]+)\)/g,
-      (_, text, href) => `<a href="${linkTarget(href, from)}">${text}</a>`,
-    );
+// The rows of a section's table, as cells, without the header's divider row.
+function tableRows(markdown) {
+  const rows = [...markdown.matchAll(/^\|(.+)\|$/gm)].map((row) =>
+    row[1].split("|").map((cell) => cell.trim()),
+  );
+
+  return rows.filter((cells) => !/^:?-+:?$/.test(cells[1]));
 }
-const noEmoji = (s) => s.replace(/^\p{Extended_Pictographic}️?\s*/u, "");
 
-// The bold sentence under the title, and the line of clients after it.
-export const tagline =
-  README.match(/^# browserfriend\n\n\*\*(.+)\*\*\n\n(.+)\n/m)?.slice(1) ??
-  (() => {
-    throw new Error("README.md: no tagline under the title");
-  })();
+const withoutEmoji = (text) => text.replace(/^\p{Extended_Pictographic}️?\s*/u, "");
 
-// "Why browserfriend": [title, text] for each point.
-export const why = [...section("Why browserfriend").matchAll(/^- (.+?)\*\*(.+?)\*\* (.+)$/gm)].map(
-  ([, , title, text]) => [title.replace(/\.$/, ""), inline(text)],
+// The bold sentence under the title, and the line of apps after it.
+const [, sentence, worksWith] =
+  README.match(/^# browserfriend\n\n\*\*(.+)\*\*\n\n(.+)\n/m) ?? fail("no tagline");
+
+export const tagline = { sentence, worksWith };
+
+// "Why browserfriend": a title and text for each point.
+export const reasons = [...section("Why browserfriend").matchAll(/^- (.+?)\*\*(.+?)\*\* (.+)$/gm)].map(
+  ([, , title, text]) => ({ title: title.replace(/\.$/, ""), html: inlineMarkdown(text) }),
 );
-if (why.length < 4) throw new Error("README.md: Why browserfriend lists fewer than 4 points");
 
-// "Use cases": [title, text] for each row.
-export const useCases = [...section("Use cases").matchAll(/^\| (.+?) \| (.+?) \|$/gm)]
+if (reasons.length < 4) fail("Why browserfriend lists fewer than 4 points");
+
+// "Use cases": a title and text for each row.
+export const useCases = tableRows(section("Use cases"))
   .slice(1)
-  .map(([, a, b]) => [noEmoji(a).replace(/\*\*/g, ""), inline(b)]);
+  .map(([title, text]) => ({ title: withoutEmoji(title).replaceAll("**", ""), html: inlineMarkdown(text) }));
 
-// "Install": the note above the commands, each client's commands, and the line after them.
+// "Install": what it needs, each app's commands, and the first thing to ask.
 const install = section("Install");
-export const needs = install.trim().split("\n")[0];
+
+export const requirements = install.trim().split("\n")[0];
+
 export const clients = [...install.matchAll(/^\*\*(.+?)\*\*\n\n```(\w+)\n([\s\S]*?)```/gm)].map(
-  ([, name, lang, code]) => ({ name, lang, code: code.trimEnd() }),
+  ([, name, language, code]) => ({ name, language, code: code.trimEnd() }),
 );
-if (clients.length < 3) throw new Error("README.md: Install has fewer than 3 clients");
-export const firstAsk = inline(install.match(/^Then ask your agent: (.+)$/m)?.[1] ?? "");
 
-// "How it compares": the table, as rows of cells, and the tokens each server used per task.
-export const compare = [...section("How it compares").matchAll(/^\|(.+)\|$/gm)]
-  .map((m) => m[1].split("|").map((c) => c.trim()))
-  .filter((r) => !/^:?-+:?$/.test(r[1]));
-export const compareIntro = inline(section("How it compares").trim().split("\n")[0]);
+if (clients.length < 3) fail("Install has fewer than 3 apps");
+
+export const firstAsk = inlineMarkdown(install.match(/^Then ask your agent: (.+)$/m)?.[1] ?? "");
+
+// "How it compares": its first line, and the table as rows of cells (the first row names the servers).
+const compareSection = section("How it compares");
+
+export const comparison = {
+  intro: inlineMarkdown(compareSection.trim().split("\n")[0]),
+  rows: tableRows(compareSection),
+};
+
+// Thousands of input tokens per task, for each server in the table.
 const tokenRow =
-  compare.find((r) => r[0] === "Input tokens per task") ??
-  (() => {
-    throw new Error("README.md: no Input tokens per task row");
-  })();
-export const tokens = compare[0]
-  .slice(1)
-  .map((name, i) => ({ name, k: parseFloat(tokenRow[i + 1].replace(/\*/g, "")) }));
+  comparison.rows.find((cells) => cells[0] === "Input tokens per task") ?? fail("no token row");
 
-// The bot-detection results: one file per site in detect/results/.
-export const detect = list("detect/results")
-  .filter((f) => f.endsWith(".json"))
-  .map((f) => {
-    const r = JSON.parse(read(`detect/results/${f}`));
-    for (const k of ["name", "url", "verdict", "summary", "when", "browser"])
-      if (!(k in r)) throw new Error(`detect/results/${f} has no ${k}`);
-    return { ...r, file: f, date: r.when.slice(0, 10), chrome: r.browser.split(".")[0] };
+export const tokens = comparison.rows[0].slice(1).map((name, i) => ({
+  name,
+  thousands: parseFloat(tokenRow[i + 1].replaceAll("*", "")),
+}));
+
+// How many times fewer tokens browserfriend uses than another server, as the tagline states it (worked
+// out there from unrounded results), or else from the table's rounded figures.
+export function timesFewer(server) {
+  const stated = sentence.match(new RegExp(`([\\d.]+)× fewer(?: tokens)? than ${server}`));
+
+  if (stated) return stated[1];
+
+  const theirs = tokens.find((row) => row.name === server).thousands;
+
+  return (theirs / tokens[0].thousands).toFixed(1);
+}
+
+// The server browserfriend saves the most against, as the tagline names it.
+export const biggestSaving = {
+  server: "Chrome DevTools MCP",
+  times:
+    sentence.match(/([\d.]+)× fewer than Chrome DevTools MCP/)?.[1] ??
+    fail("no saving against Chrome DevTools MCP"),
+};
+
+// The bot-detection results: one file per site in detect/results/, by name.
+const REQUIRED = ["name", "url", "verdict", "summary", "when", "browser"];
+
+export const detectResults = list("detect/results")
+  .filter((file) => file.endsWith(".json"))
+  .map((file) => {
+    const result = JSON.parse(read(`detect/results/${file}`));
+    const missing = REQUIRED.find((key) => !(key in result));
+
+    if (missing) throw new Error(`detect/results/${file} has no ${missing}`);
+
+    return { ...result, file, date: result.when.slice(0, 10), chrome: result.browser.split(".")[0] };
   })
-  .sort((a, b) => a.name.localeCompare(b.name));
-export const humans = detect.filter((r) => r.verdict === "human").length;
-export const lastRun = detect
-  .map((r) => r.date)
-  .sort()
+  .toSorted((first, second) => first.name.localeCompare(second.name));
+
+export const humanVerdicts = detectResults.filter((result) => result.verdict === "human").length;
+
+export const lastRun = detectResults
+  .map((result) => result.date)
+  .toSorted()
   .at(-1);
 
 export const release = JSON.parse(read("plugin/release.json")).version;

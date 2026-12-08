@@ -1,0 +1,51 @@
+---
+// The top of the home page: the release, the headline and its promise, the calls to action, the drawing of
+// one job, and the apps it works with.
+//   release      the version, e.g. "v0.3.0"
+//   saving       { times, server }: the biggest token saving, as the README states it
+//   worksWith    the README's "Works with …" line
+//   run          the drawing's data (HeroRun.astro)
+import "../../styles/home/hero.css";
+import { REPO } from "../../lib/config.mjs";
+import HeroRun from "./HeroRun.astro";
+
+const { release, saving, worksWith, run } = Astro.props;
+const apps = worksWith.replace(/^Works with /, "").replace(/\.$/, "");
+---
+
+<section class="hero">
+  <div class="wrap">
+    <a class="eyebrow" href={`${REPO}/releases`}>
+      <span class="ver">{release}</span>Open-source browser MCP server
+      <span class="arr" aria-hidden="true">
+        →
+      </span>
+    </a>
+    <h1>
+      Give your agent a browser it uses <span class="serif">like a person.</span>
+    </h1>
+    <p class="lede">
+      A real Chrome at a human pace, hard for sites to tell from a person.
+      <br />
+      And {saving.times}× fewer tokens than <span class="nowrap">{saving.server}</span>.
+    </p>
+    <div class="ctas">
+      <a class="btn" href="#install">
+        Install{" "}
+        <span class="arr" aria-hidden="true">
+          →
+        </span>
+      </a>
+      <a class="btn quiet" href="/docs">
+        Read the docs
+      </a>
+    </div>
+  </div>
+  <div class="wrap">
+    <HeroRun {...run} />
+  </div>
+  <div class="wrap works">
+    <span>Works with</span>
+    <p>{apps}</p>
+  </div>
+</section>

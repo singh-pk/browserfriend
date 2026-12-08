@@ -23,14 +23,16 @@ import { extname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createRequire } from "node:module";
 import { chrome as findChrome } from "../assets/brand/render.mjs";
-import { ROOT, SITE } from "./src/lib/repo.mjs";
+import { SITE } from "./src/lib/config.mjs";
+import { ROOT } from "./src/lib/repo.mjs";
 import { audit, report } from "./seo-audit.mjs";
 
 const OUT = join(ROOT, "_site");
 const BUDGET = { "/": 90, other: 60 }; // KB, gzip: the HTML with its CSS, the script and the preloaded fonts
-const fails = [];
-const fail = (where, msg) => fails.push(`${where}: ${msg}`);
-const read = (f) => readFileSync(join(OUT, f), "utf8");
+const failures = [];
+const fail = (where, message) => failures.push(`${where}: ${message}`);
+const read = (file) => readFileSync(join(OUT, file), "utf8");
+
 if (!existsSync(join(OUT, "index.html"))) {
   console.error("No _site/: run npm run build first.");
   process.exit(2);
@@ -38,58 +40,65 @@ if (!existsSync(join(OUT, "index.html"))) {
 
 /* ---------- 1. Boundaries ---------- */
 
-const packed = JSON.parse(
-  execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  }),
-)[0].files.map((f) => f.path);
-for (const f of packed) if (/^(site|_site|assets)\//.test(f)) fail("npm package", `includes ${f}`);
-if (!readFileSync(join(ROOT, "site/go.mod"), "utf8").includes("module "))
+const packOutput = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+  cwd: ROOT,
+  encoding: "utf8",
+  stdio: ["ignore", "pipe", "ignore"],
+});
+const packedFiles = JSON.parse(packOutput)[0].files.map((entry) => entry.path);
+
+for (const file of packedFiles) {
+  if (/^(site|_site|assets)\//.test(file)) fail("npm package", `includes ${file}`);
+}
+
+if (!readFileSync(join(ROOT, "site/go.mod"), "utf8").includes("module ")) {
   fail("site/go.mod", "missing: the Go module would include the website");
-if (
-  !readFileSync(join(ROOT, "plugin/assets/icon.png")).equals(
-    readFileSync(join(ROOT, "assets/brand/icon-512.png")),
-  )
-)
+}
+
+const pluginIcon = readFileSync(join(ROOT, "plugin/assets/icon.png"));
+const brandIcon = readFileSync(join(ROOT, "assets/brand/icon-512.png"));
+
+if (!pluginIcon.equals(brandIcon)) {
   fail("plugin/assets/icon.png", "differs from assets/brand/icon-512.png (node assets/brand/render.mjs)");
+}
 
 // Colours are written once, in src/styles/tokens.css; every other stylesheet uses var(--…).
-for (const file of readdirSync("src/styles", { recursive: true }).filter((name) => name.endsWith(".css"))) {
-  if (file === "tokens.css") continue;
+const stylesheets = readdirSync("src/styles", { recursive: true }).filter((name) => name.endsWith(".css"));
 
-  const raw = readFileSync(join("src/styles", file), "utf8").match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\((?!var\()/i);
+for (const stylesheet of stylesheets) {
+  if (stylesheet === "tokens.css") continue;
 
-  if (raw) fail(`src/styles/${file}`, `writes the colour ${raw[0]}; use a token from tokens.css`);
+  const css = readFileSync(join("src/styles", stylesheet), "utf8");
+  const colour = css.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\((?!var\()/i);
+
+  if (colour) fail(`src/styles/${stylesheet}`, `writes the colour ${colour[0]}; use a token from tokens.css`);
 }
 
 /* ---------- A static server, as Cloudflare Pages serves _site/ ---------- */
 
+// Turns a _headers path pattern, where * matches anything, into a regular expression.
+function patternToRegExp(pattern) {
+  const escaped = pattern.trim().replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+
+  return new RegExp("^" + escaped.replace(/\*/g, ".*") + "$");
+}
+
 // _headers: each block is a path pattern and its headers.
-const rules = read("_headers")
+const headerRules = read("_headers")
   .split(/\n(?=\S)/)
-  .filter((b) => !b.startsWith("#") && b.trim())
-  .map((b) => {
-    const [pattern, ...lines] = b.trim().split("\n");
-    const re = new RegExp(
-      "^" +
-        pattern
-          .trim()
-          .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-          .replace(/\*/g, ".*") +
-        "$",
+  .filter((block) => !block.startsWith("#") && block.trim())
+  .map((block) => {
+    const [pattern, ...lines] = block.trim().split("\n");
+    const headers = lines.map((line) =>
+      line
+        .trim()
+        .split(/:\s(.*)/s)
+        .slice(0, 2),
     );
-    return [
-      re,
-      lines.map((l) =>
-        l
-          .trim()
-          .split(/:\s(.*)/s)
-          .slice(0, 2),
-      ),
-    ];
+
+    return [patternToRegExp(pattern), headers];
   });
+
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -104,22 +113,38 @@ const TYPES = {
   ".wasm": "application/wasm",
   ".pf_meta": "application/octet-stream",
 };
-function file(path) {
-  let p = normalize(decodeURIComponent(path));
-  if (p.endsWith("/")) p += "index.html";
-  else if (!extname(p)) p += ".html"; // /docs/usage serves docs/usage.html
-  const f = join(OUT, p);
-  return f.startsWith(OUT) && existsSync(f) && statSync(f).isFile() ? f : null;
+
+// The file in _site/ that a URL path is served from, or null when there is none.
+function servedFile(path) {
+  let relative = normalize(decodeURIComponent(path));
+
+  if (relative.endsWith("/")) relative += "index.html";
+  else if (!extname(relative)) relative += ".html"; // /docs/usage serves docs/usage.html
+
+  const file = join(OUT, relative);
+  const exists = file.startsWith(OUT) && existsSync(file) && statSync(file).isFile();
+
+  return exists ? file : null;
 }
-const server = createServer((req, res) => {
-  const path = new URL(req.url, "http://x").pathname;
-  const f = file(path);
-  const headers = { "content-type": TYPES[extname(f || ".html")] || "application/octet-stream" };
-  for (const [re, lines] of rules)
-    if (re.test(path)) for (const [k, v] of lines) if (k !== "Link") headers[k] = v;
-  res.writeHead(f ? 200 : 404, headers).end(readFileSync(f || join(OUT, "404.html")));
+
+const server = createServer((request, response) => {
+  const path = new URL(request.url, "http://x").pathname;
+  const file = servedFile(path);
+  const headers = { "content-type": TYPES[extname(file || ".html")] || "application/octet-stream" };
+
+  for (const [pattern, ruleHeaders] of headerRules) {
+    if (!pattern.test(path)) continue;
+
+    for (const [name, value] of ruleHeaders) {
+      if (name !== "Link") headers[name] = value;
+    }
+  }
+
+  response.writeHead(file ? 200 : 404, headers).end(readFileSync(file || join(OUT, "404.html")));
 });
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
+
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 /* ---------- Chrome over the DevTools protocol ---------- */
@@ -137,97 +162,145 @@ const browser = spawn(
   ],
   { stdio: ["ignore", "ignore", "pipe"] },
 );
-const wsURL = await new Promise((ok, no) => {
-  let buf = "";
-  browser.stderr.on("data", (d) => {
-    buf += d;
-    const m = buf.match(/ws:\/\/\S+/);
-    if (m) ok(m[0]);
+
+// Chrome prints the address of its DevTools socket on stderr once it is ready.
+const socketUrl = await new Promise((resolve, reject) => {
+  let stderr = "";
+
+  browser.stderr.on("data", (chunk) => {
+    stderr += chunk;
+
+    const match = stderr.match(/ws:\/\/\S+/);
+
+    if (match) resolve(match[0]);
   });
-  setTimeout(() => no(new Error("Chrome did not start")), 15000);
+  setTimeout(() => reject(new Error("Chrome did not start")), 15000);
 });
-const ws = new WebSocket(wsURL);
-await new Promise((r) => (ws.onopen = r));
-let seq = 0;
-const pending = new Map(),
-  listeners = new Set();
-ws.onmessage = (e) => {
-  const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) {
-    pending.get(m.id)(m);
-    pending.delete(m.id);
-  } else if (m.method) for (const f of listeners) f(m);
-};
+const socket = new WebSocket(socketUrl);
+
+await new Promise((resolve) => socket.addEventListener("open", resolve, { once: true }));
+
+let lastId = 0;
+const pending = new Map(); // command id -> the callback waiting for its reply
+const listeners = new Set(); // callbacks that see every event
+
+socket.addEventListener("message", (event) => {
+  const message = JSON.parse(event.data);
+
+  if (message.id && pending.has(message.id)) {
+    pending.get(message.id)(message);
+    pending.delete(message.id);
+  } else if (message.method) {
+    for (const listener of listeners) listener(message);
+  }
+});
+
 const send = (method, params = {}, sessionId) =>
-  new Promise((ok, no) => {
-    const id = ++seq;
-    pending.set(id, (m) => (m.error ? no(new Error(`${method}: ${m.error.message}`)) : ok(m.result)));
-    ws.send(JSON.stringify({ id, method, params, sessionId }));
+  new Promise((resolve, reject) => {
+    const id = ++lastId;
+
+    pending.set(id, (message) => {
+      if (message.error) reject(new Error(`${method}: ${message.error.message}`));
+      else resolve(message.result);
+    });
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
 
-// Opens a page; returns run(fn, ...args) to evaluate in it, the errors seen, and close().
+// Opens a page; returns run(pageFunction, ...args) and evaluate(expression) to run code in it, the errors seen,
+// and close().
 async function open(path, width) {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-  const s = (m, p) => send(m, p, sessionId);
+  const sendToPage = (method, params) => send(method, params, sessionId);
   const errors = [];
-  const listen = (m) => {
-    if (m.sessionId !== sessionId) return;
-    const p = m.params;
-    if (m.method === "Runtime.exceptionThrown")
-      errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
-    if (m.method === "Runtime.consoleAPICalled" && p.type === "error")
-      errors.push(p.args.map((a) => a.value ?? a.description).join(" "));
-    if (m.method === "Log.entryAdded" && p.entry.level === "error")
-      errors.push(`${p.entry.text} ${p.entry.url || ""}`.trim());
-    if (
-      m.method === "Network.responseReceived" &&
-      p.response.status >= 400 &&
-      !(path === "/404" && p.type === "Document")
-    )
-      errors.push(`HTTP ${p.response.status} ${p.response.url}`);
+
+  const listen = (message) => {
+    if (message.sessionId !== sessionId) return;
+
+    const { method, params } = message;
+
+    if (method === "Runtime.exceptionThrown") {
+      errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
+    }
+
+    if (method === "Runtime.consoleAPICalled" && params.type === "error") {
+      errors.push(params.args.map((argument) => argument.value ?? argument.description).join(" "));
+    }
+
+    if (method === "Log.entryAdded" && params.entry.level === "error") {
+      errors.push(`${params.entry.text} ${params.entry.url || ""}`.trim());
+    }
+
+    if (method === "Network.responseReceived" && params.response.status >= 400) {
+      // The 404 page is meant to answer 404.
+      const expected404 = path === "/404" && params.type === "Document";
+
+      if (!expected404) errors.push(`HTTP ${params.response.status} ${params.response.url}`);
+    }
   };
+
   listeners.add(listen);
-  await Promise.all([s("Runtime.enable"), s("Page.enable"), s("Log.enable"), s("Network.enable")]);
-  await s("Emulation.setDeviceMetricsOverride", {
+  await Promise.all([
+    sendToPage("Runtime.enable"),
+    sendToPage("Page.enable"),
+    sendToPage("Log.enable"),
+    sendToPage("Network.enable"),
+  ]);
+  await sendToPage("Emulation.setDeviceMetricsOverride", {
     width,
     height: 900,
     deviceScaleFactor: 1,
     mobile: width < 600,
   });
   // Reduced motion: axe then sees every element settled, not mid-fade.
-  await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  const loaded = new Promise((r) =>
-    listeners.add((m) => m.sessionId === sessionId && m.method === "Page.loadEventFired" && r()),
+  await sendToPage("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+
+  const loaded = new Promise((resolve) =>
+    listeners.add((message) => {
+      if (message.sessionId === sessionId && message.method === "Page.loadEventFired") resolve();
+    }),
   );
-  await s("Page.navigate", { url: ORIGIN + path });
+
+  await sendToPage("Page.navigate", { url: ORIGIN + path });
   await loaded;
-  await new Promise((r) => setTimeout(r, 300));
-  const run = async (fn, ...args) => {
-    const r = await s("Runtime.evaluate", {
-      expression: `(${fn})(...${JSON.stringify(args)})`,
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  const evaluate = async (expression) => {
+    const result = await sendToPage("Runtime.evaluate", {
+      expression,
       awaitPromise: true,
       returnByValue: true,
     });
-    if (r.exceptionDetails)
-      throw new Error(`${path}: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
-    return r.result.value;
+
+    if (result.exceptionDetails) {
+      const details = result.exceptionDetails;
+
+      throw new Error(`${path}: ${details.exception?.description || details.text}`);
+    }
+
+    return result.result.value;
   };
+
+  const run = (pageFunction, ...args) => evaluate(`(${pageFunction})(...${JSON.stringify(args)})`);
+
   return {
     run,
-    s,
+    evaluate,
     errors,
     close: () => {
       listeners.delete(listen);
+
       return send("Target.closeTarget", { targetId });
     },
   };
 }
 
-/* ---------- 3–5. Every page ---------- */
+/* ---------- 2. Every page ---------- */
 
 const sitemap = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(
-  (m) => m[1].slice(SITE.length) || "/",
+  (match) => match[1].slice(SITE.length) || "/",
 );
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const links = new Map(); // link -> the page it was found on
@@ -237,107 +310,161 @@ for (const path of [...sitemap, "/404"]) {
   for (const width of [320, 1280]) {
     const page = await open(path, width);
     const where = `${path} at ${width}px`;
-    const wide = await page.run(() =>
-      [...document.querySelectorAll("body *")]
-        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest("pre, .table, .search"))
-        .slice(0, 3)
-        .map((e) => e.outerHTML.slice(0, 80)),
-    );
-    if (await page.run(() => document.documentElement.scrollWidth > innerWidth))
-      fail(where, `wider than the screen: ${wide.join(" | ")}`);
-    if (width === 1280) {
-      await page.run((src) => {
-        (0, eval)(src);
-      }, AXE);
-      const violations = await page.run(async () =>
-        (await axe.run(document, { resultTypes: ["violations"] })).violations.map(
-          (v) => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`,
-        ),
+    const tooWide = await page.run(() => document.documentElement.scrollWidth > innerWidth);
+
+    if (tooWide) {
+      const widest = await page.run(() =>
+        [...document.querySelectorAll("body *")]
+          .filter(
+            (element) =>
+              element.getBoundingClientRect().right > innerWidth + 1 &&
+              !element.closest("pre, .table, .search"),
+          )
+          .slice(0, 3)
+          .map((element) => element.outerHTML.slice(0, 80)),
       );
-      for (const v of violations) fail(where, `accessibility: ${v}`);
-      const found = await page.run(() => ({
-        ids: [...document.querySelectorAll("[id]")].map((e) => e.id),
-        links: [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")),
-      }));
-      ids.set(path, new Set(found.ids));
-      for (const l of found.links) if (!links.has(l)) links.set(l, path);
+
+      fail(where, `wider than the screen: ${widest.join(" | ")}`);
     }
-    for (const e of page.errors) fail(where, e);
+
+    if (width === 1280) {
+      await page.evaluate(AXE);
+
+      const violations = await page.run(async () => {
+        const results = await axe.run(document, { resultTypes: ["violations"] });
+
+        return results.violations.map(
+          (violation) => `${violation.id} (${violation.nodes.length}): ${violation.nodes[0].target}`,
+        );
+      });
+
+      for (const violation of violations) fail(where, `accessibility: ${violation}`);
+
+      const found = await page.run(() => ({
+        ids: [...document.querySelectorAll("[id]")].map((element) => element.id),
+        links: [...document.querySelectorAll("a[href]")].map((anchor) => anchor.getAttribute("href")),
+      }));
+
+      ids.set(path, new Set(found.ids));
+
+      for (const link of found.links) {
+        if (!links.has(link)) links.set(link, path);
+      }
+    }
+
+    for (const error of page.errors) fail(where, error);
     await page.close();
   }
 }
 
-// 4. Links inside the site, and the links in the files agents read.
-for (const f of [
+/* ---------- 3. Links ---------- */
+
+// Links inside the site, and the links in the files agents read.
+const agentFiles = [
   "llms.txt",
   "llms-full.txt",
   "index.md",
-  ...sitemap.filter((p) => p !== "/").map((p) => p.slice(1) + ".md"),
-])
-  for (const [, url] of read(f).matchAll(/\]\((https:\/\/browserfriend\.pages\.dev[^)\s]*)\)/g))
-    if (!links.has(url)) links.set(url, "/" + f);
+  ...sitemap.filter((path) => path !== "/").map((path) => path.slice(1) + ".md"),
+];
+
+for (const file of agentFiles) {
+  for (const [, url] of read(file).matchAll(/\]\((https:\/\/browserfriend\.pages\.dev[^)\s]*)\)/g)) {
+    if (!links.has(url)) links.set(url, "/" + file);
+  }
+}
+
 for (const [href, from] of links) {
   const url = new URL(href, ORIGIN + from);
+
   if (href.startsWith(SITE)) url.href = ORIGIN + href.slice(SITE.length);
   if (url.origin !== ORIGIN) continue;
-  if (!file(url.pathname)) {
+
+  if (!servedFile(url.pathname)) {
     fail(from, `broken link: ${href}`);
     continue;
   }
+
   const id = decodeURIComponent(url.hash.slice(1));
-  const target = url.pathname === "/" ? "/" : url.pathname;
-  if (id && !ids.get(target)?.has(id)) fail(from, `no #${id} on ${target}`);
+
+  if (id && !ids.get(url.pathname)?.has(id)) fail(from, `no #${id} on ${url.pathname}`);
 }
 
-// 5. Search and answer engines.
+/* ---------- 4. Search and answer engines ---------- */
+
 const scored = audit(OUT);
-for (const r of scored) if (!r.ok) fail(`seo-audit ${r.group}`, r.name + (r.detail ? ` (${r.detail})` : ""));
+
+for (const result of scored) {
+  if (!result.ok)
+    fail(`seo-audit ${result.group}`, result.name + (result.detail ? ` (${result.detail})` : ""));
+}
+
 console.log(`search and answer engines: ${report(scored)}`);
 
-/* ---------- 6. Search ---------- */
+/* ---------- 5. Search ---------- */
 
 {
   const page = await open("/docs", 1280);
   const hits = await page.run(async () => {
     document.querySelector("[data-search]").click();
-    await new Promise((r) => setTimeout(r, 800));
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
     const input = document.querySelector("#search input");
+
     input.value = "captcha";
     input.dispatchEvent(new Event("input"));
-    await new Promise((r) => setTimeout(r, 1500));
-    return [...document.querySelectorAll("#search li a")].map((a) => a.getAttribute("href"));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    return [...document.querySelectorAll("#search li a")].map((anchor) => anchor.getAttribute("href"));
   });
+
   if (!hits.length) fail("search", 'finds nothing for "captcha"');
-  for (const h of hits) if (!file(new URL(h, ORIGIN).pathname)) fail("search", `result links nowhere: ${h}`);
-  for (const e of page.errors) fail("search", e);
+
+  for (const hit of hits) {
+    if (!servedFile(new URL(hit, ORIGIN).pathname)) fail("search", `result links nowhere: ${hit}`);
+  }
+
+  for (const error of page.errors) fail("search", error);
   await page.close();
 }
 
-/* ---------- 7. Size ---------- */
+/* ---------- 6. Size ---------- */
 
-const script = [...read("index.html").matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]);
+const scripts = [...read("index.html").matchAll(/<script type="module" src="([^"]+)"/g)].map(
+  (match) => match[1],
+);
+const gzippedSize = (content) => gzipSync(content).length;
+
 for (const path of sitemap) {
   const html = read(path === "/" ? "index.html" : path.slice(1) + ".html");
-  const files = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font"/g)]
-    .map((m) => m[1])
-    .concat(script);
-  const kb =
-    (gzipSync(html).length + files.reduce((n, f) => n + gzipSync(readFileSync(join(OUT, f))).length, 0)) /
-    1024;
+  const fonts = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font"/g)].map((match) => match[1]);
+  const assetBytes = [...fonts, ...scripts].reduce(
+    (total, file) => total + gzippedSize(readFileSync(join(OUT, file))),
+    0,
+  );
+  const kilobytes = (gzippedSize(html) + assetBytes) / 1024;
   const budget = BUDGET[path] ?? BUDGET.other;
-  if (kb > budget) fail(path, `${kb.toFixed(1)} KB before it shows, over its ${budget} KB budget`);
-  if (path === "/" || path === "/docs/usage") console.log(`${path}: ${kb.toFixed(1)} KB of ${budget} KB`);
+
+  if (kilobytes > budget) {
+    fail(path, `${kilobytes.toFixed(1)} KB before it shows, over its ${budget} KB budget`);
+  }
+
+  if (path === "/" || path === "/docs/usage") {
+    console.log(`${path}: ${kilobytes.toFixed(1)} KB of ${budget} KB`);
+  }
 }
 
-ws.close();
+socket.close();
 browser.kill();
-await new Promise((r) => browser.once("exit", r));
+await new Promise((resolve) => browser.once("exit", resolve));
 server.close();
 rmSync(profile, { recursive: true, force: true });
-if (fails.length) {
-  console.error(
-    `${fails.length} problem${fails.length > 1 ? "s" : ""}:\n` + fails.map((f) => "  " + f).join("\n"),
-  );
+
+if (failures.length) {
+  const plural = failures.length > 1 ? "s" : "";
+  const list = failures.map((failure) => "  " + failure).join("\n");
+
+  console.error(`${failures.length} problem${plural}:\n` + list);
   process.exit(1);
 }
+
 console.log(`site checked: ${sitemap.length} pages, ${links.size} links`);

@@ -4,7 +4,9 @@
 
 ```sh
 mise run site          # http://localhost:4321, rebuilt as you edit
-mise run site-check    # build into _site/ and check it, as CI does
+mise run site-check    # lint, build into _site/ and check it, as CI does
+npm run lint           # oxlint, oxfmt --check and Biome (CSS)
+npm run format         # oxfmt, then oxlint --fix
 ```
 
 Search works only on a build (`npm run build`, then `npx astro preview`), since its index is made after the pages.
@@ -22,37 +24,52 @@ Nothing on the site is a copy. Each page is read from the repository when the si
 | `/llms.txt`                                     | The repository's `llms.txt`, linking to those Markdown pages                                               |
 | `/results/*.json`                               | `detect/results/`                                                                                          |
 
-Only a few lines are written in `site/`: the home page's headline, the six storyboard captions and the closing line (`src/pages/index.astro`).
+Only a few lines are written in `site/`: the home page's headline (`Hero.astro`), the six storyboard captions (`Story.astro`) and the closing line (`Closing.astro`), all in `src/components/home/`.
 
 The build stops, saying what to fix, if a README section the home page reads is missing or changed shape, if a doc links to a file that doesn't exist, or if a Mermaid diagram changed. A diagram is drawn by hand for the site, in `src/diagrams/<page>.svg`, next to the exact Mermaid source it was drawn from (`<page>.mmd`). Change the Mermaid in the doc, and the build asks you to redraw the picture and copy the new source over.
 
-To add a docs page, add its row to the table in `docs/README.md` and its path to `GROUPS` in `src/lib/repo.mjs`.
+To add a docs page, add its row to the table in `docs/README.md` and its path to `GROUPS` in `src/lib/docs.mjs`.
 
 ## Layout
 
-| Path                              | What it is                                                                                                                        |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/repo.mjs`                | The pages and their addresses, and how a repository link becomes a site link                                                      |
-| `src/lib/landing.mjs`             | Reads the home page's words and numbers from the repository                                                                       |
-| `src/lib/doc-html.mjs`            | Turns a doc's GitHub Markdown into the site's page: callouts, diagrams, links                                                     |
-| `src/content.config.ts`           | Loads the docs                                                                                                                    |
-| `src/pages/`                      | The home page, the docs, the Markdown copies, `llms.txt`, `llms-full.txt`, the sitemap, the web manifest, the 404 page            |
-| `src/lib/seo.mjs`                 | Each page's search title and description, its link-preview card's words and alt text, and the project's profiles (GitHub, npm, X) |
-| `src/layouts/`, `src/components/` | The page shell, the docs layout, the nav, the footer, search                                                                      |
-| `src/styles/`                     | `base.css` on every page, `home.css` and `doc.css`                                                                                |
-| `src/scripts/site.js`             | The only script: copy buttons, tabs, search, "On this page"                                                                       |
-| `src/art/`, `src/diagrams/`       | The drawings of Pip, and the docs' diagrams                                                                                       |
-| `src/fonts/`                      | Geist, Geist Mono and Source Serif 4, with their licences                                                                         |
-| `public/`                         | `_headers` (security headers, caching) and `robots.txt` (AI crawlers named and allowed)                                           |
-| `postbuild.mjs`, `og.mjs`         | After the build: font cutting, Early Hints, results, `security.txt`, the search index, link-preview cards                         |
-| `check.mjs`, `seo-audit.mjs`      | The checks CI runs on the built site, and its search and answer-engine audit                                                      |
-| `DESIGN.md`                       | The colours, type and drawing rules                                                                                               |
+Pages load the data; components only draw what their props give them, and each imports its own stylesheet.
+
+| Path                                                             | What it is                                                                                                             |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/config.mjs`                                             | The site's address, the repository, npm, the X handles and the analytics token                                         |
+| `src/lib/repo.mjs`                                               | Reading files from the repository                                                                                      |
+| `src/lib/docs.mjs`                                               | The docs pages, their groups in the sidebar, names and descriptions                                                    |
+| `src/lib/links.mjs`                                              | How a repository link becomes a site link, and the Markdown copy of each page                                          |
+| `src/lib/landing.mjs`                                            | Reads the home page's words and numbers from the repository                                                            |
+| `src/lib/doc-html.mjs`                                           | Turns a doc's GitHub Markdown into the site's page: callouts, diagrams, links                                          |
+| `src/lib/markdown.mjs`                                           | Escaping, inline Markdown and plain text                                                                               |
+| `src/lib/seo.mjs`                                                | Each page's search title and description, and its link-preview card's words and alt text                               |
+| `src/lib/structured-data.mjs`                                    | The JSON-LD graph: the site, the maker and their profiles, the app, each docs page                                     |
+| `src/lib/icons.mjs`                                              | The small drawings beside docs cards and the "Why" tiles                                                               |
+| `src/lib/tokens.mjs`                                             | Reads colours from `tokens.css` for what CSS can't reach: link-preview cards, code colours, the manifest               |
+| `src/content.config.js`                                          | Loads the docs                                                                                                         |
+| `src/pages/`                                                     | The home page, the docs, the Markdown copies, `llms.txt`, `llms-full.txt`, the sitemap, the web manifest, the 404 page |
+| `src/layouts/`                                                   | The page shell (`Base.astro`) and the docs page (`Doc.astro`)                                                          |
+| `src/components/`                                                | The nav, the footer, search, the logo; `home/` has one component per home-page section                                 |
+| `src/styles/tokens.css`                                          | Every colour, radius, font, duration and size; the only stylesheet allowed raw colours                                 |
+| `src/styles/*.css`                                               | Shared by every page: `base`, `buttons`, `code`, `motion`; and the 404 page's `not-found`                              |
+| `src/styles/components/`, `docs/`, `home/`                       | One stylesheet per component, docs part or home-page section, named after it                                           |
+| `src/scripts/site.js`                                            | The only script: copy buttons, tabs, search, "On this page"                                                            |
+| `src/art/`, `src/diagrams/`                                      | The drawings of Pip, and the docs' diagrams                                                                            |
+| `src/fonts/`                                                     | Geist, Geist Mono and Source Serif 4, with their licences                                                              |
+| `public/`                                                        | `_headers` (security headers, caching) and `robots.txt` (AI crawlers named and allowed)                                |
+| `postbuild.mjs`, `og.mjs`                                        | After the build: font cutting, Early Hints, results, `security.txt`, the search index, link-preview cards              |
+| `check.mjs`, `seo-audit.mjs`                                     | The checks CI runs on the built site, and its search and answer-engine audit                                           |
+| `.oxlintrc.json`, `.oxfmtrc.json`, `biome.json`, `.editorconfig` | Lint and format settings                                                                                               |
+| `DESIGN.md`                                                      | The colours, type and drawing rules                                                                                    |
 
 `go.mod` here only keeps `site/` out of the Go module, so `go install` and `go test ./...` never see it.
 
 ## Checks
 
-`npm run check` (after `npm run build`) opens every page in Chrome at 320 and 1280 px, with the site's own security headers, and fails on: a console error or failed request, anything wider than the screen, an accessibility problem found by [axe](https://github.com/dequelabs/axe-core), a broken link or `#anchor`, search that finds nothing, and a page over its size budget. It also checks that the npm package ships no site files and that the plugin's icon and the header logo match `assets/brand/`.
+`npm run lint` runs [oxlint](https://oxc.rs/docs/guide/usage/linter) on the JavaScript and Astro files (with a blank line between steps, from `@stylistic`), [oxfmt](https://oxc.rs/docs/guide/usage/formatter) to check formatting, and [Biome](https://biomejs.dev) to lint the CSS, which Oxc doesn't cover yet. `npm run format` fixes what can be fixed.
+
+`npm run check` (after `npm run build`) opens every page in Chrome at 320 and 1280 px, with the site's own security headers, and fails on: a console error or failed request, anything wider than the screen, an accessibility problem found by [axe](https://github.com/dequelabs/axe-core), a broken link or `#anchor`, search that finds nothing, and a page over its size budget. It also checks that the npm package ships no site files, that the plugin's icon matches `assets/brand/`, and that no stylesheet but `tokens.css` writes a raw colour.
 
 It also runs `seo-audit.mjs`, the same search and answer-engine audit as Interview Magnet's, and prints a score for each group; any failed check fails the build:
 
@@ -66,7 +83,7 @@ It also runs `seo-audit.mjs`, the same search and answer-engine audit as Intervi
 
 ## Privacy
 
-The site counts visits with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), which sets no cookies and collects no personal data. Its token is in `src/lib/repo.mjs` (`ANALYTICS_TOKEN`); with none, no analytics loads. The site loads nothing else from other servers.
+The site counts visits with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), which sets no cookies and collects no personal data. Its token is in `src/lib/config.mjs` (`ANALYTICS_TOKEN`); with none, no analytics loads. The site loads nothing else from other servers.
 
 ## Licences
 

@@ -1,14 +1,17 @@
 ---
-// The bar at the top of every page. `current` is the section this page belongs to ("docs" or none).
+// The bar at the top of every page.
+//   section  the part of the site this page belongs to ("docs"), whose link is marked; none elsewhere
 import "../styles/components/nav.css";
+import { REPO } from "../lib/config.mjs";
 import Logo from "./Logo.astro";
-import { REPO } from "../lib/repo.mjs";
-const { current } = Astro.props;
+
+const { section } = Astro.props;
+
 const LINKS = [
-  ["/docs", "Docs", "docs"],
-  ["/#how", "How it works"],
-  ["/#compare", "Benchmark"],
-  ["/#bot-detection", "Bot detection"],
+  { href: "/docs", name: "Docs", section: "docs" },
+  { href: "/#how", name: "How it works" },
+  { href: "/#compare", name: "Comparison" },
+  { href: "/#bot-detection", name: "Bot detection" },
 ];
 ---
 
@@ -19,9 +22,9 @@ const LINKS = [
       browserfriend
     </a>
     <nav class="links" aria-label="Main">
-      {LINKS.map(([href, name, key]) => (
-        <a href={href} aria-current={key && key === current ? "page" : undefined}>
-          {name}
+      {LINKS.map((link) => (
+        <a href={link.href} aria-current={link.section && link.section === section ? "page" : undefined}>
+          {link.name}
         </a>
       ))}
     </nav>

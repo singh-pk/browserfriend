@@ -1,3 +1,4 @@
+/* A doc's running text (.prose): headings, links, lists, tables, code, callouts and diagrams. */
 .prose a:not(.anchor) {
   color: var(--accent-2);
   text-decoration: underline;

@@ -1,0 +1,38 @@
+---
+// The closing card: one last call to install, beside the mascot.
+//   mascot  the mascot's drawing (src/art/pip.svg)
+import "../../styles/home/closing.css";
+import { REPO } from "../../lib/config.mjs";
+
+const { mascot } = Astro.props;
+---
+
+<section class="band close" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="close-card" data-reveal>
+      <div>
+        <h2 id="close-h">
+          Hand your agent <span class="serif">the mouse.</span>
+        </h2>
+        <p>
+          Free and open source under <span class="nowrap">Apache-2.0</span>. Install it in a minute, and the
+          docs cover the rest.
+        </p>
+        <div class="ctas">
+          <a class="btn" href="#install">
+            Install{" "}
+            <span class="arr" aria-hidden="true">
+              →
+            </span>
+          </a>
+          <a class="btn quiet" href={REPO}>
+            Star on GitHub
+          </a>
+        </div>
+      </div>
+      <figure class="pip-art">
+        <Fragment set:html={mascot} />
+      </figure>
+    </div>
+  </div>
+</section>
