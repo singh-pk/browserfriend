@@ -82,14 +82,17 @@ func (b *Browser) create(ctx context.Context, params map[string]any) (*Tab, erro
 	return tab, nil
 }
 
+// ErrTabGone: the tab Attach was asked for cannot be attached (closed, or never there).
+var ErrTabGone = errors.New("is gone (closed?)")
+
 // Attach attaches to a page target that is already open (such as a tab the server opened in an earlier
-// call), with the same rules as NewTab.
+// call), with the same rules as NewTab. A tab it cannot attach to is reported as ErrTabGone.
 func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	var attached struct {
 		SessionID target.SessionID `json:"sessionId"`
 	}
 	if err := b.Call(ctx, "Target.attachToTarget", map[string]any{"targetId": id, "flatten": true}, &attached); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrTabGone, err)
 	}
 
 	tab := &Tab{browser: b, session: attached.SessionID, TargetID: id, events: newQueue(), ready: make(chan struct{}, 1), mouseX: 200, mouseY: 200}

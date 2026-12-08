@@ -303,7 +303,7 @@ func (s *Session) attach(ctx context.Context, id string) (*cdp.Tab, error) {
 
 	if tab == nil {
 		if tab, err = connection.Attach(ctx, target.ID(targetID)); err != nil {
-			return nil, fmt.Errorf("tab %s is gone (closed?): %w", id, err)
+			return nil, fmt.Errorf("tab %s %w", id, err)
 		}
 	}
 

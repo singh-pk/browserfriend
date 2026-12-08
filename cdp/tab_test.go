@@ -69,6 +69,17 @@ func TestNewTabAttachesWithoutRuntime(t *testing.T) {
 	}
 }
 
+// A tab that cannot be attached to is ErrTabGone, with the browser's reason kept.
+func TestAttachToAGoneTab(t *testing.T) {
+	t.Parallel()
+	browser := connect(t, newFake(t, refuse("Target.attachToTarget", "No target with given id found")))
+
+	_, err := browser.Attach(testContext(t), "T9")
+	if !errors.Is(err, ErrTabGone) || err.Error() != "is gone (closed?): Target.attachToTarget: No target with given id found (-32000)" {
+		t.Errorf("attach to a gone tab: %v", err)
+	}
+}
+
 // A tab in the current window, a window of its own and a background tab: none takes the person's focus.
 func TestNewTabsTakeNoFocus(t *testing.T) {
 	t.Parallel()
