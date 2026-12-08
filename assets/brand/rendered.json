@@ -1,0 +1,58 @@
+{
+  "sources": {
+    "logo.svg": "99a5e2c6ee94f02069ca15ac7d1a0d281bf9d7bd5fc7284fc5e871cbc2dc1d8f",
+    "app-icon.svg": "71bbf61c9c7c319af4b83ab1cd0072f22059eaf4a1d09774ce32b3edd4090d11"
+  },
+  "outputs": [
+    {
+      "file": "assets/brand/icon-512.png",
+      "from": "logo.svg",
+      "sizes": [
+        512
+      ]
+    },
+    {
+      "file": "plugin/assets/icon.png",
+      "from": "logo.svg",
+      "sizes": [
+        512
+      ]
+    },
+    {
+      "file": "assets/brand/icon-192.png",
+      "from": "logo.svg",
+      "sizes": [
+        192
+      ]
+    },
+    {
+      "file": "assets/brand/icon-32.png",
+      "from": "logo.svg",
+      "sizes": [
+        32
+      ]
+    },
+    {
+      "file": "assets/brand/apple-touch-icon.png",
+      "from": "app-icon.svg",
+      "sizes": [
+        180
+      ]
+    },
+    {
+      "file": "assets/brand/icon-maskable-512.png",
+      "from": "app-icon.svg",
+      "sizes": [
+        512
+      ]
+    },
+    {
+      "file": "assets/brand/favicon.ico",
+      "from": "logo.svg",
+      "sizes": [
+        32,
+        48
+      ]
+    }
+  ]
+}

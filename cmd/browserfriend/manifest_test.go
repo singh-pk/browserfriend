@@ -2,7 +2,12 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -153,11 +158,88 @@ func TestDownloadsLeaveSiteOut(t *testing.T) {
 		t.Errorf("plugin/ holds %q, want only %q", found, pluginFiles)
 	}
 
-	if !bytes.Equal(readFile(t, "plugin/assets/icon.png"), readFile(t, "assets/brand/icon-512.png")) {
-		t.Error("plugin/assets/icon.png differs from assets/brand/icon-512.png (bun assets/brand/render.mjs)")
-	}
-
 	if !bytes.Contains(readFile(t, "site/go.mod"), []byte("module ")) {
 		t.Error("site/go.mod has no module line: the Go module would include the website")
 	}
+}
+
+// The icons are rendered from assets/brand's SVGs (bun assets/brand/render.mjs), which records each SVG's
+// hash and every file it made, with its size, in rendered.json. An SVG that has changed since, a missing
+// file, one of the wrong size, or two copies of one icon that differ fail here, so no icon (the plugins'
+// included) shows an older drawing.
+func TestIconsRendered(t *testing.T) {
+	var rendered struct {
+		Sources map[string]string
+		Outputs []struct {
+			File  string
+			From  string
+			Sizes []int
+		}
+	}
+
+	readJSON(t, "assets/brand/rendered.json", &rendered)
+
+	for name, want := range rendered.Sources {
+		sum := sha256.Sum256(readFile(t, "assets/brand/"+name))
+		if got := hex.EncodeToString(sum[:]); got != want {
+			t.Errorf("assets/brand/%s changed since its icons were rendered: run bun assets/brand/render.mjs", name)
+		}
+	}
+
+	// Files rendered from one SVG at one size are one image: the plugins' icon is icon-512.png.
+	first := map[string]string{}
+
+	for _, output := range rendered.Outputs {
+		key := fmt.Sprint(output.From, output.Sizes)
+		if earlier, ok := first[key]; !ok {
+			first[key] = output.File
+		} else if !bytes.Equal(readFile(t, output.File), readFile(t, earlier)) {
+			t.Errorf("%s differs from %s, rendered from the same SVG at the same size", output.File, earlier)
+		}
+
+		if _, ok := rendered.Sources[output.From]; !ok {
+			t.Errorf("%s comes from %s, which rendered.json has no hash for", output.File, output.From)
+		}
+
+		if got := iconSizes(t, output.File); !slices.Equal(got, output.Sizes) {
+			t.Errorf("%s is %v px, rendered.json says %v (bun assets/brand/render.mjs)", output.File, got, output.Sizes)
+		}
+	}
+}
+
+// iconSizes is the width of each image in a square PNG, or in an .ico of PNGs.
+func iconSizes(t *testing.T, path string) []int {
+	t.Helper()
+
+	data := readFile(t, path)
+
+	if !strings.HasSuffix(path, ".ico") {
+		return []int{squarePNG(t, path, data)}
+	}
+
+	if len(data) < 6 || binary.LittleEndian.Uint16(data[2:]) != 1 {
+		t.Fatalf("%s: not an .ico", path)
+	}
+
+	var sizes []int
+
+	for i := range int(binary.LittleEndian.Uint16(data[4:])) {
+		entry := data[6+16*i:]
+		length, offset := binary.LittleEndian.Uint32(entry[8:]), binary.LittleEndian.Uint32(entry[12:])
+		sizes = append(sizes, squarePNG(t, path, data[offset:offset+length]))
+	}
+
+	return sizes
+}
+
+// squarePNG is a square PNG's width.
+func squarePNG(t *testing.T, path string, data []byte) int {
+	t.Helper()
+
+	config, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width != config.Height {
+		t.Fatalf("%s: not a square PNG (%v)", path, err)
+	}
+
+	return config.Width
 }
