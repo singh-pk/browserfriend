@@ -88,6 +88,8 @@ func main() {
 
 `Config(global)` gives the tool's settings: the global, browserfriend's intro and example on it, the program limits from `settings.json`, the worker, and the notes the functions leave for the next result. If you have notes of your own, wrap `Events` so the tool returns both. `session.Import(ctx, tool, servers)` adds MCP servers' tools here too, as `--config` does.
 
+If your tool is not an `mcptool.Tool`, `session.Functions()` gives the same functions to register yourself: each has its name, summary, description and input schema, `Act` (it changes a page, the browser or the session's tabs, rather than only reading), and `Run`, which takes the function's JSON arguments.
+
 Each program runs in a separate process with memory and time limits, so a runaway program can't take down your server. That process is your binary, started with `codemode.WorkerCommand`. Pass the same version to `codemode.Command` and `codemode.Serve`: the server refuses a worker from another build.
 
 `Options.Rewrite` changes each address a tab loads before it loads, for example to send a test run's pages to a local stand-in for the web. Leave it unset otherwise.

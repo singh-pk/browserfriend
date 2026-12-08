@@ -2,6 +2,7 @@ package browserfriend
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -225,5 +226,36 @@ func TestAddToAProjectsTool(t *testing.T) {
 	help, err := tool.Help("open")
 	if err != nil || !strings.Contains(config.Intro, "app.batch(") || strings.Contains(config.Intro, "bf.") || help == "" {
 		t.Errorf("intro %q, help %q %v", config.Intro, help, err)
+	}
+}
+
+// Functions gives a project's own tool every function the features turn on, the acts marked, each
+// run on its JSON arguments.
+func TestFunctionsForAProjectsOwnTool(t *testing.T) {
+	session := newServer(t, t.TempDir())
+
+	acts := map[string]bool{}
+	byName := map[string]Function{}
+
+	for _, function := range session.Functions() {
+		byName[function.Name] = function
+		acts[function.Name] = function.Act
+	}
+
+	if !acts["open"] || !acts["click"] || acts["snapshot"] || acts["settings"] {
+		t.Errorf("acts %v", acts)
+	}
+
+	if _, ok := byName["park"]; ok {
+		t.Error("park listed with features.session off")
+	}
+
+	tabs, err := byName["tabs"].Run(t.Context(), nil)
+	if err != nil || fmt.Sprint(tabs) != "[]" {
+		t.Errorf("tabs: %v, %v", tabs, err)
+	}
+
+	if _, err := byName["open"].Run(t.Context(), json.RawMessage(`{"url": 7}`)); err == nil || !strings.HasPrefix(err.Error(), "arguments for open: ") {
+		t.Errorf("bad arguments: %v", err)
 	}
 }

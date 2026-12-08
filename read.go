@@ -10,35 +10,37 @@ import (
 	"github.com/singh-pk/browserfriend/page"
 )
 
-// addReads adds the functions that read: the tabs, a page's text and controls, its DOM, and the browser.
-func (s *Session) addReads(tool *mcptool.Tool) {
-	mcptool.Add(tool, mcptool.Func{
-		Name: "tabs", Summary: "the open tabs",
-		Description: "The tabs this session opened: [{tab, url, title}].", Schema: none,
-	}, s.tabs)
+// readFunctions are the functions that read: the tabs, a page's text and controls, its DOM, and the browser.
+func (s *Session) readFunctions() []Function {
+	return []Function{
+		function(false, mcptool.Func{
+			Name: "tabs", Summary: "the open tabs",
+			Description: "The tabs this session opened: [{tab, url, title}].", Schema: none,
+		}, s.tabs),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "snapshot", Summary: "what the page shows, with refs",
-		Description: "The page as a person sees it: its visible text in reading order, each control in place as [name](ref) " +
-			"(with its role unless a link, = \"value\", (state)). Hidden text is left out.",
-		Schema: objectSchema(nil, mcptool.Object{
-			"full":  mcptool.Object{"type": "boolean", "description": "The whole page, not only what is in view."},
-			"links": mcptool.Object{"type": "boolean", "description": "Add each link's target after its ref."},
-		}),
-	}, s.snapshot)
+		function(false, mcptool.Func{
+			Name: "snapshot", Summary: "what the page shows, with refs",
+			Description: "The page as a person sees it: its visible text in reading order, each control in place as [name](ref) " +
+				"(with its role unless a link, = \"value\", (state)). Hidden text is left out.",
+			Schema: objectSchema(nil, mcptool.Object{
+				"full":  mcptool.Object{"type": "boolean", "description": "The whole page, not only what is in view."},
+				"links": mcptool.Object{"type": "boolean", "description": "Add each link's target after its ref."},
+			}),
+		}, s.snapshot),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "query", Summary: "run JavaScript on the page's DOM",
-		Description: "Runs js, a function body, on the page's DOM in a world of its own (the page's scripts cannot see it) and returns its JSON " +
-			"result: pull a list or table out in one call. ref(el) gives an element's ref for click and type.",
-		Schema: objectSchema([]string{"js"}, mcptool.Object{"js": stringSchema(`e.g. return [...document.querySelectorAll('h2')].map(h => h.innerText)`)}),
-	}, s.query)
+		function(false, mcptool.Func{
+			Name: "query", Summary: "run JavaScript on the page's DOM",
+			Description: "Runs js, a function body, on the page's DOM in a world of its own (the page's scripts cannot see it) and returns its JSON " +
+				"result: pull a list or table out in one call. ref(el) gives an element's ref for click and type.",
+			Schema: objectSchema([]string{"js"}, mcptool.Object{"js": stringSchema(`e.g. return [...document.querySelectorAll('h2')].map(h => h.innerText)`)}),
+		}, s.query),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "check", Summary: "what pages can see of the browser",
-		Description: "Opens a blank tab and reports the signs anti-bot scripts read (webdriver, headless, plugins, languages, a DevTools client with Runtime on).",
-		Schema:      none,
-	}, s.check)
+		function(false, mcptool.Func{
+			Name: "check", Summary: "what pages can see of the browser",
+			Description: "Opens a blank tab and reports the signs anti-bot scripts read (webdriver, headless, plugins, languages, a DevTools client with Runtime on).",
+			Schema:      none,
+		}, s.check),
+	}
 }
 
 // tabs lists the session's tabs in order, dropping those that are gone.

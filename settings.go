@@ -131,15 +131,17 @@ func savePort(home string, port int) error {
 	return safefile.Write(file, append(data, '\n'), 0o600)
 }
 
-// addSettings adds the function that reads the settings and changes them for the session.
-func (s *Session) addSettings(tool *mcptool.Tool) {
-	mcptool.Add(tool, mcptool.Func{
-		Name: "settings", Summary: "read or change the settings",
-		Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
-			"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
-			"Program limits and the browser take effect on the next start, features only from settings.json.",
-		Schema: mcptool.Object{"type": "object", "additionalProperties": true},
-	}, s.settings)
+// settingsFunctions hold the function that reads the settings and changes them for the session.
+func (s *Session) settingsFunctions() []Function {
+	return []Function{
+		function(false, mcptool.Func{
+			Name: "settings", Summary: "read or change the settings",
+			Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
+				"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
+				"Program limits and the browser take effect on the next start, features only from settings.json.",
+			Schema: mcptool.Object{"type": "object", "additionalProperties": true},
+		}, s.settings),
+	}
 }
 
 func (s *Session) settings(_ context.Context, change json.RawMessage) (any, error) {
