@@ -100,6 +100,8 @@ The full Go API is on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browse
 
 `Options.Rewrite` changes each address a tab loads before it loads, for example to send a test run's pages to a local stand-in for the web. Leave it unset otherwise.
 
+`Options.Browser` sets the browser the session drives when your program already keeps one somewhere other than `<Home>/profile`. It is a [`browser.Config`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser#Config): the profile folder, session file, port, browser program, and `SavePort`, which records a new port if the browser has to move to one. `settings.json` still comes from the home folder, but its `browser` part is ignored. Start, open and close that browser with the same config, through `browser.Ensure`, `browser.Start` and `browser.Close`, so that only one program manages it.
+
 ## Go: the packages underneath
 
 The functions are built on packages you can also use on their own, for browser work of your own in Go:
