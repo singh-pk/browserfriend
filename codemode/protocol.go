@@ -6,20 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"sync"
 )
 
 // The server and the worker running a program talk in lines of JSON, one message per line. The server
-// sends start first; the worker asks with call, help and lookup, each with an id, and the server answers
+// sends start first; the worker asks with call and help, each with an id, and the server answers
 // each with reply and the same id (calls from batch are in flight together); the worker ends with
 // done.
 const (
-	operationStart  = "start"  // server: run Code under Limits; Global.Names are the functions it can call; Version is the server's
-	operationCall   = "call"   // worker: run Name on Args
-	operationHelp   = "help"   // worker: the help of Name
-	operationLookup = "lookup" // worker: why Name is not a function a program can call
-	operationReply  = "reply"  // server: the answer to the message with ID
-	operationDone   = "done"   // worker: the program's result (its JSON as Text), or its error
+	operationStart = "start" // server: run Code under Limits; Global.Names are the functions it can call; Version is the server's
+	operationCall  = "call"  // worker: run Name on Args
+	operationHelp  = "help"  // worker: the help of Name
+	operationReply = "reply" // server: the answer to the message with ID
+	operationDone  = "done"  // worker: the program's result (its JSON as Text), or its error
 )
 
 type message struct {
@@ -46,40 +46,36 @@ var errGarbled = errors.New("it wrote output that is not the protocol")
 
 // lines reads messages, each at most max bytes (0: any size).
 type lines struct {
-	reader *bufio.Reader
-	max    int
+	scanner *bufio.Scanner
+	max     int
 }
 
 func newLines(reader io.Reader, max int) *lines {
-	return &lines{reader: bufio.NewReaderSize(reader, 64<<10), max: max}
+	if max == 0 {
+		max = math.MaxInt
+	}
+
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 0, 64<<10), max)
+
+	return &lines{scanner: scanner, max: max}
 }
 
 func (l *lines) next() (message, error) {
-	var buffer []byte
-
-	for {
-		chunk, err := l.reader.ReadSlice('\n')
-
-		buffer = append(buffer, chunk...)
-		if l.max > 0 && len(buffer) > l.max {
+	if !l.scanner.Scan() {
+		err := l.scanner.Err()
+		switch {
+		case errors.Is(err, bufio.ErrTooLong):
 			return message{}, fmt.Errorf("%w: a line over %d MB", errGarbled, l.max>>20)
+		case err == nil:
+			err = io.EOF
 		}
 
-		if err == nil {
-			break
-		}
-
-		if !errors.Is(err, bufio.ErrBufferFull) {
-			if err == io.EOF && len(buffer) > 0 {
-				err = io.ErrUnexpectedEOF
-			}
-
-			return message{}, err
-		}
+		return message{}, err
 	}
 
 	var received message
-	if err := json.Unmarshal(buffer, &received); err != nil {
+	if err := json.Unmarshal(l.scanner.Bytes(), &received); err != nil {
 		return message{}, fmt.Errorf("%w: %v", errGarbled, err)
 	}
 

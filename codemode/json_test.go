@@ -27,7 +27,7 @@ func TestResultJSON(t *testing.T) {
 		`let a = []; for (let i = 1; i < 1000; i++) a = [a]; return a.length`:                                                                                                                                        `1`,
 		nest(maxDepth): strings.Repeat("[", maxDepth) + strings.Repeat("]", maxDepth),
 	} {
-		out, err := Run(context.Background(), env, limits, code)
+		out, err := run(context.Background(), env, limits, code)
 		if err != nil || string(out) != want {
 			t.Errorf("%.80s: %.80s %v, want %.80s", code, out, err, want)
 		}
@@ -38,7 +38,7 @@ func TestResultJSON(t *testing.T) {
 		"const a = []; a[0] = a; return a":            "the returned value cannot be turned into JSON",
 		"return {toJSON() { throw new Error('no') }}": "the returned value cannot be turned into JSON",
 	} {
-		if _, err := Run(context.Background(), env, limits, code); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := run(context.Background(), env, limits, code); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%.80s: %v, want %q", code, err, want)
 		}
 	}
@@ -70,12 +70,12 @@ func TestResultLimitExact(t *testing.T) {
 		limits := testLimits
 
 		limits.Result = len(full)
-		if out, err := Run(context.Background(), env, limits, code); err != nil || string(out) != full {
+		if out, err := run(context.Background(), env, limits, code); err != nil || string(out) != full {
 			t.Errorf("%s at its own size (%d): %s, %v", value, len(full), out, err)
 		}
 
-		limits.Result--
-		if _, err := Run(context.Background(), env, limits, code); err == nil || !strings.Contains(err.Error(), "KB limit") {
+		limits.Result-- // the worker counts the fewest bytes; the server checks the exact size
+		if _, err := Isolated(context.Background(), env, limits, code, worker(t, WorkerCommand)); err == nil || !strings.Contains(err.Error(), "KB limit") {
 			t.Errorf("%s one byte over (%d): %v", value, limits.Result, err)
 		}
 	}
@@ -89,7 +89,7 @@ func TestResultTooBigStopsEarly(t *testing.T) {
 	limits.Time = time.Minute
 	start := time.Now()
 
-	_, err := Run(context.Background(), fakeEnv(&counters{}), limits, `return new Array(5e6).fill("x")`)
+	_, err := run(context.Background(), fakeEnv(&counters{}), limits, `return new Array(5e6).fill("x")`)
 	if err == nil || !strings.Contains(err.Error(), "over the 1 KB limit") {
 		t.Errorf("huge result: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestResultStopsAtTheTimeLimit(t *testing.T) {
 	limits := testLimits
 	limits.Time = 200 * time.Millisecond
 
-	_, err := Run(context.Background(), fakeEnv(&counters{}), limits, `return {toJSON() { while (true) {} }}`)
+	_, err := run(context.Background(), fakeEnv(&counters{}), limits, `return {toJSON() { while (true) {} }}`)
 	if err == nil || !strings.Contains(err.Error(), "ran out of time (200ms)") {
 		t.Errorf("stuck toJSON: %v", err)
 	}

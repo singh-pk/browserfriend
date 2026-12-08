@@ -8,7 +8,7 @@ import (
 
 // What would crash or hang the server ends the worker instead: memory past maxMemory (the watcher, or
 // on Linux the address-space cap of limitOS), and a stack overflow in a built-in past maxStack. Each
-// is an Error saying why, and the next program runs as usual.
+// is an error saying why, and the next program runs as usual.
 func TestGuardEndsTheWorker(t *testing.T) {
 	t.Parallel()
 

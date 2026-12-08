@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,7 +20,7 @@ func TestMain(m *testing.M) {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case WorkerCommand:
-			os.Exit(Serve(os.Stdin, os.Stdout, testVersion, os.Exit))
+			os.Exit(Serve(os.Stdin, os.Stdout, testVersion))
 		case "worker-hangs": // reads the program and never answers
 			newLines(os.Stdin, 0).next()
 			time.Sleep(time.Hour)
@@ -64,23 +65,20 @@ type counters struct {
 }
 
 // fakeEnv has four functions: echo returns its arguments, fail fails, slow takes 30ms, text returns
-// plain words. send is an action no program may call.
+// plain words. Called with any other name (such as send, an action no program may call), it refuses as
+// the server does.
 func fakeEnv(counts *counters) Env {
+	names := []string{"echo", "fail", "slow", "text"}
+
 	return Env{
 		Global: "rf",
-		Names:  []string{"echo", "fail", "slow", "text"},
-		Lookup: func(name string) error {
-			switch name {
-			case "echo", "fail", "slow", "text":
-				return nil
-			case "send":
-				return errors.New("send is not available")
+		Names:  names,
+		Help:   func(name string) (string, error) { return "help for " + name, nil },
+		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
+			if !slices.Contains(names, name) {
+				return "", unknown(names, name)
 			}
 
-			return errors.New("no function " + name)
-		},
-		Help: func(name string) (string, error) { return "help for " + name, nil },
-		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			counts.calls.Add(1)
 
 			switch name {
@@ -112,7 +110,7 @@ func fakeEnv(counts *counters) Env {
 
 var testLimits = Limits{Time: 5 * time.Second, Calls: 10, Result: 1000, Parallel: 4}
 
-// runner runs a program: Run in this process, or Isolated in a worker.
+// runner runs a program: run in this process, or Isolated in a worker.
 type runner func(ctx context.Context, env Env, limits Limits, code string) (json.RawMessage, error)
 
 func inWorker(t testing.TB) runner {
@@ -127,7 +125,7 @@ func inWorker(t testing.TB) runner {
 func runCode(t *testing.T, code string) (string, error) {
 	t.Helper()
 
-	out, err := Run(context.Background(), fakeEnv(&counters{}), testLimits, code)
+	out, err := run(context.Background(), fakeEnv(&counters{}), testLimits, code)
 
 	return string(out), err
 }
@@ -148,7 +146,7 @@ func errString(err error) string {
 	return err.Error()
 }
 
-// programs are code and what it gives under testLimits on fakeEnv: its JSON, or a part of its error. Run and
+// programs are code and what it gives under testLimits on fakeEnv: its JSON, or a part of its error. run and
 // Isolated give the same for each.
 var programs = []struct{ code, out, err string }{
 	{code: `return rf.echo({a: 1, b: [1, 2]})`, out: `{"a":1,"b":[1,2]}`},
@@ -161,13 +159,11 @@ var programs = []struct{ code, out, err string }{
 	{code: `return {s: "<b> & \u2028 é", n: [1.5, -0, 1e21]}`, out: "{\"s\":\"<b> & \u2028 é\",\"n\":[1.5,0,1e+21]}"},
 	{code: `try { rf.fail({}) } catch (e) { return e.message }`, out: `"it failed: bad id"`},
 	{code: `return rf.help("send")`, out: `"help for send"`},
-	{code: `return rf.help("rf.echo")`, out: `"help for echo"`},
 	{code: `return Object.keys(rf)`, out: `["echo","fail","slow","text","batch","help"]`},
 	{code: `return ["send" in rf, "echo" in rf, "batch" in rf]`, out: `[false,true,true]`},
 	{code: `rf.echo = 1; delete rf.echo; return typeof rf.echo`, out: `"function"`},
-	{code: "return rf.send({})", err: "send is not available (line 1)"},
+	{code: "return rf.send({})", err: `no function "send"; the functions are: echo, fail, slow, text (line 1)`},
 	{code: "const a = 1;\nreturn rf.fail({id: 2})", err: "it failed: bad id (line 2)"},
-	{code: "return rf.nope()", err: "no function nope"},
 	{code: "return rf.echo(5)", err: "echo takes one object of arguments, such as rf.echo({...})"},
 	{code: "return rf.echo([1])", err: "echo takes one object of arguments"},
 	{code: "return rf.echo(() => 1)", err: "echo takes one object of arguments"},
@@ -220,7 +216,7 @@ func checkBatch(t *testing.T, run runner) {
 		t.Fatalf("%s %v", out, err)
 	}
 
-	if got[0]["ok"].(map[string]any)["i"] != 0.0 || got[1]["error"] != "it failed: bad id" || !strings.Contains(got[2]["error"].(string), "not available") {
+	if got[0]["ok"].(map[string]any)["i"] != 0.0 || got[1]["error"] != "it failed: bad id" || !strings.Contains(got[2]["error"].(string), `no function "send"`) {
 		t.Errorf("batch: %s", out)
 	}
 
