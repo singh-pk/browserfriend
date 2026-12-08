@@ -30,15 +30,17 @@ func TestBatchNoCallsAfterTheTimeLimit(t *testing.T) {
 func TestRunTimesOut(t *testing.T) {
 	t.Parallel()
 	env := fakeEnv(&counters{})
-	l := lim
-	l.Time = 200 * time.Millisecond
+	limits := testLimits
+	limits.Time = 200 * time.Millisecond
+
 	start := time.Now()
-	if _, err := Run(context.Background(), env, l, `while (true) {}`); err == nil || !strings.Contains(err.Error(), "ran out of time (200ms)") || time.Since(start) > 3*time.Second {
+	if _, err := Run(context.Background(), env, limits, `while (true) {}`); err == nil || !strings.Contains(err.Error(), "ran out of time (200ms)") || time.Since(start) > 3*time.Second {
 		t.Errorf("loop: %v after %s", err, time.Since(start))
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Run(ctx, env, lim, `while (true) {}`); err == nil || err.Error() != "the program was cancelled" {
+	if _, err := Run(ctx, env, testLimits, `while (true) {}`); err == nil || err.Error() != "the program was cancelled" {
 		t.Errorf("cancelled: %v", err)
 	}
 }
@@ -58,7 +60,8 @@ func TestGlobalName(t *testing.T) {
 	env.Global = "ex"
 	one := env
 	one.Names = []string{"echo"}
-	for _, c := range []struct {
+
+	for _, test := range []struct {
 		env       Env
 		code, out string
 		err       string
@@ -70,9 +73,9 @@ func TestGlobalName(t *testing.T) {
 		{env: one, code: `ex.batch(1)`, err: `ex.batch([["echo", {...}], ["name", {...}]])`},
 		{env: env, code: `ex.echo(1)`, err: `such as ex.echo({...})`},
 	} {
-		out, err := Run(context.Background(), c.env, lim, c.code)
-		if c.err == "" && (err != nil || string(out) != c.out) || c.err != "" && !strings.Contains(errString(err), c.err) {
-			t.Errorf("%s: %s, %v; want %s%s", c.code, out, err, c.out, c.err)
+		out, err := Run(context.Background(), test.env, testLimits, test.code)
+		if test.err == "" && (err != nil || string(out) != test.out) || test.err != "" && !strings.Contains(errString(err), test.err) {
+			t.Errorf("%s: %s, %v; want %s%s", test.code, out, err, test.out, test.err)
 		}
 	}
 }
@@ -81,10 +84,10 @@ func TestGlobalName(t *testing.T) {
 func TestBadGlobalRefused(t *testing.T) {
 	t.Parallel()
 	for _, bad := range badGlobals {
-		var c counters
-		env := fakeEnv(&c)
+		var counts counters
+		env := fakeEnv(&counts)
 		env.Global = bad
-		if _, err := Run(context.Background(), env, lim, `return rf.echo({})`); err == nil || !strings.Contains(err.Error(), "not a free JavaScript name") || c.calls.Load() != 0 {
+		if _, err := Run(context.Background(), env, testLimits, `return rf.echo({})`); err == nil || !strings.Contains(err.Error(), "not a free JavaScript name") || counts.calls.Load() != 0 {
 			t.Errorf("global %q: %v", bad, err)
 		}
 	}
@@ -96,16 +99,16 @@ var badGlobals = []string{"", "a.b", "1x", "rf ", "undefined", "NaN", "Error", "
 // The limits travel to the worker under fixed names.
 func TestLimitsWireNames(t *testing.T) {
 	t.Parallel()
-	b, _ := json.Marshal(Limits{Time: time.Second, Calls: 2, Result: 3, Parallel: 4})
-	if string(b) != `{"time_ns":1000000000,"calls":2,"result":3,"parallel":4}` {
-		t.Errorf("%s", b)
+	encoded, _ := json.Marshal(Limits{Time: time.Second, Calls: 2, Result: 3, Parallel: 4})
+	if string(encoded) != `{"time_ns":1000000000,"calls":2,"result":3,"parallel":4}` {
+		t.Errorf("%s", encoded)
 	}
 }
 
 // wireBytes counts what encoding/json adds to JSON text as it writes it, and nothing else.
 func TestWireBytes(t *testing.T) {
 	t.Parallel()
-	for s, want := range map[string]int{
+	for text, want := range map[string]int{
 		``:                 0,
 		`{"a":"b"}`:        9,
 		`"<>&"`:            2 + 3*6,
@@ -113,11 +116,12 @@ func TestWireBytes(t *testing.T) {
 		`"中é"`:             2 + 3 + 2,
 		`"\u0001"`:         8, // already escaped by JSON.stringify
 	} {
-		if got := wireBytes(s); got != want {
-			t.Errorf("wireBytes(%s) = %d, want %d", s, got, want)
+		if got := wireBytes(text); got != want {
+			t.Errorf("wireBytes(%s) = %d, want %d", text, got, want)
 		}
-		if b, _ := json.Marshal(json.RawMessage(s)); s != "" && len(b) != wireBytes(s) {
-			t.Errorf("%s: encoding/json writes %d bytes, wireBytes says %d", s, len(b), wireBytes(s))
+
+		if encoded, _ := json.Marshal(json.RawMessage(text)); text != "" && len(encoded) != wireBytes(text) {
+			t.Errorf("%s: encoding/json writes %d bytes, wireBytes says %d", text, len(encoded), wireBytes(text))
 		}
 	}
 }

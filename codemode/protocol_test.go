@@ -14,14 +14,17 @@ import (
 func TestLines(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 200<<10) // past the reader's 64 KB buffer
-	rd := newLines(strings.NewReader(`{"op":"call","id":7,"name":"echo","args":{"a":1}}`+"\n"+`{"op":"done","text":"`+long+`"}`+"\n"), 0)
-	if m, err := rd.next(); err != nil || m.Operation != opCall || m.ID != 7 || m.Name != "echo" || string(m.Args) != `{"a":1}` {
-		t.Errorf("first: %+v, %v", m, err)
+	reader := newLines(strings.NewReader(`{"op":"call","id":7,"name":"echo","args":{"a":1}}`+"\n"+`{"op":"done","text":"`+long+`"}`+"\n"), 0)
+
+	if received, err := reader.next(); err != nil || received.Operation != operationCall || received.ID != 7 || received.Name != "echo" || string(received.Args) != `{"a":1}` {
+		t.Errorf("first: %+v, %v", received, err)
 	}
-	if m, err := rd.next(); err != nil || m.Operation != opDone || m.Text != long {
-		t.Errorf("long line: %d bytes, %v", len(m.Text), err)
+
+	if received, err := reader.next(); err != nil || received.Operation != operationDone || received.Text != long {
+		t.Errorf("long line: %d bytes, %v", len(received.Text), err)
 	}
-	if _, err := rd.next(); err != io.EOF {
+
+	if _, err := reader.next(); err != io.EOF {
 		t.Errorf("at the end: %v, want EOF", err)
 	}
 
@@ -39,39 +42,44 @@ func TestLines(t *testing.T) {
 // sender writes each message whole on its own line, even from many goroutines at once.
 func TestSender(t *testing.T) {
 	t.Parallel()
-	pr, pw := io.Pipe()
-	s := &sender{w: pw}
-	const n = 50
+	pipeReader, pipeWriter := io.Pipe()
+	out := &sender{writer: pipeWriter}
+	const messages = 50
 	text := strings.Repeat("y", 100<<10)
-	var wg sync.WaitGroup
-	for i := range n {
-		wg.Go(func() {
-			if err := s.send(message{Operation: opReply, ID: int64(i + 1), Text: text}); err != nil {
+	var waitGroup sync.WaitGroup
+
+	for i := range messages {
+		waitGroup.Go(func() {
+			if err := out.send(message{Operation: operationReply, ID: int64(i + 1), Text: text}); err != nil {
 				t.Error(err)
 			}
 		})
 	}
-	go func() { wg.Wait(); pw.Close() }()
-	rd := newLines(pr, 0)
+
+	go func() { waitGroup.Wait(); pipeWriter.Close() }()
+
+	reader := newLines(pipeReader, 0)
 	seen := map[int64]bool{}
 	for {
-		m, err := rd.next()
+		received, err := reader.next()
 		if err == io.EOF {
 			break
 		}
-		if err != nil || m.Text != text || seen[m.ID] {
-			t.Fatalf("message %d: %v", m.ID, err)
+		if err != nil || received.Text != text || seen[received.ID] {
+			t.Fatalf("message %d: %v", received.ID, err)
 		}
-		seen[m.ID] = true
-	}
-	if len(seen) != n {
-		t.Errorf("%d of %d messages", len(seen), n)
+		seen[received.ID] = true
 	}
 
-	if err := s.send(message{Operation: opCall, Args: json.RawMessage("{")}); err == nil {
+	if len(seen) != messages {
+		t.Errorf("%d of %d messages", len(seen), messages)
+	}
+
+	if err := out.send(message{Operation: operationCall, Args: json.RawMessage("{")}); err == nil {
 		t.Error("sent arguments that are not JSON")
 	}
-	if err := s.send(message{Operation: opDone}); !errors.Is(err, io.ErrClosedPipe) {
+
+	if err := out.send(message{Operation: operationDone}); !errors.Is(err, io.ErrClosedPipe) {
 		t.Errorf("send on a closed pipe: %v", err)
 	}
 }

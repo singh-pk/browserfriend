@@ -14,12 +14,12 @@ import (
 // each with reply and the same id (calls from batch are in flight together); the worker ends with
 // done.
 const (
-	opStart  = "start"  // server: run Code under Limits; Global.Names are the functions it can call; Version is the server's
-	opCall   = "call"   // worker: run Name on Args
-	opHelp   = "help"   // worker: the help of Name
-	opLookup = "lookup" // worker: why Name is not a function a program can call
-	opReply  = "reply"  // server: the answer to the message with ID
-	opDone   = "done"   // worker: the program's result (its JSON as Text), or its error
+	operationStart  = "start"  // server: run Code under Limits; Global.Names are the functions it can call; Version is the server's
+	operationCall   = "call"   // worker: run Name on Args
+	operationHelp   = "help"   // worker: the help of Name
+	operationLookup = "lookup" // worker: why Name is not a function a program can call
+	operationReply  = "reply"  // server: the answer to the message with ID
+	operationDone   = "done"   // worker: the program's result (its JSON as Text), or its error
 )
 
 type message struct {
@@ -46,53 +46,58 @@ var errGarbled = errors.New("it wrote output that is not the protocol")
 
 // lines reads messages, each at most max bytes (0: any size).
 type lines struct {
-	r   *bufio.Reader
-	max int
+	reader *bufio.Reader
+	max    int
 }
 
-func newLines(r io.Reader, max int) *lines {
-	return &lines{r: bufio.NewReaderSize(r, 64<<10), max: max}
+func newLines(reader io.Reader, max int) *lines {
+	return &lines{reader: bufio.NewReaderSize(reader, 64<<10), max: max}
 }
 
 func (l *lines) next() (message, error) {
-	var buf []byte
+	var buffer []byte
 	for {
-		chunk, err := l.r.ReadSlice('\n')
-		buf = append(buf, chunk...)
-		if l.max > 0 && len(buf) > l.max {
+		chunk, err := l.reader.ReadSlice('\n')
+		buffer = append(buffer, chunk...)
+		if l.max > 0 && len(buffer) > l.max {
 			return message{}, fmt.Errorf("%w: a line over %d MB", errGarbled, l.max>>20)
 		}
+
 		if err == nil {
 			break
 		}
+
 		if !errors.Is(err, bufio.ErrBufferFull) {
-			if err == io.EOF && len(buf) > 0 {
+			if err == io.EOF && len(buffer) > 0 {
 				err = io.ErrUnexpectedEOF
 			}
 			return message{}, err
 		}
 	}
-	var m message
-	if err := json.Unmarshal(buf, &m); err != nil {
+
+	var received message
+	if err := json.Unmarshal(buffer, &received); err != nil {
 		return message{}, fmt.Errorf("%w: %v", errGarbled, err)
 	}
-	return m, nil
+
+	return received, nil
 }
 
 // sender writes messages, one at a time.
 type sender struct {
-	mu sync.Mutex
-	w  io.Writer
+	mutex  sync.Mutex
+	writer io.Writer
 }
 
-// send writes m as one line.
-func (s *sender) send(m message) error {
-	b, err := json.Marshal(m)
+// send writes outgoing as one line.
+func (s *sender) send(outgoing message) error {
+	encoded, err := json.Marshal(outgoing)
 	if err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, err = s.w.Write(append(b, '\n'))
+
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	_, err = s.writer.Write(append(encoded, '\n'))
 	return err
 }

@@ -16,107 +16,122 @@ var (
 	errStopped = errors.New("the program's time is up")
 )
 
-// stringify is v's JSON as JSON.stringify writes it ("" for a value it leaves out), or as soon as it
+// stringify is value's JSON as JSON.stringify writes it ("" for a value it leaves out), or as soon as it
 // would take more than limit bytes errTooBig, nest more than maxDepth errTooDeep, and once the program's
 // context is done errStopped. JSON.stringify calls a replacer on every value before it writes it; this
 // one returns the value unchanged and adds up the fewest bytes each one can take and how deep it is, so a
 // huge or deeply nested value stops early instead of filling memory, overflowing the stack or running
 // past the time limit.
-func (r *run) stringify(v goja.Value, limit int) (string, error) {
-	n, root := 0, true
+func (r *run) stringify(value goja.Value, limit int) (string, error) {
+	size, root := 0, true
 	var stop error
 	// open are the objects whose members are being written, outermost first; last is the value the
 	// replacer passed on last, whose members come next when it is an object.
 	var open []goja.Value
 	var last goja.Value
-	replacer := r.vm.ToValue(func(c goja.FunctionCall) goja.Value {
-		val := c.Argument(1)
+
+	replacer := r.vm.ToValue(func(call goja.FunctionCall) goja.Value {
+		item := call.Argument(1)
 		if r.ctx.Err() != nil {
 			stop = errStopped
 		} else {
-			if c.This == last && last != nil {
+			if call.This == last && last != nil {
 				open = append(open, last)
 			} else {
-				for len(open) > 0 && open[len(open)-1] != c.This {
+				for len(open) > 0 && open[len(open)-1] != call.This {
 					open = open[:len(open)-1]
 				}
 			}
+
 			last = nil
-			depth := len(open) // how deep val sits: its holder's own depth, and one more for an object
-			if _, ok := val.(*goja.Object); ok {
-				last, depth = val, depth+1
+			depth := len(open) // how deep item sits: its holder's own depth, and one more for an object
+			if _, ok := item.(*goja.Object); ok {
+				last, depth = item, depth+1
 			}
-			n += r.jsonBytes(c.This, c.Argument(0), val, root)
+
+			size += r.jsonBytes(call.This, call.Argument(0), item, root)
 			root = false
 			switch {
-			case n > limit:
+			case size > limit:
 				stop = errTooBig
 			case depth > maxDepth:
 				stop = errTooDeep
 			}
 		}
+
 		if stop != nil {
 			r.throw(stop.Error())
 		}
-		return val
+
+		return item
 	})
-	s, err := r.json(goja.Undefined(), v, replacer)
+
+	text, err := r.json(goja.Undefined(), value, replacer)
 	if stop != nil {
 		return "", stop
 	}
+
 	if err != nil {
-		var ie *goja.InterruptedError
-		if errors.As(err, &ie) {
+		var interrupted *goja.InterruptedError
+		if errors.As(err, &interrupted) {
 			return "", errStopped
 		}
 		return "", err
 	}
-	if goja.IsUndefined(s) {
+
+	if goja.IsUndefined(text) {
 		return "", nil
 	}
-	return s.String(), nil
+
+	return text.String(), nil
 }
 
-// jsonBytes is the fewest bytes JSON.stringify writes for val under key in holder: the comma, the key
+// jsonBytes is the fewest bytes JSON.stringify writes for value under key in holder: the comma, the key
 // and the value's own text (a string's characters and quotes; an object or array only its brackets, as
 // its members come one by one).
-func (r *run) jsonBytes(holder, key, val goja.Value, root bool) int {
-	_, fn := goja.AssertFunction(val)
-	_, sym := val.(*goja.Symbol)
-	omitted := val == nil || goja.IsUndefined(val) || fn || sym
-	n := 0
-	if h, ok := holder.(*goja.Object); ok && !root {
+func (r *run) jsonBytes(holder, key, value goja.Value, root bool) int {
+	_, isFunction := goja.AssertFunction(value)
+	_, isSymbol := value.(*goja.Symbol)
+	omitted := value == nil || goja.IsUndefined(value) || isFunction || isSymbol
+
+	size := 0
+	if holderObject, ok := holder.(*goja.Object); ok && !root {
 		switch {
-		case h.ClassName() == "Array":
+		case holderObject.ClassName() == "Array":
 			if key.String() != "0" {
-				n++ // the comma before every element but the first
+				size++ // the comma before every element but the first
 			}
 			if omitted {
-				return n + 4 // a left-out value is null in an array
+				return size + 4 // a left-out value is null in an array
 			}
 		case omitted:
 			return 0
 		default:
 			// "key": — the comma is not counted, as the first member written has none
-			n += len(key.String()) + 3
+			size += len(key.String()) + 3
 		}
 	}
+
 	switch {
 	case omitted:
-		return n
-	case goja.IsNull(val):
-		return n + 4
-	case goja.IsString(val):
-		return n + val.(goja.String).Length() + 2
+		return size
+	case goja.IsNull(value):
+		return size + 4
+	case goja.IsString(value):
+		return size + value.(goja.String).Length() + 2
 	}
-	if _, ok := val.(*goja.Object); ok {
-		return n + 2
+
+	if _, ok := value.(*goja.Object); ok {
+		return size + 2
 	}
-	if goja.IsNumber(val) {
-		return n + 1
+
+	if goja.IsNumber(value) {
+		return size + 1
 	}
-	if b, ok := val.Export().(bool); ok && !b {
-		return n + 5
+
+	if boolean, ok := value.Export().(bool); ok && !boolean {
+		return size + 5
 	}
-	return n + 4 // true
+
+	return size + 4 // true
 }

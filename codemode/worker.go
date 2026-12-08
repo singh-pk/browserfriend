@@ -28,33 +28,39 @@ func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int
 	guard(os.Stderr)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	p := &proxy{out: &sender{w: out}, waiting: map[int64]chan message{}}
-	rd := newLines(in, 0)
-	start, err := rd.next()
-	if err != nil || start.Operation != opStart || start.Limits == nil {
+
+	server := &proxy{out: &sender{writer: out}, waiting: map[int64]chan message{}}
+	reader := newLines(in, 0)
+	start, err := reader.next()
+	if err != nil || start.Operation != operationStart || start.Limits == nil {
 		fmt.Fprintln(os.Stderr, "codemode-worker: no program to run:", err)
 		return 2
 	}
+
 	if start.Version != version {
-		msg := fmt.Sprintf("the server was updated: restart the session (this session runs %s, the installed server is %s)", start.Version, version)
-		p.out.send(message{Operation: opDone, Text: msg, Failed: true})
+		refusal := fmt.Sprintf("the server was updated: restart the session (this session runs %s, the installed server is %s)", start.Version, version)
+		server.out.send(message{Operation: operationDone, Text: refusal, Failed: true})
 		return 1
 	}
+
 	timers := &exitTimers{exit: exit}
 	defer timers.stop()
 	timers.after(start.Limits.Time+grace, "the program outlived its time limit")
-	go p.read(rd, func() {
+	go server.read(reader, func() {
 		cancel()
 		timers.after(grace, "the server closed the pipe")
 	})
-	res, err := Run(ctx, p.env(ctx, start.Global, start.Names), *start.Limits, start.Code)
-	done := message{Operation: opDone, Text: string(res)} // a string, so the server gets the JSON byte for byte
+
+	result, err := Run(ctx, server.env(ctx, start.Global, start.Names), *start.Limits, start.Code)
+	done := message{Operation: operationDone, Text: string(result)} // a string, so the server gets the JSON byte for byte
 	if err != nil {
-		done = message{Operation: opDone, Text: err.Error(), Failed: true}
+		done = message{Operation: operationDone, Text: err.Error(), Failed: true}
 	}
-	if p.out.send(done) != nil {
+
+	if server.out.send(done) != nil {
 		return 1
 	}
+
 	return 0
 }
 
@@ -62,22 +68,24 @@ func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int
 // anyway).
 type exitTimers struct {
 	exit    func(code int)
-	mu      sync.Mutex
+	mutex   sync.Mutex
 	timers  []*time.Timer
 	stopped bool
 }
 
-// after exits with 1 in d, saying why on stderr.
-func (t *exitTimers) after(d time.Duration, why string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+// after exits with 1 in delay, saying why on stderr.
+func (t *exitTimers) after(delay time.Duration, why string) {
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
 	if t.stopped {
 		return
 	}
-	t.timers = append(t.timers, time.AfterFunc(d, func() {
-		t.mu.Lock()
+
+	t.timers = append(t.timers, time.AfterFunc(delay, func() {
+		t.mutex.Lock()
 		stopped := t.stopped
-		t.mu.Unlock()
+		t.mutex.Unlock()
+
 		if !stopped {
 			fmt.Fprintf(os.Stderr, "codemode-worker: %s; exiting\n", why)
 			t.exit(1)
@@ -86,18 +94,19 @@ func (t *exitTimers) after(d time.Duration, why string) {
 }
 
 func (t *exitTimers) stop() {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
 	t.stopped = true
-	for _, tm := range t.timers {
-		tm.Stop()
+
+	for _, timer := range t.timers {
+		timer.Stop()
 	}
 }
 
 // proxy is a program's Env inside the worker: each call goes to the server and waits for its reply.
 type proxy struct {
 	out     *sender
-	mu      sync.Mutex
+	mutex   sync.Mutex
 	next    int64
 	waiting map[int64]chan message
 	gone    bool // the server closed the pipe: no reply will come
@@ -105,59 +114,65 @@ type proxy struct {
 
 // read hands each reply to the call waiting for it, until the server closes the pipe; then the program
 // stops.
-func (p *proxy) read(rd *lines, stop context.CancelFunc) {
+func (p *proxy) read(reader *lines, stop context.CancelFunc) {
 	for {
-		m, err := rd.next()
+		reply, err := reader.next()
 		if err != nil {
-			p.mu.Lock()
+			p.mutex.Lock()
 			p.gone = true
-			for id, ch := range p.waiting {
-				close(ch)
+			for id, waiter := range p.waiting {
+				close(waiter)
 				delete(p.waiting, id)
 			}
-			p.mu.Unlock()
+			p.mutex.Unlock()
+
 			stop()
 			return
 		}
-		p.mu.Lock()
-		ch := p.waiting[m.ID]
-		delete(p.waiting, m.ID)
-		p.mu.Unlock()
-		if ch != nil {
-			ch <- m
+
+		p.mutex.Lock()
+		waiter := p.waiting[reply.ID]
+		delete(p.waiting, reply.ID)
+		p.mutex.Unlock()
+
+		if waiter != nil {
+			waiter <- reply
 		}
 	}
 }
 
 var errServerGone = errors.New("the server stopped answering")
 
-// ask sends m and waits for its reply's text, or its error.
-func (p *proxy) ask(ctx context.Context, m message) (string, error) {
+// ask sends request and waits for its reply's text, or its error.
+func (p *proxy) ask(ctx context.Context, request message) (string, error) {
 	if err := ctx.Err(); err != nil { // out of time: the server must not start it
 		return "", err
 	}
-	ch := make(chan message, 1)
-	p.mu.Lock()
+
+	replies := make(chan message, 1)
+	p.mutex.Lock()
 	if p.gone {
-		p.mu.Unlock()
+		p.mutex.Unlock()
 		return "", errServerGone
 	}
 	p.next++
-	m.ID = p.next
-	p.waiting[m.ID] = ch
-	p.mu.Unlock()
-	if err := p.out.send(m); err != nil {
+	request.ID = p.next
+	p.waiting[request.ID] = replies
+	p.mutex.Unlock()
+
+	if err := p.out.send(request); err != nil {
 		return "", errServerGone
 	}
+
 	select {
-	case r, ok := <-ch:
+	case reply, ok := <-replies:
 		if !ok {
 			return "", errServerGone
 		}
-		if r.Failed {
-			return "", errors.New(r.Text)
+		if reply.Failed {
+			return "", errors.New(reply.Text)
 		}
-		return r.Text, nil
+		return reply.Text, nil
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
@@ -173,18 +188,20 @@ func (p *proxy) env(ctx context.Context, global string, names []string) Env {
 			if slices.Contains(names, name) {
 				return nil
 			}
-			text, err := p.ask(ctx, message{Operation: opLookup, Name: name})
+
+			text, err := p.ask(ctx, message{Operation: operationLookup, Name: name})
 			switch {
 			case err != nil:
 				return err
 			case text != "":
 				return errors.New(text)
 			}
+
 			return nil
 		},
-		Help: func(name string) (string, error) { return p.ask(ctx, message{Operation: opHelp, Name: name}) },
+		Help: func(name string) (string, error) { return p.ask(ctx, message{Operation: operationHelp, Name: name}) },
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
-			return p.ask(ctx, message{Operation: opCall, Name: name, Args: args})
+			return p.ask(ctx, message{Operation: operationCall, Name: name, Args: args})
 		},
 	}
 }

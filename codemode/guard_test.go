@@ -11,8 +11,9 @@ import (
 // is an Error saying why, and the next program runs as usual.
 func TestGuardEndsTheWorker(t *testing.T) {
 	t.Parallel()
-	l := lim
-	l.Time = time.Minute
+	limits := testLimits
+	limits.Time = time.Minute
+
 	// Five million arrays nested in each other take more memory than a worker may hold; two hundred
 	// thousand do not, but are too deep for String to walk.
 	const huge, deep = "let a = []; for (let i = 0; i < 5e6; i++) a = [a]; ", "let a = []; for (let i = 0; i < 2e5; i++) a = [a]; "
@@ -23,12 +24,13 @@ func TestGuardEndsTheWorker(t *testing.T) {
 		`return "x".repeat(1 << 30).length`:     "the program crashed", // over the memory limit, or the race detector's allocator gives up first
 	} {
 		start := time.Now()
-		_, err := isolated(t, l, code)
+		_, err := isolated(t, limits, code)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", code, err, want)
 		}
 		t.Logf("%s: %v in %s", code, err, time.Since(start).Round(time.Millisecond))
-		if out, err := isolated(t, l, "return rf.echo({ok: true})"); err != nil || out != `{"ok":true}` {
+
+		if out, err := isolated(t, limits, "return rf.echo({ok: true})"); err != nil || out != `{"ok":true}` {
 			t.Errorf("after %s: %s %v", code, out, err)
 		}
 	}

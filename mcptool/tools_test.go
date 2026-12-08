@@ -13,29 +13,33 @@ import (
 // The model sees one tool, its description the intro and then the catalog of the functions by name.
 func TestOneTool(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t)
-	res, err := f.cs.ListTools(t.Context(), nil)
+	fixture := newFixture(t)
+
+	result, err := fixture.client.ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Tools) != 1 || res.Tools[0].Name != "ex" {
-		t.Fatalf("tools %v", res.Tools)
+
+	if len(result.Tools) != 1 || result.Tools[0].Name != "ex" {
+		t.Fatalf("tools %v", result.Tools)
 	}
+
 	want := "Run a program.\nFunctions:\n" +
 		"fails({how?: said|plain|panic}) — fails\n" +
 		"note({text, times?: int}) — repeat a note\n" +
 		"page_click({ref, opts?: {...}}) — click an element\n" +
 		"status() — how things are"
-	if d := res.Tools[0].Description; d != want {
-		t.Errorf("description:\n%s\nwant:\n%s", d, want)
+
+	if description := result.Tools[0].Description; description != want {
+		t.Errorf("description:\n%s\nwant:\n%s", description, want)
 	}
 }
 
 // A program combines calls, batch included, with their defaults filled in.
 func TestProgramCombines(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t)
-	out, isErr := f.program(t, `const s = ex.status(); return {ok: s.ok, twice: ex.note({text: "ab", times: 2}), once: ex.note({text: "c"}), b: ex.batch([["note", {text: "x"}], ["nope", {}]])}`)
+	fixture := newFixture(t)
+	out, isErr := fixture.program(t, `const s = ex.status(); return {ok: s.ok, twice: ex.note({text: "ab", times: 2}), once: ex.note({text: "c"}), b: ex.batch([["note", {text: "x"}], ["nope", {}]])}`)
 	if isErr || !strings.Contains(out, `"twice":"abab"`) || !strings.Contains(out, `"once":"c"`) || !strings.Contains(out, `{"ok":"x"}`) || !strings.Contains(out, "close names") {
 		t.Fatalf("%s %v", out, isErr)
 	}
@@ -45,22 +49,24 @@ func TestProgramCombines(t *testing.T) {
 // that fails is an error.
 func TestRunProgram(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t)
+	fixture := newFixture(t)
+
 	for code, want := range map[string]string{
 		`return "line one\n\"two\""`:                "line one\n\"two\"",
 		`return ex.status()`:                        `{"ok":true}`,
 		`return [{id: "a", n: 1}, {id: "b", n: 2}]`: "id,n\na,1\nb,2\n",
 	} {
-		if out, isErr := f.program(t, code); isErr || out != want {
+		if out, isErr := fixture.program(t, code); isErr || out != want {
 			t.Errorf("%s: %q, %v; want %q", code, out, isErr, want)
 		}
 	}
+
 	for code, want := range map[string]string{
 		"  ":                  "code is empty: send a function body such as return ex.status()",
 		"return x":            "ReferenceError: x is not defined (line 1)",
 		"return ex.fails({})": "Error: plain (line 1)",
 	} {
-		if out, isErr := f.program(t, code); !isErr || out != want {
+		if out, isErr := fixture.program(t, code); !isErr || out != want {
 			t.Errorf("%q: %q, %v; want the error %q", code, out, isErr, want)
 		}
 	}
@@ -73,8 +79,9 @@ func TestRunProgramRecovers(t *testing.T) {
 		Global: "ex", Example: "return 1", Limits: codemode.Limits{Time: time.Second, Calls: 1, Result: 10, Parallel: 1},
 		Worker: codemode.Worker{Start: func() *exec.Cmd { return nil }},
 	})
-	if res := tool.RunProgram(t.Context(), "return 1"); !res.IsError || !strings.HasPrefix(Text(res), "Error: ") {
-		t.Errorf("RunProgram = %s", Text(res))
+
+	if result := tool.RunProgram(t.Context(), "return 1"); !result.IsError || !strings.HasPrefix(Text(result), "Error: ") {
+		t.Errorf("RunProgram = %s", Text(result))
 	}
 }
 
@@ -103,6 +110,7 @@ func TestPlain(t *testing.T) {
 		if !isString {
 			text = string(got.(json.RawMessage))
 		}
+
 		if text != want {
 			t.Errorf("plain(%s) = %q, want %q", out, text, want)
 		}

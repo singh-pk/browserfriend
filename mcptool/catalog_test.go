@@ -9,15 +9,16 @@ import (
 // global before the name is optional.
 func TestHelp(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t)
+	fixture := newFixture(t)
+
 	for name, want := range map[string]string{
 		"note":       "ex.note({text, times?: int})\nRepeats text.\nParameters:\n- text: What to repeat.",
 		"ex.note":    "ex.note({text, times?: int})\nRepeats text.\nParameters:\n- text: What to repeat.",
 		"status":     "ex.status()\nThe status.",
 		"page_click": "ex.page_click({ref, opts?: {double?: bool}})\nClicks.\nParameters:\n- opts.double: Twice.",
 	} {
-		if h, err := f.tool.Help(name); err != nil || h != want {
-			t.Errorf("Help(%s) = %q, %v; want %q", name, h, err, want)
+		if help, err := fixture.tool.Help(name); err != nil || help != want {
+			t.Errorf("Help(%s) = %q, %v; want %q", name, help, err, want)
 		}
 	}
 }
@@ -26,24 +27,28 @@ func TestHelp(t *testing.T) {
 // to read the catalog when none is close.
 func TestUnknownName(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t)
-	if out, isErr := f.program(t, `return ex.notes({text: "a"})`); !isErr || !strings.Contains(out, `no function "notes"; close names: note`) {
+	fixture := newFixture(t)
+	if out, isErr := fixture.program(t, `return ex.notes({text: "a"})`); !isErr || !strings.Contains(out, `no function "notes"; close names: note`) {
 		t.Errorf("near miss: %s", out)
 	}
-	if out, isErr := f.program(t, `return ex.zzzzzzzzzz()`); !isErr || !strings.Contains(out, "the ex description lists them all") {
+
+	if out, isErr := fixture.program(t, `return ex.zzzzzzzzzz()`); !isErr || !strings.Contains(out, "the ex description lists them all") {
 		t.Errorf("far miss: %s", out)
 	}
-	if _, err := f.tool.Help("ex.page_clik"); err == nil || err.Error() != `no function "ex.page_clik"; close names: page_click` {
+
+	if _, err := fixture.tool.Help("ex.page_clik"); err == nil || err.Error() != `no function "ex.page_clik"; close names: page_click` {
 		t.Errorf("Help of an unknown name: %v", err)
 	}
-	if res := f.tool.call(t.Context(), "stats", nil); !res.IsError || !strings.Contains(Text(res), "close names: status") {
-		t.Errorf("direct call of an unknown name: %s", Text(res))
+
+	if result := fixture.tool.call(t.Context(), "stats", nil); !result.IsError || !strings.Contains(Text(result), "close names: status") {
+		t.Errorf("direct call of an unknown name: %s", Text(result))
 	}
 }
 
 func TestClosest(t *testing.T) {
 	t.Parallel()
 	all := []string{"ledger_query", "queue_list", "page_click", "page_type", "status"}
+
 	for name, want := range map[string]string{
 		"ledger":     "ledger_query",         // contained
 		"page_clik":  "page_click,page_type", // a word of it, then by distance and name
@@ -60,12 +65,12 @@ func TestClosest(t *testing.T) {
 
 func TestDistance(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		a, b string
-		want int
+	for _, test := range []struct {
+		from, to string
+		want     int
 	}{{"", "", 0}, {"", "abc", 3}, {"abc", "", 3}, {"kitten", "sitting", 3}, {"note", "notes", 1}, {"same", "same", 0}} {
-		if got := distance(c.a, c.b); got != c.want {
-			t.Errorf("distance(%q, %q) = %d, want %d", c.a, c.b, got, c.want)
+		if got := distance(test.from, test.to); got != test.want {
+			t.Errorf("distance(%q, %q) = %d, want %d", test.from, test.to, got, test.want)
 		}
 	}
 }
@@ -78,6 +83,7 @@ func TestSignature(t *testing.T) {
 		"d": Object{"type": []string{"number", "null"}}, "e": Object{"type": "array", "items": Object{"type": "object", "properties": Object{"x": Object{"type": "boolean"}}}},
 		"f": Object{"type": "array", "items": Object{}}, "g": Object{"enum": []string{"x", "y"}}, "h": Object{"type": "object"},
 	}}
+
 	for full, want := range map[bool]string{
 		false: "{b: int, a, c?: 1|2|3|..., d?: number, e?: [{...}], f?: [string], g?: x|y, h?: {...}}",
 		true:  "{b: int, a, c?: 1|2|3|4|5|6, d?: number, e?: [{x?: bool}], f?: [string], g?: x|y, h?: {...}}",
@@ -86,13 +92,14 @@ func TestSignature(t *testing.T) {
 			t.Errorf("signature(full %v) = %s, want %s", full, got, want)
 		}
 	}
+
 	if signature(Object{"type": "object"}, true) != "" {
 		t.Error("no properties")
 	}
 }
 
 // Parameter notes cover nested objects and the objects in lists, by their path, sorted.
-func TestParamNotes(t *testing.T) {
+func TestParameterNotes(t *testing.T) {
 	t.Parallel()
 	schema := Object{"type": "object", "properties": Object{
 		"z":    Object{"type": "string", "description": "Last."},
@@ -101,20 +108,22 @@ func TestParamNotes(t *testing.T) {
 		"tags": Object{"type": "array", "items": Object{"type": "string", "description": "not a parameter"}},
 		"bare": Object{"type": "string"},
 	}}
+
 	want := "- opts.deep.on: On.\n- rows: Rows.\n- rows[].id: Row id.\n- z: Last."
-	if got := strings.Join(paramNotes(schema, ""), "\n"); got != want {
-		t.Errorf("paramNotes:\n%s\nwant:\n%s", got, want)
+	if got := strings.Join(parameterNotes(schema, ""), "\n"); got != want {
+		t.Errorf("parameterNotes:\n%s\nwant:\n%s", got, want)
 	}
 }
 
 // Required names come as []string from Go and []any from decoded JSON.
 func TestRequired(t *testing.T) {
 	t.Parallel()
-	for _, s := range []Object{{"required": []string{"a", "b"}}, {"required": []any{"a", "b"}}} {
-		if got := strings.Join(required(s), ","); got != "a,b" {
-			t.Errorf("required(%v) = %s", s, got)
+	for _, schema := range []Object{{"required": []string{"a", "b"}}, {"required": []any{"a", "b"}}} {
+		if got := strings.Join(required(schema), ","); got != "a,b" {
+			t.Errorf("required(%v) = %s", schema, got)
 		}
 	}
+
 	if required(Object{}) != nil {
 		t.Error("required of none")
 	}

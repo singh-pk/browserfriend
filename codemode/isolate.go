@@ -22,10 +22,11 @@ type Worker struct {
 	Version string
 }
 
-// Command is the Worker that runs exe codemode-worker; version is the server's own (server.Version).
-// exe should be the server's real file, not a link an update moves (a versioned folder).
-func Command(exe, version string) Worker {
-	return Worker{Start: func() *exec.Cmd { return exec.Command(exe, WorkerCommand) }, Version: version}
+// Command is the Worker that runs executable codemode-worker; version is the server's own
+// (server.Version). executable should be the server's real file, not a link an update moves (a
+// versioned folder).
+func Command(executable, version string) Worker {
+	return Worker{Start: func() *exec.Cmd { return exec.Command(executable, WorkerCommand) }, Version: version}
 }
 
 // grace is how long past its time limit the server waits for a worker to stop on its own before it
@@ -34,25 +35,27 @@ func Command(exe, version string) Worker {
 const grace = 3 * time.Second
 
 // Isolated runs code as Run does, in a worker process: the program and its JSON live there, and only its
-// calls run here, on env, at most lim.Parallel at a time. A worker that crashes, runs out of memory,
+// calls run here, on env, at most limits.Parallel at a time. A worker that crashes, runs out of memory,
 // outlives the time limit (killed), or writes anything but the protocol gives an Error, and this
-// process carries on. Calls are checked here as well (env.Lookup, and lim.Calls), whatever the worker
+// process carries on. Calls are checked here as well (env.Lookup, and limits.Calls), whatever the worker
 // asks.
-func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (json.RawMessage, error) {
+func Isolated(ctx context.Context, env Env, limits Limits, code string, worker Worker) (json.RawMessage, error) {
 	if err := checkGlobal(env.Global); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, lim.Time)
+
+	ctx, cancel := context.WithTimeout(ctx, limits.Time)
 	defer cancel()
 
-	cmd := w.Start()
+	command := worker.Start()
 	stderr := &stderrLog{}
-	cmd.Stderr = stderr
-	stdin, stdout, err := start(cmd)
+	command.Stderr = stderr
+	stdin, stdout, err := start(command)
 	if err != nil {
 		return nil, &Error{Msg: "the program could not start: " + err.Error()}
 	}
-	kill := sync.OnceFunc(func() { cmd.Process.Kill() })
+
+	kill := sync.OnceFunc(func() { command.Process.Kill() })
 	// At the time limit the worker stops the program itself and says so; past the grace it is killed. A
 	// caller that gives up has it killed at once.
 	stopWatch := context.AfterFunc(ctx, func() {
@@ -64,53 +67,59 @@ func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (
 	})
 	defer stopWatch()
 
-	e := &serverSide{env: env, lim: lim, out: &sender{w: stdin}, sem: make(chan struct{}, max(1, lim.Parallel))}
-	var res json.RawMessage
-	err = e.out.send(message{Operation: opStart, Version: w.Version, Code: code, Limits: &lim, Global: env.Global, Names: env.Names})
+	server := &serverSide{env: env, limits: limits, out: &sender{writer: stdin}, slots: make(chan struct{}, max(1, limits.Parallel))}
+	var result json.RawMessage
+	err = server.out.send(message{Operation: operationStart, Version: worker.Version, Code: code, Limits: &limits, Global: env.Global, Names: env.Names})
 	if err == nil {
-		res, err = e.serve(ctx, newLines(stdout, maxLine))
+		result, err = server.serve(ctx, newLines(stdout, maxLine))
 	}
+
 	ctxErr := ctx.Err()
 	if err != nil {
 		kill()
 		cancel() // a call still in flight belongs to a program that is gone
 	}
-	stdin.Close()
-	e.calls.Wait()
-	waitOrKill(cmd, kill)
 
-	var pe *Error
+	stdin.Close()
+	server.calls.Wait()
+	waitOrKill(command, kill)
+
+	var programError *Error
 	switch {
 	case err == nil:
-		return res, nil
-	case errors.As(err, &pe):
-		return nil, pe
+		return result, nil
+	case errors.As(err, &programError):
+		return nil, programError
 	case errors.Is(ctxErr, context.DeadlineExceeded):
-		return nil, timedOut(lim)
+		return nil, timedOut(limits)
 	case ctxErr != nil:
 		return nil, &Error{Msg: "the program was cancelled"}
 	}
-	return nil, &Error{Msg: crashed(err, stderr.String(), e.made())}
+
+	return nil, &Error{Msg: crashed(err, stderr.String(), server.made())}
 }
 
-// start starts cmd with pipes to its standard input and output.
-func start(cmd *exec.Cmd) (io.WriteCloser, io.Reader, error) {
-	stdin, err := cmd.StdinPipe()
+// start starts command with pipes to its standard input and output.
+func start(command *exec.Cmd) (io.WriteCloser, io.Reader, error) {
+	stdin, err := command.StdinPipe()
 	if err != nil {
 		return nil, nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
+
+	stdout, err := command.StdoutPipe()
 	if err != nil {
 		return nil, nil, err
 	}
-	return stdin, stdout, cmd.Start()
+
+	return stdin, stdout, command.Start()
 }
 
 // waitOrKill waits for a worker that has sent done, or was killed, to exit; one that lingers a second
 // is killed.
-func waitOrKill(cmd *exec.Cmd, kill func()) {
+func waitOrKill(command *exec.Cmd, kill func()) {
 	waited := make(chan error, 1)
-	go func() { waited <- cmd.Wait() }()
+	go func() { waited <- command.Wait() }()
+
 	select {
 	case <-waited:
 	case <-time.After(time.Second):
@@ -125,105 +134,112 @@ func crashed(err error, stderr string, calls int) string {
 	if why == "" {
 		why = err.Error()
 	}
-	msg := "the program crashed: " + strings.TrimRight(why, ".!") + ". "
+
+	text := "the program crashed: " + strings.TrimRight(why, ".!") + ". "
 	switch {
 	case calls == 1:
-		msg += "The call it made before that did run. "
+		text += "The call it made before that did run. "
 	case calls > 1:
-		msg += fmt.Sprintf("The %d calls it made before that did run. ", calls)
+		text += fmt.Sprintf("The %d calls it made before that did run. ", calls)
 	}
-	return msg + "Nothing it returned was kept. Simplify it (no deeply nested values, huge strings or endless recursion) and run it again"
+
+	return text + "Nothing it returned was kept. Simplify it (no deeply nested values, huge strings or endless recursion) and run it again"
 }
 
 // lastWords is what a crashed worker's stderr says went wrong: its fatal error or panic line, else its
 // last line.
 func lastWords(stderr string) string {
-	ls := strings.Split(strings.TrimSpace(stderr), "\n")
-	for _, l := range ls {
-		if l = strings.TrimSpace(l); strings.HasPrefix(l, "fatal error:") || strings.HasPrefix(l, "panic:") {
-			return l
+	stderrLines := strings.Split(strings.TrimSpace(stderr), "\n")
+	for _, line := range stderrLines {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, "fatal error:") || strings.HasPrefix(line, "panic:") {
+			return line
 		}
 	}
-	return strings.TrimSpace(ls[len(ls)-1])
+
+	return strings.TrimSpace(stderrLines[len(stderrLines)-1])
 }
 
 // serverSide answers one worker's messages.
 type serverSide struct {
-	env   Env
-	lim   Limits
-	out   *sender
-	sem   chan struct{}
-	calls sync.WaitGroup
-	mu    sync.Mutex
-	n     int // calls asked for
+	env    Env
+	limits Limits
+	out    *sender
+	slots  chan struct{}
+	calls  sync.WaitGroup
+	mutex  sync.Mutex
+	asked  int // calls asked for
 }
 
 func (e *serverSide) made() int {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.n
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	return e.asked
 }
 
 // serve answers the worker until it is done, and returns its result.
-func (e *serverSide) serve(ctx context.Context, rd *lines) (json.RawMessage, error) {
+func (e *serverSide) serve(ctx context.Context, reader *lines) (json.RawMessage, error) {
 	for {
-		m, err := rd.next()
+		received, err := reader.next()
 		if err != nil {
 			if errors.Is(err, errGarbled) {
 				return nil, err
 			}
 			return nil, fmt.Errorf("it ended without a result (%v)", err)
 		}
-		switch m.Operation {
-		case opDone:
-			if m.Failed {
-				return nil, &Error{Msg: m.Text}
+
+		switch received.Operation {
+		case operationDone:
+			if received.Failed {
+				return nil, &Error{Msg: received.Text}
 			}
-			if len(m.Text) > e.lim.Result {
-				return nil, overResult(e.lim)
+			if len(received.Text) > e.limits.Result {
+				return nil, overResult(e.limits)
 			}
-			if !json.Valid([]byte(m.Text)) {
+			if !json.Valid([]byte(received.Text)) {
 				return nil, fmt.Errorf("%w: a result that is not JSON", errGarbled)
 			}
-			return json.RawMessage(m.Text), nil
-		case opLookup:
+			return json.RawMessage(received.Text), nil
+		case operationLookup:
 			text := ""
-			if err := e.env.Lookup(m.Name); err != nil {
+			if err := e.env.Lookup(received.Name); err != nil {
 				text = err.Error()
 			}
-			e.reply(m.ID, text, nil)
-		case opHelp:
-			text, err := e.env.Help(m.Name)
-			e.reply(m.ID, text, err)
-		case opCall:
-			e.call(ctx, m)
+			e.reply(received.ID, text, nil)
+		case operationHelp:
+			text, err := e.env.Help(received.Name)
+			e.reply(received.ID, text, err)
+		case operationCall:
+			e.call(ctx, received)
 		default:
-			return nil, fmt.Errorf("%w: a message %q", errGarbled, m.Operation)
+			return nil, fmt.Errorf("%w: a message %q", errGarbled, received.Operation)
 		}
 	}
 }
 
-// call runs the call the worker asks for, at most lim.Parallel at a time, unless the program's
+// call runs the call the worker asks for, at most limits.Parallel at a time, unless the program's
 // allowance or time is spent.
-func (e *serverSide) call(ctx context.Context, m message) {
-	if err := e.count(m.Name); err != nil {
-		e.reply(m.ID, "", err)
+func (e *serverSide) call(ctx context.Context, request message) {
+	if err := e.count(request.Name); err != nil {
+		e.reply(request.ID, "", err)
 		return
 	}
+
 	e.calls.Go(func() {
 		select {
-		case e.sem <- struct{}{}:
+		case e.slots <- struct{}{}:
 		case <-ctx.Done():
-			e.reply(m.ID, "", ctx.Err())
+			e.reply(request.ID, "", ctx.Err())
 			return
 		}
-		defer func() { <-e.sem }()
+		defer func() { <-e.slots }()
+
 		if err := ctx.Err(); err != nil { // the time ran out while it waited its turn
-			e.reply(m.ID, "", err)
+			e.reply(request.ID, "", err)
 			return
 		}
-		text, err := e.env.Call(ctx, m.Name, m.Args)
-		e.reply(m.ID, text, err)
+
+		text, err := e.env.Call(ctx, request.Name, request.Args)
+		e.reply(request.ID, text, err)
 	})
 }
 
@@ -233,52 +249,58 @@ func (e *serverSide) count(name string) error {
 	if err := e.env.Lookup(name); err != nil {
 		return err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.n >= e.lim.Calls {
-		return fmt.Errorf("the program would make more than %d calls: split the work across programs", e.lim.Calls)
+
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	if e.asked >= e.limits.Calls {
+		return fmt.Errorf("the program would make more than %d calls: split the work across programs", e.limits.Calls)
 	}
-	e.n++
+
+	e.asked++
 	return nil
 }
 
 // reply answers message id; a worker that is gone no longer hears it.
 func (e *serverSide) reply(id int64, text string, err error) {
-	m := message{Operation: opReply, ID: id, Text: text}
+	answer := message{Operation: operationReply, ID: id, Text: text}
 	if err != nil {
-		m.Text, m.Failed = err.Error(), true
+		answer.Text, answer.Failed = err.Error(), true
 	}
-	e.out.send(m)
+
+	e.out.send(answer)
 }
 
 // stderrLog keeps the start of what a worker writes to stderr (where a fatal error says why) and its
 // last lines, and drops the middle: a crash can print megabytes of goroutine stacks.
 type stderrLog struct {
-	mu   sync.Mutex
-	head []byte
-	tail []byte
+	mutex sync.Mutex
+	head  []byte
+	tail  []byte
 }
 
 const stderrKeep = 4 << 10
 
-func (l *stderrLog) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	n := len(p)
+func (l *stderrLog) Write(data []byte) (int, error) {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	written := len(data)
+
 	if room := stderrKeep - len(l.head); room > 0 {
-		take := min(room, len(p))
-		l.head = append(l.head, p[:take]...)
-		p = p[take:]
+		take := min(room, len(data))
+		l.head = append(l.head, data[:take]...)
+		data = data[take:]
 	}
-	l.tail = append(l.tail, p...)
+
+	l.tail = append(l.tail, data...)
 	if len(l.tail) > stderrKeep {
 		l.tail = l.tail[len(l.tail)-stderrKeep:]
 	}
-	return n, nil
+
+	return written, nil
 }
 
 func (l *stderrLog) String() string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
 	return string(l.head) + string(l.tail)
 }
