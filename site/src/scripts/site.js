@@ -7,6 +7,32 @@ const stick = () => nav.classList.toggle("stuck", scrollY > 8);
 addEventListener("scroll", stick, { passive: true });
 stick();
 
+// Things below the fold rise into place as they come into view: [data-reveal] itself, or with
+// data-reveal="each" each of its children, one after another. What is already on screen stays put.
+const io = "IntersectionObserver" in window && new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+}, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+for (const group of document.querySelectorAll("[data-reveal]")) {
+  if (!io || group.getBoundingClientRect().top < innerHeight) continue;
+  const items = group.dataset.reveal === "each" ? [...group.children] : [group];
+  items.forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--i", i % 3); io.observe(el); });
+}
+
+// Browsers without speculation rules (see components/Prerender.astro) fetch a page when the pointer or
+// focus reaches a link to it, so it opens from the cache.
+if (!HTMLScriptElement.supports?.("speculationrules")) {
+  const done = new Set([location.pathname]);
+  const link = document.createElement("link").relList.supports?.("prefetch");
+  const warm = e => {
+    const a = e.target.closest?.("a[href^='/']");
+    if (!a || a.pathname.includes(".") || done.has(a.pathname)) return;
+    done.add(a.pathname);
+    if (link) document.head.append(Object.assign(document.createElement("link"), { rel: "prefetch", href: a.pathname }));
+    else fetch(a.pathname, { priority: "low" }).catch(() => {});
+  };
+  for (const type of ["pointerover", "focusin", "touchstart"]) addEventListener(type, warm, { passive: true });
+}
+
 // A copy button on every code block.
 for (const pre of document.querySelectorAll("pre")) {
   const button = Object.assign(document.createElement("button"), { type: "button", className: "copy", textContent: "Copy" });
@@ -29,9 +55,10 @@ for (const button of document.querySelectorAll("[data-copy-md]")) {
   button.addEventListener("click", async () => {
     const text = await (await fetch(button.dataset.copyMd)).text();
     await navigator.clipboard.writeText(text);
-    const label = button.textContent;
-    button.textContent = "Copied";
-    setTimeout(() => { button.textContent = label; }, 1600);
+    const label = button.querySelector("span") ?? button, text0 = label.textContent;
+    label.textContent = "Copied";
+    button.classList.add("done");
+    setTimeout(() => { label.textContent = text0; button.classList.remove("done"); }, 1600);
   });
 }
 

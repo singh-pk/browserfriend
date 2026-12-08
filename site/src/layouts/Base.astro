@@ -5,6 +5,7 @@
 //   title        the <title>; description: the meta description and the link-preview text
 //   ld           JSON-LD for search and answer engines (an object or a list), or none
 //   current      the nav section to mark ("docs")
+//   wide         the wider page the docs use, nav and footer included
 //   serif, mono  preload the serif (for headlines) or the code font, when the page shows them at once
 import { Font } from "astro:assets";
 import "../styles/base.css";
@@ -18,7 +19,7 @@ import icon32 from "../../../assets/brand/icon-32.png?url";
 import touch from "../../../assets/brand/apple-touch-icon.png?url";
 import { SITE, mdPath } from "../lib/repo.mjs";
 
-const { path = null, title, description, ld, current, serif = false, mono = false } = Astro.props;
+const { path = null, title, description, ld, current, wide = false, serif = false, mono = false } = Astro.props;
 const url = path && SITE + path;
 const card = path && `${SITE}/og/${path === "/" ? "home" : path.slice(1).replace(/\//g, "-")}.png`;
 ---
@@ -56,7 +57,7 @@ const card = path && `${SITE}/og/${path === "/" ? "home" : path.slice(1).replace
 <Prerender />
 <Analytics />
 </head>
-<body>
+<body class={wide ? "wide" : undefined}>
 <a class="skip" href="#main">Skip to content</a>
 <Nav current={current} />
 <slot />

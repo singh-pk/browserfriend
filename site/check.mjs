@@ -114,6 +114,8 @@ async function open(path, width) {
   listeners.add(listen);
   await Promise.all([s("Runtime.enable"), s("Page.enable"), s("Log.enable"), s("Network.enable")]);
   await s("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  // Reduced motion: axe then sees every element settled, not mid-fade.
+  await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   const loaded = new Promise(r => listeners.add(m => m.sessionId === sessionId && m.method === "Page.loadEventFired" && r()));
   await s("Page.navigate", { url: ORIGIN + path });
   await loaded;

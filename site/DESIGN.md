@@ -7,14 +7,34 @@ The site shares its approach with its siblings, Interview Magnet and Snowfence: 
 | Token | Value | Means |
 |---|---|---|
 | `--ink` | `#121a33` | Text and every outline |
-| `--ink2`, `--ink3` | `#4a5068`, `#6b7088` | Secondary and quiet text |
-| `--bg`, `--surface`, `--well` | `#fbfaf7`, `#ffffff`, `#f2f1ec` | Paper, cards, insets |
+| `--ink2`, `--ink3` | `#464c63`, `#626780` | Secondary and quiet text |
+| `--bg`, `--surface`, `--well` | `#fbfaf7`, `#ffffff`, `#f3f2ed` | Paper, cards, insets |
 | `--accent` | `#2f5fe0` (cobalt) | The agent acting: buttons, links, browserfriend's own column |
 | `--accent-2` | `#1f43b0` | Cobalt text on light backgrounds (passes AA) |
 | `--you` | `#d6457a` (berry) | Only where the person is needed: "your turn", important callouts |
-| `--scene`, `--scene2` | `#dfe6fb`, `#ece4f8` | The wash behind drawings |
+| `--scene` | `#e3e9fb` | The flat wash behind drawings |
+| `--line`, `--line2` | ink at 10% and 17% | Dividers inside a card; the edge of a card or control |
 
 Light theme only. Text meets WCAG AA; `npm run check` runs axe on every page.
+
+## Shape and space
+
+Every size comes from a short scale, so edges line up across the page.
+
+- Corners: drawings `--r-art` 24 px, cards `--r-card` 18 px, code and small boxes `--r-box` 12 px, pills and buttons fully round.
+- Edges: a card is white with a 1 px `--line2` hairline; only buttons and drawings get the heavier ink edge.
+- Width: content is 1180 px (`.wrap`); docs use 1328 px for sidebar, text and contents. The nav lines up with the content below it.
+- Height: the nav is 60 px; small controls (search, icon buttons, `.btn.sm`) are 34 px.
+- Section heads are centred: headline, then one line of lede, then the content.
+
+## Motion
+
+Motion is small and confirms something; it never decorates by itself.
+
+- `--t1` 120 ms for presses, `--t2` 200 ms for hovers, `--t3` 600 ms for reveals, all on one ease-out curve.
+- Sections below the fold fade up once as they scroll in, cards in a row a beat apart. Bars in the benchmark grow when they appear.
+- The hero drawing idles: the cursor trail marches, the caret blinks, Pip bobs and blinks, the flag waves.
+- `prefers-reduced-motion: reduce` turns all of it off; content is then shown at rest.
 
 ## Type
 
@@ -27,7 +47,11 @@ Pip is browserfriend: a white mouse whose tail is the cable to your agent, endin
 - Outlines are `--ink` at 1.5–2.2 px, round caps and joins; fills are flat; no gradients on Pip.
 - Pip does what browserfriend does, never more: reads, clicks, types, waits, and stops to raise the berry "your turn" flag at a captcha.
 - Every scene is inside a browser window, drawn as a white rectangle with three dots and an address bar on the wash.
-- Drawings are SVG with plain attributes (no CSS), `aria-hidden` when the text beside them says the same thing.
+- Drawings are SVG with plain attributes, `aria-hidden` when the text beside them says the same thing. Parts that move carry a class (`pip`, `eyes`, `flag`, `caret`, `trail`) and the motion lives in CSS, so the drawing still reads with it off.
+
+## Speed
+
+Speculation rules prefetch the docs as soon as the page is idle and prerender a page when the pointer rests on its link; browsers without them prefetch on hover or focus instead. Fonts are subset and preloaded, the serif only on pages that show it.
 
 ## Code
 

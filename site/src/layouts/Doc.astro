@@ -32,7 +32,7 @@ if (page.path === "docs/faq.md") {
 }
 const mono = html.includes("<pre");
 ---
-<Base path={page.url} title={title} description={page.description} ld={ld} current="docs" mono={mono}>
+<Base path={page.url} title={title} description={page.description} ld={ld} current="docs" mono={mono} wide>
   <div class="docs wrap">
     <nav class="side" aria-label="Docs">
       {GROUPS.map(([group]) => (
@@ -45,13 +45,16 @@ const mono = html.includes("<pre");
       ))}
     </nav>
     <main id="main" tabindex="-1">
+      <div class="doc-top">
+        <p class="crumb"><a href="/docs">Docs</a><span aria-hidden="true">/</span>{page.group}</p>
+        <button class="tool" type="button" data-copy-md={mdPath(page.url)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy page</span></button>
+      </div>
       <article class="prose" data-pagefind-body>
         <Fragment set:html={html} />
       </article>
       <div class="page-tools">
         <a href={`${REPO}/edit/main/${page.path}`}>Edit this page on GitHub</a>
-        <button type="button" data-copy-md={mdPath(page.url)}>Copy page as Markdown</button>
-        <a href={mdPath(page.url)}>View as Markdown</a>
+        <a href={mdPath(page.url)}>This page in Markdown</a>
       </div>
       <nav class="pager" aria-label="Previous and next page">
         {prev ? <a href={prev.url} rel="prev"><small>Previous</small>{prev.name}</a> : <span />}
