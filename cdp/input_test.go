@@ -430,3 +430,46 @@ func TestTypeAndClick(t *testing.T) {
 		t.Fatalf("after clear and click: %q", got)
 	}
 }
+
+// Drag moves to the start, presses there, carries the pointer with the button held, and releases at
+// the end.
+func TestDrag(t *testing.T) {
+	t.Parallel()
+	fake := newFake(t, nil)
+
+	_, tab := newTab(t, fake)
+	if err := tab.Drag(testContext(t), 100, 100, 400, 120); err != nil {
+		t.Fatal(err)
+	}
+
+	pressed := -1
+
+	inputs := fake.inputs()
+	for i, message := range inputs {
+		if message.Params["type"] == "mousePressed" {
+			pressed = i
+		}
+	}
+
+	if pressed < 1 || pressed > len(inputs)-3 {
+		t.Fatalf("press at %d of %d events", pressed, len(inputs))
+	}
+
+	if press := inputs[pressed].Params; press["x"] != 100.0 || press["y"] != 100.0 {
+		t.Errorf("pressed at %v,%v", press["x"], press["y"])
+	}
+
+	for _, message := range inputs[pressed+1 : len(inputs)-1] {
+		if message.Params["type"] != "mouseMoved" || message.Params["buttons"] != 1.0 {
+			t.Fatalf("a carrying move without the button held: %v", message.Params)
+		}
+	}
+
+	if release := inputs[len(inputs)-1].Params; release["type"] != "mouseReleased" || release["x"] != 400.0 || release["y"] != 120.0 {
+		t.Errorf("release %v", release)
+	}
+
+	if x, y := tab.Pointer(); x != 400 || y != 120 {
+		t.Errorf("pointer %v,%v", x, y)
+	}
+}
