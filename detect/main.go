@@ -60,7 +60,7 @@ type detector struct {
 	name, url string
 	waitMs    int    // after loading and scrolling
 	body      string // the rest of the program: returns a page; text() is the page's text
-	read      func(p page, r *Result)
+	read      func(shown page, result *Result)
 }
 
 const textOnly = `return {text: text()}`
@@ -77,9 +77,9 @@ bf.wait({ms: 1500}); return {text: text()}`, readRebrowser,
 		"sannysoft", "https://bot.sannysoft.com/", 6000,
 		`return {rows: bf.query({js: "return [...document.querySelectorAll('tr')].map(tr => [...tr.cells].map(c => c.innerText.trim()))"})}`, readSannysoft,
 	},
-	{"creepjs", "https://abrahamjuliot.github.io/creepjs/", 10000, textOnly, readCreep},
+	{"creepjs", "https://abrahamjuliot.github.io/creepjs/", 10000, textOnly, readCreepJS},
 	{"browserscan", "https://www.browserscan.net/bot-detection", 8000, textOnly, readBrowserScan},
-	{"deviceandbrowserinfo", "https://deviceandbrowserinfo.com/are_you_a_bot", 6000, textOnly, readDABI},
+	{"deviceandbrowserinfo", "https://deviceandbrowserinfo.com/are_you_a_bot", 6000, textOnly, readDeviceAndBrowserInfo},
 	{
 		"deviceandbrowserinfo-behaviour", "https://deviceandbrowserinfo.com/are_you_a_bot_interactions", 2000,
 		// The site's own demo login form, filled with bf.type and bf.click at the default pace.
@@ -94,7 +94,7 @@ for (let i = 0; i < 20; i++) {
   const r = bf.query({js: "const j = document.getElementById('copyJsonBtn'); return j ? j.parentElement.innerText : ''"});
   if (r.includes('isBot')) return {text: r};
 }
-return {text: ''}`, readDABIBehaviour,
+return {text: ''}`, readDeviceAndBrowserInfoBehaviour,
 	},
 	{"fingerprint-botd", "https://fingerprintjs.github.io/BotD/main/", 6000, textOnly, readBotD},
 	{"incolumitas", "https://bot.incolumitas.com/", 16000, textOnly, readIncolumitas},
@@ -108,57 +108,64 @@ return {text: ''}`, readDABIBehaviour,
 func main() {
 	only := flag.String("only", "", "site names, comma-separated (default: all)")
 	flag.Parse()
+
 	dir, err := os.MkdirTemp("", "bf-detect-")
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer os.RemoveAll(dir)
-	exe := filepath.Join(dir, "browserfriend")
-	if b, err := exec.Command("go", "build", "-o", exe, "./cmd/browserfriend").CombinedOutput(); err != nil {
-		log.Fatalf("build: %v %s", err, b)
+
+	executable := filepath.Join(dir, "browserfriend")
+	if output, err := exec.Command("go", "build", "-o", executable, "./cmd/browserfriend").CombinedOutput(); err != nil {
+		log.Fatalf("build: %v %s", err, output)
 	}
 	version, _ := exec.Command("git", "describe", "--tags", "--always", "--dirty").Output()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		log.Fatal(err)
 	}
-	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+
 	home := filepath.Join(dir, "home")
 	os.MkdirAll(home, 0o700)
-	set, _ := json.Marshal(map[string]any{
+	settings, _ := json.Marshal(map[string]any{
 		"browser": map[string]any{"port": port}, "guard": "off",
 		"program": map[string]any{"time_ms": 180000, "result": 2_000_000},
 	})
-	os.WriteFile(filepath.Join(home, "settings.json"), set, 0o600)
+	os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600)
 	defer browser.Close(browser.Config{ProfileDir: filepath.Join(home, "profile"), SessionFile: filepath.Join(home, "browser-session"), Port: port})
 
 	ctx := context.Background()
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "detect"}, nil).Connect(ctx, &mcp.CommandTransport{Command: exec.Command(exe, "--home", home)}, nil)
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "detect"}, nil).Connect(ctx, &mcp.CommandTransport{Command: exec.Command(executable, "--home", home)}, nil)
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer cs.Close()
-	v, _ := exec.Command(browser.Find(browser.Config{}), "--version").Output() // the user agent hides the minor version
-	chrome := regexp.MustCompile(`[\d.]+`).FindString(string(v))
+	defer session.Close()
+	chromeVersion, _ := exec.Command(browser.Find(browser.Config{}), "--version").Output() // the user agent hides the minor version
+	chrome := regexp.MustCompile(`[\d.]+`).FindString(string(chromeVersion))
 
 	bots := 0
-	for _, d := range detectors {
-		if *only != "" && !slices.Contains(strings.Split(*only, ","), d.name) {
+	for _, site := range detectors {
+		if *only != "" && !slices.Contains(strings.Split(*only, ","), site.name) {
 			continue
 		}
-		r := detect(ctx, cs, d)
-		if r.Verdict == "unavailable" {
-			log.Printf("%s did not load; trying once more", d.name)
-			r = detect(ctx, cs, d)
+
+		result := detect(ctx, session, site)
+		if result.Verdict == "unavailable" {
+			log.Printf("%s did not load; trying once more", site.name)
+			result = detect(ctx, session, site)
 		}
-		r.Browser, r.Version = chrome, strings.TrimSpace(string(version))
-		save(r)
-		log.Printf("%-32s %-11s %s", d.name, r.Verdict, r.Summary)
-		if r.Verdict == "bot" {
+
+		result.Browser, result.Version = chrome, strings.TrimSpace(string(version))
+		save(result)
+		log.Printf("%-32s %-11s %s", site.name, result.Verdict, result.Summary)
+		if result.Verdict == "bot" {
 			bots++
 		}
 	}
+
 	if err := writeTable(); err != nil {
 		log.Fatal(err)
 	}
@@ -168,381 +175,417 @@ func main() {
 }
 
 // run runs a bf program and returns its text.
-func run(ctx context.Context, cs *mcp.ClientSession, code string) (string, error) {
-	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{"code": code}})
+func run(ctx context.Context, session *mcp.ClientSession, code string) (string, error) {
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{"code": code}})
 	if err != nil {
 		return "", err
 	}
-	var b strings.Builder
-	for _, c := range res.Content {
-		if t, ok := c.(*mcp.TextContent); ok {
-			b.WriteString(t.Text)
+
+	var builder strings.Builder
+	for _, content := range result.Content {
+		if text, ok := content.(*mcp.TextContent); ok {
+			builder.WriteString(text.Text)
 		}
 	}
-	if res.IsError {
-		return "", fmt.Errorf("%s", b.String())
+
+	if result.IsError {
+		return "", fmt.Errorf("%s", builder.String())
 	}
-	return b.String(), nil
+	return builder.String(), nil
 }
 
-func detect(ctx context.Context, cs *mcp.ClientSession, d detector) Result {
+func detect(ctx context.Context, session *mcp.ClientSession, site detector) Result {
 	start := time.Now()
-	u, _ := json.Marshal(d.url)
+	url, _ := json.Marshal(site.url)
 	code := fmt.Sprintf(`const t = bf.open({url: %s}).tab;
 const text = () => bf.query({tab: t, js: "return document.body ? document.body.innerText : ''"});
 try {
   bf.wait({ms: 3000}); bf.scroll({dy: 500}); bf.wait({ms: 1200}); bf.scroll({dy: -500}); bf.wait({ms: %d});
   %s
-} finally { bf.close({tab: t}); }`, u, d.waitMs, d.body)
-	r := Result{Name: d.name, URL: d.url, Checks: map[string]any{}, When: start.Format(time.RFC3339)}
-	out, err := run(ctx, cs, code)
-	var p page
+} finally { bf.close({tab: t}); }`, url, site.waitMs, site.body)
+	result := Result{Name: site.name, URL: site.url, Checks: map[string]any{}, When: start.Format(time.RFC3339)}
+
+	output, err := run(ctx, session, code)
+	var shown page
 	switch {
 	case err != nil:
-		r.Verdict, r.Summary = "unknown", firstLine(err.Error())
-	case json.Unmarshal([]byte(out), &p) != nil:
-		r.Verdict, r.Summary = "unknown", "unreadable program result"
-	case len(strings.TrimSpace(p.Text)) < 80 && p.Rows == nil:
-		r.Verdict, r.Summary = "unavailable", "page did not load ("+firstLine(p.Text)+")"
+		result.Verdict, result.Summary = "unknown", firstLine(err.Error())
+	case json.Unmarshal([]byte(output), &shown) != nil:
+		result.Verdict, result.Summary = "unknown", "unreadable program result"
+	case len(strings.TrimSpace(shown.Text)) < 80 && shown.Rows == nil:
+		result.Verdict, result.Summary = "unavailable", "page did not load ("+firstLine(shown.Text)+")"
 	default:
-		d.read(p, &r)
+		site.read(shown, &result)
 	}
-	r.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
-	return r
+
+	result.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
+	return result
 }
 
 const results = "detect/results"
 
-func save(r Result) {
+func save(result Result) {
 	os.MkdirAll(results, 0o755)
-	b, _ := json.MarshalIndent(r, "", "  ")
-	os.WriteFile(filepath.Join(results, r.Name+".json"), append(b, '\n'), 0o644)
-	h, _ := json.Marshal(map[string]any{"name": r.Name, "verdict": r.Verdict, "summary": r.Summary, "browser": r.Browser, "browserfriend": r.Version, "when": r.When})
-	f, err := os.OpenFile(filepath.Join(results, "history.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	data, _ := json.MarshalIndent(result, "", "  ")
+	os.WriteFile(filepath.Join(results, result.Name+".json"), append(data, '\n'), 0o644)
+
+	history, _ := json.Marshal(map[string]any{"name": result.Name, "verdict": result.Verdict, "summary": result.Summary, "browser": result.Browser, "browserfriend": result.Version, "when": result.When})
+	file, err := os.OpenFile(filepath.Join(results, "history.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err == nil {
-		f.Write(append(h, '\n'))
-		f.Close()
+		file.Write(append(history, '\n'))
+		file.Close()
 	}
 }
 
 // writeTable puts the latest result of every site into the README, between its detect markers.
 func writeTable() error {
 	const doc, start, end = "README.md", "<!-- detect:start -->", "<!-- detect:end -->"
-	var b strings.Builder
-	b.WriteString(start + "\n| Site | Result | Details | Last run |\n|---|---|---|---|\n")
+	var builder strings.Builder
+	builder.WriteString(start + "\n| Site | Result | Details | Last run |\n|---|---|---|---|\n")
 	files, _ := filepath.Glob(filepath.Join(results, "*.json"))
 	sort.Strings(files)
-	for _, f := range files {
-		var r Result
-		if data, err := os.ReadFile(f); err != nil || json.Unmarshal(data, &r) != nil {
+
+	for _, file := range files {
+		var result Result
+		if data, err := os.ReadFile(file); err != nil || json.Unmarshal(data, &result) != nil {
 			continue
 		}
-		mark := map[string]string{"human": "🟢", "bot": "🔴"}[r.Verdict]
+
+		mark := map[string]string{"human": "🟢", "bot": "🔴"}[result.Verdict]
 		if mark == "" {
 			mark = "⚪"
 		}
-		major, _, _ := strings.Cut(r.Browser, ".")
+
+		major, _, _ := strings.Cut(result.Browser, ".")
 		// A no-break space keeps the mark and the verdict on one line.
-		fmt.Fprintf(&b, "| [%s](%s) | %s\u00a0%s | %s | [%s](%s), Chrome %s |\n", r.Name, r.URL, mark, r.Verdict,
-			strings.ReplaceAll(r.Summary, "|", "/"), r.When[:10], f, major)
+		fmt.Fprintf(&builder, "| [%s](%s) | %s\u00a0%s | %s | [%s](%s), Chrome %s |\n", result.Name, result.URL, mark, result.Verdict,
+			strings.ReplaceAll(result.Summary, "|", "/"), result.When[:10], file, major)
 	}
-	b.WriteString(end)
-	s, err := os.ReadFile(doc)
+	builder.WriteString(end)
+
+	readme, err := os.ReadFile(doc)
 	if err != nil {
 		return err
 	}
-	i, j := strings.Index(string(s), start), strings.Index(string(s), end)
-	if i < 0 || j < i {
+
+	startAt, endAt := strings.Index(string(readme), start), strings.Index(string(readme), end)
+	if startAt < 0 || endAt < startAt {
 		return fmt.Errorf("%s has no %s ... %s", doc, start, end)
 	}
-	return os.WriteFile(doc, []byte(string(s[:i])+b.String()+string(s[j+len(end):])), 0o644)
+	return os.WriteFile(doc, []byte(string(readme[:startAt])+builder.String()+string(readme[endAt+len(end):])), 0o644)
 }
 
-// The readers, one per site: each fills r's checks and flags from what the site showed.
+// The readers, one per site: each fills result's checks and flags from what the site showed.
 
-func verdictFromFlags(r *Result, checked int) {
-	r.Checks["checked"] = checked
-	sort.Strings(r.Flags)
+func verdictFromFlags(result *Result, checked int) {
+	result.Checks["checked"] = checked
+	sort.Strings(result.Flags)
+
 	switch {
 	case checked == 0:
-		r.Verdict, r.Summary = "unknown", "no results found on the page (layout changed?)"
-	case len(r.Flags) > 0:
-		r.Verdict, r.Summary = "bot", fmt.Sprintf("%d of %d checks flagged: %s", len(r.Flags), checked, strings.Join(r.Flags, ", "))
-	case len(r.FalseAlarms) > 0:
-		sort.Strings(r.FalseAlarms)
-		r.Verdict, r.Summary = "human", fmt.Sprintf("%d of %d checks pass; known false alarm on every Chrome: %s",
-			checked-len(r.FalseAlarms), checked, strings.Join(r.FalseAlarms, ", "))
+		result.Verdict, result.Summary = "unknown", "no results found on the page (layout changed?)"
+	case len(result.Flags) > 0:
+		result.Verdict, result.Summary = "bot", fmt.Sprintf("%d of %d checks flagged: %s", len(result.Flags), checked, strings.Join(result.Flags, ", "))
+	case len(result.FalseAlarms) > 0:
+		sort.Strings(result.FalseAlarms)
+		result.Verdict, result.Summary = "human", fmt.Sprintf("%d of %d checks pass; known false alarm on every Chrome: %s",
+			checked-len(result.FalseAlarms), checked, strings.Join(result.FalseAlarms, ", "))
 	default:
-		r.Verdict, r.Summary = "human", fmt.Sprintf("all %d checks pass", checked)
+		result.Verdict, result.Summary = "human", fmt.Sprintf("all %d checks pass", checked)
 	}
 }
 
 // rebrowser: a row per test with 🟢 / 🔴 / 🟡 / ⚪ (not triggered).
-func readRebrowser(p page, r *Result) {
-	re := regexp.MustCompile(`^(🟢|🔴|🟡|⚪️?)\s*(\w+)`)
-	n, white := 0, []string{}
-	for _, l := range lines(p.Text) {
-		m := re.FindStringSubmatch(l)
-		if m == nil {
+func readRebrowser(shown page, result *Result) {
+	pattern := regexp.MustCompile(`^(🟢|🔴|🟡|⚪️?)\s*(\w+)`)
+	checked, untriggered := 0, []string{}
+
+	for _, line := range lines(shown.Text) {
+		match := pattern.FindStringSubmatch(line)
+		if match == nil {
 			continue
 		}
-		n++
-		switch m[1] {
+
+		checked++
+		switch match[1] {
 		case "🔴", "🟡":
-			r.Checks[m[2]] = map[string]string{"🔴": "fail", "🟡": "warn"}[m[1]]
-			r.Flags = append(r.Flags, m[2])
+			result.Checks[match[2]] = map[string]string{"🔴": "fail", "🟡": "warn"}[match[1]]
+			result.Flags = append(result.Flags, match[2])
 		case "🟢":
-			r.Checks[m[2]] = "pass"
+			result.Checks[match[2]] = "pass"
 		default:
-			r.Checks[m[2]] = "not triggered"
-			white = append(white, m[2])
+			result.Checks[match[2]] = "not triggered"
+			untriggered = append(untriggered, match[2])
 		}
 	}
-	r.Notes = append(r.Notes, "Not triggered (⚪) is the safe result for the trap tests ("+strings.Join(white, ", ")+"): they fire only when automation calls into the page's own JavaScript. The run touches them from browserfriend's isolated world first; they must stay ⚪.")
-	verdictFromFlags(r, n)
+
+	result.Notes = append(result.Notes, "Not triggered (⚪) is the safe result for the trap tests ("+strings.Join(untriggered, ", ")+"): they fire only when automation calls into the page's own JavaScript. The run touches them from browserfriend's isolated world first; they must stay ⚪.")
+	verdictFromFlags(result, checked)
 }
 
 // sannysoft: the intoli table (passed / failed) and the fpscanner table (ok / FAIL).
-func readSannysoft(p page, r *Result) {
-	n := 0
-	for _, row := range p.Rows {
+func readSannysoft(shown page, result *Result) {
+	checked := 0
+	for _, row := range shown.Rows {
 		if len(row) < 2 {
 			continue
 		}
-		name, res := row[0], strings.TrimSpace(strings.ToLower(strings.Join(row[1:], " ")))
+
+		name, outcome := row[0], strings.TrimSpace(strings.ToLower(strings.Join(row[1:], " ")))
 		switch {
-		case strings.Contains(res, "failed") || res == "fail":
-			n++
-			r.Checks[name] = "fail"
-			r.Flags = append(r.Flags, name)
-		case strings.Contains(res, "passed") || strings.HasPrefix(res, "ok"):
-			n++
-			r.Checks[name] = "pass"
+		case strings.Contains(outcome, "failed") || outcome == "fail":
+			checked++
+			result.Checks[name] = "fail"
+			result.Flags = append(result.Flags, name)
+		case strings.Contains(outcome, "passed") || strings.HasPrefix(outcome, "ok"):
+			checked++
+			result.Checks[name] = "pass"
 		}
 	}
-	verdictFromFlags(r, n)
+
+	verdictFromFlags(result, checked)
 }
 
 // creepjs: headless and stealth likelihood. "like headless" counts weak hints that real desktop Chrome
 // also shows.
-func readCreep(p page, r *Result) {
-	get := func(re string) (int, bool) {
-		m := regexp.MustCompile(re).FindStringSubmatch(p.Text)
-		if m == nil {
+func readCreepJS(shown page, result *Result) {
+	get := func(pattern string) (int, bool) {
+		match := regexp.MustCompile(pattern).FindStringSubmatch(shown.Text)
+		if match == nil {
 			return 0, false
 		}
-		v, _ := strconv.Atoi(m[1])
-		return v, true
+
+		value, _ := strconv.Atoi(match[1])
+		return value, true
 	}
-	like, ok1 := get(`(\d+)% like headless`)
-	head, ok2 := get(`(\d+)% headless`)
-	stealth, ok3 := get(`(\d+)% stealth`)
-	if !(ok1 && ok2 && ok3) {
-		r.Verdict, r.Summary = "unknown", "headless / stealth scores not found (still computing, or layout changed)"
+
+	like, foundLike := get(`(\d+)% like headless`)
+	headless, foundHeadless := get(`(\d+)% headless`)
+	stealth, foundStealth := get(`(\d+)% stealth`)
+	if !(foundLike && foundHeadless && foundStealth) {
+		result.Verdict, result.Summary = "unknown", "headless / stealth scores not found (still computing, or layout changed)"
 		return
 	}
-	r.Checks["like_headless_pct"], r.Checks["headless_pct"], r.Checks["stealth_pct"] = like, head, stealth
-	r.Notes = append(r.Notes, "\"like headless\" counts weak hints that normal desktop Chrome also shows; the verdict uses headless and stealth.")
-	if head > 0 || stealth > 0 {
-		r.Verdict, r.Summary = "bot", fmt.Sprintf("headless %d%%, stealth %d%% (like headless %d%%)", head, stealth, like)
-		r.Flags = []string{"headless or stealth score above 0"}
+
+	result.Checks["like_headless_pct"], result.Checks["headless_pct"], result.Checks["stealth_pct"] = like, headless, stealth
+	result.Notes = append(result.Notes, "\"like headless\" counts weak hints that normal desktop Chrome also shows; the verdict uses headless and stealth.")
+
+	if headless > 0 || stealth > 0 {
+		result.Verdict, result.Summary = "bot", fmt.Sprintf("headless %d%%, stealth %d%% (like headless %d%%)", headless, stealth, like)
+		result.Flags = []string{"headless or stealth score above 0"}
 		return
 	}
-	r.Verdict, r.Summary = "human", fmt.Sprintf("headless 0%%, stealth 0%% (like headless %d%%, normal for desktop Chrome)", like)
+	result.Verdict, result.Summary = "human", fmt.Sprintf("headless 0%%, stealth 0%% (like headless %d%%, normal for desktop Chrome)", like)
 }
 
 // browserscan: label then result lines ("WebDriver" / "Normal").
-func readBrowserScan(p page, r *Result) {
-	body := p.Text
+func readBrowserScan(shown page, result *Result) {
+	body := shown.Text
 	if i := strings.Index(body, "Browser bot detection guide"); i >= 0 {
 		body = body[i:] // the page header repeats the labels as menu items
 	}
+
 	known := map[string]bool{"WebDriver": true, "WebDriver Advance": true, "Selenium": true, "NightmareJS": true, "PhantomJS": true, "Awesomium": true, "Cef": true, "CefSharp": true, "Coaches": true, "FMiner": true, "Born": true, "Phantomas": true, "Rhino": true, "Webdriverio": true, "Headless Chrome": true, "CDP": true, "Dev Tool": true}
-	ls, n := lines(body), 0
-	for i := 0; i+1 < len(ls); i++ {
-		if !known[ls[i]] {
+	bodyLines, checked := lines(body), 0
+	for i := 0; i+1 < len(bodyLines); i++ {
+		if !known[bodyLines[i]] {
 			continue
 		}
-		n++
-		r.Checks[ls[i]] = ls[i+1]
-		if ls[i+1] != "Normal" {
-			r.Flags = append(r.Flags, ls[i]+": "+ls[i+1])
+
+		checked++
+		result.Checks[bodyLines[i]] = bodyLines[i+1]
+		if bodyLines[i+1] != "Normal" {
+			result.Flags = append(result.Flags, bodyLines[i]+": "+bodyLines[i+1])
 		}
 	}
-	all := lines(p.Text)
-	for i, l := range all {
-		if l == "Test Results:" && i+1 < len(all) {
-			r.Checks["overall"] = all[i+1]
-			if all[i+1] != "Normal" {
-				r.Flags = append(r.Flags, "overall: "+all[i+1])
+
+	allLines := lines(shown.Text)
+	for i, line := range allLines {
+		if line == "Test Results:" && i+1 < len(allLines) {
+			result.Checks["overall"] = allLines[i+1]
+			if allLines[i+1] != "Normal" {
+				result.Flags = append(result.Flags, "overall: "+allLines[i+1])
 			}
 		}
 	}
-	verdictFromFlags(r, n)
+
+	verdictFromFlags(result, checked)
 }
 
 // isBot reads deviceandbrowserinfo's {"isBot": ..., "details": {...}} after marker.
-func isBot(p page, marker string, r *Result) {
-	var v struct {
+func isBot(shown page, marker string, result *Result) {
+	var reply struct {
 		IsBot   bool           `json:"isBot"`
 		Details map[string]any `json:"details"`
 	}
-	if !jsonAfter(p.Text, marker, &v) {
-		r.Verdict, r.Summary = "unknown", "result JSON not found"
+	if !jsonAfter(shown.Text, marker, &reply) {
+		result.Verdict, result.Summary = "unknown", "result JSON not found"
 		return
 	}
-	n := 0
-	for k, val := range v.Details {
-		if b, ok := val.(bool); ok {
-			n++
-			r.Checks[k] = b
-			if b {
-				r.Flags = append(r.Flags, k)
+
+	checked := 0
+	for key, value := range reply.Details {
+		if flagged, ok := value.(bool); ok {
+			checked++
+			result.Checks[key] = flagged
+			if flagged {
+				result.Flags = append(result.Flags, key)
 			}
 		}
 	}
-	verdictFromFlags(r, n)
-	r.Checks["isBot"] = v.IsBot
-	if v.IsBot && r.Verdict != "bot" {
-		r.Verdict, r.Summary = "bot", "isBot true"
+
+	verdictFromFlags(result, checked)
+	result.Checks["isBot"] = reply.IsBot
+	if reply.IsBot && result.Verdict != "bot" {
+		result.Verdict, result.Summary = "bot", "isBot true"
 	}
 }
 
-func readDABI(p page, r *Result) { isBot(p, "Raw detection details", r) }
+func readDeviceAndBrowserInfo(shown page, result *Result) {
+	isBot(shown, "Raw detection details", result)
+}
 
-func readDABIBehaviour(p page, r *Result) {
-	r.Notes = append(r.Notes, "The site's demo login form, filled with bf.type and bf.click at the default pace: an email, a throwaway password, Login.")
-	isBot(p, "", r)
+func readDeviceAndBrowserInfoBehaviour(shown page, result *Result) {
+	result.Notes = append(result.Notes, "The site's demo login form, filled with bf.type and bf.click at the default pace: an email, a throwaway password, Login.")
+	isBot(shown, "", result)
 }
 
 // BotD: detection result and per-detector results.
-func readBotD(p page, r *Result) {
-	var res struct {
+func readBotD(shown page, result *Result) {
+	var overall struct {
 		Bot bool `json:"bot"`
 	}
-	var dets map[string]struct {
+	var perDetector map[string]struct {
 		Bot bool `json:"bot"`
 	}
-	if !jsonAfter(p.Text, "Detection result:", &res) || !jsonAfter(p.Text, "Detectors:", &dets) {
-		r.Verdict, r.Summary = "unknown", "result JSON not found"
+	if !jsonAfter(shown.Text, "Detection result:", &overall) || !jsonAfter(shown.Text, "Detectors:", &perDetector) {
+		result.Verdict, result.Summary = "unknown", "result JSON not found"
 		return
 	}
-	for k, d := range dets {
-		r.Checks[k] = d.Bot
-		if d.Bot {
-			r.Flags = append(r.Flags, k)
+
+	for name, verdict := range perDetector {
+		result.Checks[name] = verdict.Bot
+		if verdict.Bot {
+			result.Flags = append(result.Flags, name)
 		}
 	}
-	r.Checks["bot"] = res.Bot
-	verdictFromFlags(r, len(dets))
-	if res.Bot && r.Verdict != "bot" {
-		r.Verdict, r.Summary = "bot", "bot true"
+
+	result.Checks["bot"] = overall.Bot
+	verdictFromFlags(result, len(perDetector))
+	if overall.Bot && result.Verdict != "bot" {
+		result.Verdict, result.Summary = "bot", "bot true"
 	}
 }
 
 // incolumitas: the new tests and the old intoli / fpscanner tables. fpscanner's WEBDRIVER check fails
 // on every current Chrome ('webdriver' in navigator is always true; the value is false): a false alarm,
 // noted and counted, not flagged.
-func readIncolumitas(p page, r *Result) {
-	n := 0
+func readIncolumitas(shown page, result *Result) {
+	checked := 0
+
 	var newTests map[string]string
-	if jsonAfter(p.Text, "New Detection Tests", &newTests) {
-		for k, v := range newTests {
-			n++
-			r.Checks[k] = v
-			if v != "OK" {
-				r.Flags = append(r.Flags, k)
+	if jsonAfter(shown.Text, "New Detection Tests", &newTests) {
+		for name, value := range newTests {
+			checked++
+			result.Checks[name] = value
+			if value != "OK" {
+				result.Flags = append(result.Flags, name)
 			}
 		}
 	}
+
 	var old map[string]map[string]string
-	if jsonAfter(p.Text, "Old Bot Detection Tests", &old) {
+	if jsonAfter(shown.Text, "Old Bot Detection Tests", &old) {
 		for group, tests := range old {
-			for k, v := range tests {
-				n++
-				r.Checks[group+"."+k] = v
+			for name, value := range tests {
+				checked++
+				result.Checks[group+"."+name] = value
 				switch {
-				case v == "OK":
-				case group == "fpscanner" && k == "WEBDRIVER":
-					r.Notes = append(r.Notes, "fpscanner.WEBDRIVER FAIL is a known false alarm: it tests 'webdriver' in navigator, true on every current Chrome (navigator.webdriver is false).")
-					r.FalseAlarms = append(r.FalseAlarms, group+"."+k)
+				case value == "OK":
+				case group == "fpscanner" && name == "WEBDRIVER":
+					result.Notes = append(result.Notes, "fpscanner.WEBDRIVER FAIL is a known false alarm: it tests 'webdriver' in navigator, true on every current Chrome (navigator.webdriver is false).")
+					result.FalseAlarms = append(result.FalseAlarms, group+"."+name)
 				default:
-					r.Flags = append(r.Flags, group+"."+k)
+					result.Flags = append(result.Flags, group+"."+name)
 				}
 			}
 		}
 	}
-	if m := regexp.MustCompile(`Your Behavioral Score: ([0-9]*\.?[0-9]+)`).FindStringSubmatch(p.Text); m != nil {
-		r.Checks["behavioralClassificationScore"] = m[1]
-		if s, _ := strconv.ParseFloat(m[1], 64); s < 0.5 {
-			r.Flags = append(r.Flags, "behavioral score "+m[1])
+
+	if match := regexp.MustCompile(`Your Behavioral Score: ([0-9]*\.?[0-9]+)`).FindStringSubmatch(shown.Text); match != nil {
+		result.Checks["behavioralClassificationScore"] = match[1]
+		if score, _ := strconv.ParseFloat(match[1], 64); score < 0.5 {
+			result.Flags = append(result.Flags, "behavioral score "+match[1])
 		}
 	} else {
-		r.Notes = append(r.Notes, "The behavioural score did not appear; not counted.")
+		result.Notes = append(result.Notes, "The behavioural score did not appear; not counted.")
 	}
-	verdictFromFlags(r, n)
+
+	verdictFromFlags(result, checked)
 }
 
 // pixelscan: both verdicts are in the page; the visible one counts.
-func readPixelscan(p page, r *Result) {
-	ls, n := lines(p.Text), 0
-	for i := 0; i+1 < len(ls); i++ {
-		if ls[i+1] == "Clear" || ls[i+1] == "Detected" {
-			n++
-			r.Checks[ls[i]] = ls[i+1]
-			if ls[i+1] == "Detected" {
-				r.Flags = append(r.Flags, ls[i])
+func readPixelscan(shown page, result *Result) {
+	pageLines, checked := lines(shown.Text), 0
+	for i := 0; i+1 < len(pageLines); i++ {
+		if pageLines[i+1] == "Clear" || pageLines[i+1] == "Detected" {
+			checked++
+			result.Checks[pageLines[i]] = pageLines[i+1]
+			if pageLines[i+1] == "Detected" {
+				result.Flags = append(result.Flags, pageLines[i])
 			}
 		}
 	}
-	r.Checks["verdict_shown"] = strings.Join(p.Shown, " / ")
-	verdictFromFlags(r, n)
-	if len(p.Shown) != 1 || !strings.Contains(p.Shown[0], "Human") {
-		r.Verdict, r.Summary = "bot", "shown verdict: "+strings.Join(p.Shown, " / ")
-	} else if r.Verdict == "human" {
-		r.Summary = "\"You're Definitely a Human\"; " + r.Summary
+
+	result.Checks["verdict_shown"] = strings.Join(shown.Shown, " / ")
+	verdictFromFlags(result, checked)
+	if len(shown.Shown) != 1 || !strings.Contains(shown.Shown[0], "Human") {
+		result.Verdict, result.Summary = "bot", "shown verdict: "+strings.Join(shown.Shown, " / ")
+	} else if result.Verdict == "human" {
+		result.Summary = "\"You're Definitely a Human\"; " + result.Summary
 	}
 }
 
 // jsonAfter decodes the first JSON object after marker in text.
-func jsonAfter(text, marker string, v any) bool {
-	i := strings.Index(text, marker)
-	if i < 0 {
+func jsonAfter(text, marker string, target any) bool {
+	markerAt := strings.Index(text, marker)
+	if markerAt < 0 {
 		return false
 	}
-	j := strings.Index(text[i:], "{")
-	if j < 0 {
+	braceOffset := strings.Index(text[markerAt:], "{")
+	if braceOffset < 0 {
 		return false
 	}
-	start, depth := i+j, 0
-	for k := start; k < len(text); k++ {
-		switch text[k] {
+
+	start, depth := markerAt+braceOffset, 0
+	for i := start; i < len(text); i++ {
+		switch text[i] {
 		case '{':
 			depth++
 		case '}':
 			if depth--; depth == 0 {
-				return json.Unmarshal([]byte(text[start:k+1]), v) == nil
+				return json.Unmarshal([]byte(text[start:i+1]), target) == nil
 			}
 		}
 	}
 	return false
 }
 
-func lines(s string) []string {
+func lines(text string) []string {
 	var out []string
-	sc := bufio.NewScanner(strings.NewReader(s))
-	sc.Buffer(make([]byte, 1<<20), 1<<20)
-	for sc.Scan() {
-		if l := strings.TrimSpace(sc.Text()); l != "" {
-			out = append(out, l)
+	scanner := bufio.NewScanner(strings.NewReader(text))
+	scanner.Buffer(make([]byte, 1<<20), 1<<20)
+	for scanner.Scan() {
+		if line := strings.TrimSpace(scanner.Text()); line != "" {
+			out = append(out, line)
 		}
 	}
 	return out
 }
 
-func firstLine(s string) string {
-	if ls := lines(s); len(ls) > 0 {
-		return ls[0]
+func firstLine(text string) string {
+	if all := lines(text); len(all) > 0 {
+		return all[0]
 	}
 	return "empty"
 }

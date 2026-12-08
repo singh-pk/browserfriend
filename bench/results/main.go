@@ -22,27 +22,30 @@ var pages = map[string][2]string{
 
 func main() {
 	out := os.Args[1]
-	exe := browser.Find(browser.Config{})
-	for name, p := range pages {
-		ws, stop, err := browser.Headless(context.Background(), exe, os.TempDir(), "bf-bench-")
+	executable := browser.Find(browser.Config{})
+
+	for name, target := range pages {
+		webSocket, stop, err := browser.Headless(context.Background(), executable, os.TempDir(), "bf-bench-")
 		if err != nil {
 			log.Fatal(err)
 		}
+
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		s, err := cdp.Open(ctx, ws, cdp.Front, &cdp.Tabs{})
+		session, err := cdp.Open(ctx, webSocket, cdp.Front, &cdp.Tabs{})
 		if err == nil {
-			if err = s.Tab.Open(ctx, p[0]); err == nil {
-				s.Tab.Settle(ctx, time.Second)
+			if err = session.Tab.Open(ctx, target[0]); err == nil {
+				session.Tab.Settle(ctx, time.Second)
 				var text string
-				if err = s.Tab.Eval(ctx, p[1], &text); err == nil {
-					var v any
-					json.Unmarshal([]byte(text), &v)
-					b, _ := json.Marshal(v)
-					err = os.WriteFile(filepath.Join(out, name+".json"), b, 0o644)
+				if err = session.Tab.Eval(ctx, target[1], &text); err == nil {
+					var value any
+					json.Unmarshal([]byte(text), &value)
+					data, _ := json.Marshal(value)
+					err = os.WriteFile(filepath.Join(out, name+".json"), data, 0o644)
 				}
 			}
-			s.Close()
+			session.Close()
 		}
+
 		if err != nil {
 			log.Printf("%s: %v", name, err)
 		}
