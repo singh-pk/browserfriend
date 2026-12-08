@@ -31,9 +31,10 @@ const META = {
   "/docs/bot-detection": [`Bot detection: tested on ${detect.length} public sites · browserfriend`,
     `How browserfriend is tested against ${detect.length} public bot-detection sites in a normal, visible Chrome, what each one says, and why it passes.`],
   "/docs/comparison": ["browserfriend vs Playwright MCP and Chrome DevTools MCP", null],
-  "/docs/benchmarks": ["Benchmarks: tokens and accuracy on real tasks · browserfriend", null],
   "/docs/security": ["Security: prompt injection and reporting · browserfriend",
     "How browserfriend guards your agent against prompt injection in web pages, what it does not hide, and how to report a vulnerability."],
+  "/docs/embedding": ["Embedding: browserfriend's browser in your own agent tool",
+    "Put browserfriend's browser functions next to your own in one agent tool, from any language through MCP, or inside a Go program."],
   "/docs/faq": ["browserfriend FAQ: apps, bot detection, captchas and privacy", null],
 };
 

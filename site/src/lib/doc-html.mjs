@@ -24,6 +24,8 @@ const ICONS = {
   "How it works": '<rect x="3" y="9.5" width="6" height="5" rx="1.2"/><rect x="15" y="4" width="6" height="5" rx="1.2"/><rect x="15" y="15" width="6" height="5" rx="1.2"/><path d="M9 12h3m0 0V6.5h3M12 12v5.5h3"/>',
   "Bot detection": '<path d="M12 3.2 19 6v5.5c0 4.3-3 7.7-7 9.3-4-1.6-7-5-7-9.3V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
   Comparison: '<path d="M4 20h16"/><path d="M6.5 20v-5M11 20V8M15.5 20v-8.5"/>',
+  Security: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><path d="M12 14.5v2"/>',
+  Embedding: '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/><path d="M13.5 5l-3 14"/>',
   FAQ: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.4"/><path d="M12 16.6h.01"/>',
   file: '<path d="M7 3.5h6.5L18 8v11a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M13.5 3.5V8H18"/><path d="M9 12.5h6M9 16h4"/>',
 };

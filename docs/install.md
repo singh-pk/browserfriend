@@ -2,15 +2,14 @@
 
 [← Docs](README.md)
 
-browserfriend needs a Chromium browser (Chrome, Edge, Brave or Chromium) and runs on macOS, Linux and Windows. The plugins and the npm package also need [Node](https://nodejs.org) 18 or later, which runs a small launcher.
+browserfriend works with any app that supports MCP servers. It runs on macOS, Linux and Windows, and drives a Chromium browser you already have: Chrome, Edge, Brave or Chromium. The plugins and the npm package also need [Node](https://nodejs.org) 18 or later.
 
 - [Claude Code](#claude-code)
 - [Codex](#codex)
 - [Any other MCP client (npx)](#any-other-mcp-client-npx)
 - [With Go](#with-go)
-- [How the download is verified](#how-the-download-is-verified)
 - [Updating](#updating)
-- [Options](#options)
+- [Where it keeps its files](#where-it-keeps-its-files)
 
 ## Claude Code
 
@@ -27,7 +26,7 @@ codex plugin add browserfriend@browserfriend
 
 ## Any other MCP client (npx)
 
-Cursor, VS Code, Claude Desktop, Windsurf, Cline, Zed and other clients take an MCP server as a command. Add this to the client's MCP settings:
+Cursor, VS Code, Claude Desktop, Windsurf, Cline, Zed and other clients start an MCP server from a command. Add this to the client's MCP settings:
 
 ```json
 {
@@ -41,18 +40,14 @@ Some clients name the key differently, such as `servers` in VS Code. The command
 
 ## With Go
 
-Without Node, install the binary with Go and register it with your client:
+If you'd rather not use Node, install it with Go and add it to your client:
 
 ```sh
 go install github.com/singh-pk/browserfriend/cmd/browserfriend@latest
 claude mcp add browserfriend -- browserfriend   # or: codex mcp add browserfriend -- browserfriend
 ```
 
-Prebuilt binaries for every platform are also on the [releases page](https://github.com/singh-pk/browserfriend/releases).
-
-## How the download is verified
-
-On first start, the plugin or npm package downloads the binary for your platform from this repository's release. It then checks the binary against the SHA-256 hash pinned in [`plugin/release.json`](../plugin/release.json). If the hashes differ, it won't run or keep the file. The binary is kept in `~/.browserfriend/bin/`.
+Ready-made downloads for every platform are on the [releases page](https://github.com/singh-pk/browserfriend/releases).
 
 ## Updating
 
@@ -60,17 +55,13 @@ On first start, the plugin or npm package downloads the binary for your platform
 |---|---|
 | Claude Code | `claude plugin marketplace update browserfriend && claude plugin update browserfriend@browserfriend`, or turn on auto-update for the marketplace under `/plugin` → Marketplaces |
 | Codex | `codex plugin marketplace upgrade && codex plugin add browserfriend@browserfriend` |
-| npx | Nothing: `browserfriend@latest` picks up a new release when the client starts it. To stay on one release, name it instead, as in `browserfriend@0.1.0`. |
+| npx | Nothing to do: `browserfriend@latest` picks up each new release when your client starts it. To stay on one release, name it instead, as in `browserfriend@0.1.0`. |
 | Go | Run `go install …@latest` again |
 
-Restart the client after updating. The new binary is downloaded and checked on the next start, and the old one is removed. Your profile and settings in `~/.browserfriend` stay as they are.
+Restart your client after updating. Your sign-ins and settings stay as they are.
 
-## Options
+## Where it keeps its files
 
-| Option | What it does |
-|---|---|
-| `--home DIR` | Keep the profile and settings in `DIR` instead of `~/.browserfriend` |
-| `start [url...]` | Open the browser for you, such as to sign in to a site, instead of serving. It stays open when sessions end. |
-| `--config FILE` | Serve a project's tool: its name, intro, home, and the MCP servers whose tools it adds ([embedding](embedding.md)) |
-| `BF_BIN` | Run this binary instead of downloading one, such as your own build |
-| `BF_CDP_LOG=1` | Print the DevTools protocol traffic to stderr, for debugging |
+Everything lives in `~/.browserfriend`: the browser profile with your sign-ins, your [settings](settings.md), and the program itself. To keep them somewhere else, start browserfriend with `--home` and a folder, as in `"args": ["-y", "browserfriend@latest", "--home", "/path/to/folder"]`.
+
+The plugins and the npm package download the program for your platform the first time they start. Each download is checked against a SHA-256 hash that ships with the plugin or package, and a file that doesn't match is deleted, never run.

@@ -19,7 +19,8 @@ export const list = dir => readdirSync(join(ROOT, dir));
 // Their names and descriptions come from the tables in docs/README.md (see pages() below).
 export const GROUPS = [
   ["Start", ["docs/README.md", "docs/install.md", "docs/usage.md", "docs/settings.md"]],
-  ["Understand", ["docs/how-it-works.md", "docs/bot-detection.md", "docs/comparison.md", "bench/README.md", "SECURITY.md"]],
+  ["Understand", ["docs/how-it-works.md", "docs/bot-detection.md", "docs/comparison.md", "SECURITY.md"]],
+  ["Build", ["docs/embedding.md"]],
   ["Help", ["docs/faq.md"]],
 ];
 
@@ -28,7 +29,6 @@ export function siteURL(path) {
   if (path === "README.md") return "/";
   if (path === "docs/README.md") return "/docs";
   if (path === "SECURITY.md") return "/docs/security";
-  if (path === "bench/README.md") return "/docs/benchmarks";
   const m = path.match(/^docs\/([a-z0-9-]+)\.md$/);
   return m ? `/docs/${m[1]}` : null;
 }
@@ -62,7 +62,7 @@ function linkRows(text) {
 export function pages() {
   const index = read("docs/README.md");
   const named = new Map(linkRows(index).map(([name, href, what]) => [posix.normalize(posix.join("docs", href)), { name, what }]));
-  named.set("docs/README.md", { name: "Overview", what: "Every browserfriend guide: install, usage, settings, how it works, bot detection, the benchmark, security and the FAQ" });
+  named.set("docs/README.md", { name: "Overview", what: "Every browserfriend guide: install, usage, settings, how it works, bot detection, the comparison, security, embedding and the FAQ" });
   return GROUPS.flatMap(([group, paths]) => paths.map(path => {
     const n = named.get(path);
     if (!n) throw new Error(`docs/README.md has no row for ${path}`);

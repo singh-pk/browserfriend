@@ -53,11 +53,11 @@ Yes. browserfriend is open source under the Apache-2.0 license.
 
 ### How is it different from Playwright MCP and Chrome DevTools MCP?
 
-Both give the agent one tool per action, and the agent reads the page as a whole accessibility-tree snapshot. They drive the browser the way test automation does. browserfriend differs in three ways:
+Both give the agent one tool per action, and send back an outline of the whole page after each one. They drive the browser the way test automation does. browserfriend differs in three ways:
 
 - **Fewer tokens.** The agent sends one short program per step and gets back only the answer: 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP on the same tasks, with the same accuracy ([comparison](comparison.md)).
 - **Human input.** Clicks and typing come at a human pace with natural movement, not instantly.
-- **Fewer traces.** It doesn't turn on the DevTools features pages can detect, and it guards against prompt injection.
+- **Fewer traces.** It never switches on the Chrome debugging feature pages can detect, and it guards against prompt injection.
 
 Playwright, the test library, remains the better tool for scripted end-to-end test suites across browser engines.
 
@@ -69,23 +69,23 @@ Because input arrives as real mouse and keyboard events, it exercises your app t
 
 ### Can I build it into my own project?
 
-Yes, from any language. Write your project's functions as tools of an ordinary MCP server, and run browserfriend with `--config`. The agent then gets one tool under your project's name, holding the browser functions and yours together, so one program can call both. Go projects can also embed it in their own process. You can also drive the browser from your own code, through any MCP client. See [Embedding](embedding.md).
+Yes, from any language. Your agent then gets one tool under your project's name, with the browser functions and yours side by side, so one program can use both. See [Embedding](embedding.md).
 
 ## Detection and speed
 
 ### Will websites detect it as a bot?
 
-It's built not to look like one. It runs a normal, visible Chrome without automation flags, never turns on detectable DevTools features, and sends real, human-paced input. All 9 public bot-detection tests we run, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
+It's built not to look like one. It runs a normal, visible Chrome without automation flags, never switches on the debugging feature pages can detect, and sends real, human-paced input. All 9 public bot-detection sites it's tested on, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
 
 Detection is an arms race, so no tool can promise never to be flagged. Your IP address and network are not hidden.
 
 ### Can it solve captchas?
 
-No. When a page shows a captcha, the agent is told, and it can ask you to solve it in the browser window (with `features.session` on, it brings that tab to the front for you). browserfriend also slows down on that site afterwards (`captcha_gap_ms`).
+No. When a page shows a captcha, your agent is told, and it can ask you to solve it in the browser window. With the optional [session feature](settings.md#features) on, it brings that tab to the front for you. browserfriend also waits longer between pages on that site afterwards.
 
 ### How do I make it faster?
 
-Set `timing.pace` to `0`, or lower than `1`, in [settings](settings.md#pace), or ask the agent to do it for the session. At pace 0 it's as fast as Playwright MCP and Chrome DevTools MCP.
+Ask your agent to set the pace to 0 for the session, or change the [pace setting](settings.md#pace) for good. Anything between 0 and 1 is faster than the default. At pace 0 it's as fast as Playwright MCP and Chrome DevTools MCP.
 
 ### Can it run headless, on a server or in CI?
 
@@ -99,7 +99,7 @@ No. It uses a separate profile in `~/.browserfriend`, so your own browser, tabs 
 
 ### Does it send my data anywhere?
 
-No. browserfriend has no telemetry. It runs on your computer and talks only to its own Chrome, over a port bound to 127.0.0.1. The plugin and npm package make one network request of their own: downloading the release binary from GitHub, checked against a pinned SHA-256 hash.
+No. browserfriend has no telemetry. It runs on your computer and talks only to its own Chrome, through a port only your own computer can reach. The plugin and npm package go online once, to download the program from GitHub, and check it against a hash they ship with before running it.
 
 ### Is it safe to let an AI agent browse the web?
 
@@ -109,4 +109,4 @@ browserfriend reduces the main risks:
 - **Isolation:** the browser profile is separate from yours, and the agent's programs run in a sandbox with no file or network access.
 - **Limits:** each program has limits on time, calls and result size.
 
-The injection guard is a filter, not a guarantee. Treat what an agent read on the web the way you would treat anything a stranger wrote. See [SECURITY.md](../SECURITY.md).
+The injection guard is a filter, not a guarantee. Treat what an agent read on the web the way you would treat anything a stranger wrote. See [Security](../SECURITY.md).

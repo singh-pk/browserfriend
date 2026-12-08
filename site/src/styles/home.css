@@ -178,6 +178,9 @@
 .tile p { grid-column: 1 / -1; font-size: 0.9375rem; line-height: 1.55; color: var(--ink2); }
 .tile p strong { font-weight: 600; color: var(--ink); }
 .tile a { color: var(--accent-2); text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent); }
+/* A last point alone on its row spans it, laid out in one line: icon, title, then the text. */
+@media (min-width: 70.0625em) { .tiles > .tile:last-child:nth-child(3n+1) { grid-column: 1 / -1; grid-row: auto; grid-template-rows: none; grid-template-columns: 44px auto minmax(0, 1fr); align-items: center; gap: 14px 28px; } .tiles > .tile:last-child:nth-child(3n+1) p { grid-column: auto; } }
+@media (min-width: 40.0625em) and (max-width: 70em) { .tiles > .tile:last-child:nth-child(2n+1) { grid-column: 1 / -1; grid-row: auto; grid-template-rows: none; grid-template-columns: 44px auto minmax(0, 1fr); align-items: center; gap: 14px 28px; } .tiles > .tile:last-child:nth-child(2n+1) p { grid-column: auto; } }
 
 /* Storyboard */
 .story { row-gap: 40px; }
