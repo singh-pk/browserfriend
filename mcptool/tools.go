@@ -89,7 +89,7 @@ func (t *Tool) RunProgram(ctx context.Context, code string) (result *mcp.CallToo
 }
 
 // plain is a program's result as the model reads it: a returned string as its own text, not as a JSON
-// string with every newline and quote escaped; a uniform list of flat objects as CSV (table); anything
+// string with every newline and quote escaped; a uniform list of flat objects as CSV (Table); anything
 // else as the JSON it is.
 func plain(out json.RawMessage) any {
 	var text string
@@ -97,16 +97,16 @@ func plain(out json.RawMessage) any {
 		return text
 	}
 
-	if csvTable, ok := table(out); ok {
+	if csvTable, ok := Table(out); ok {
 		return csvTable
 	}
 
 	return out
 }
 
-// table is out as CSV (a header, then a row each) when it is a list of two or more objects with the
+// Table is out as CSV (a header, then a row each) when it is a list of two or more objects with the
 // same keys and only strings, numbers, booleans or nulls for values: about 40% fewer tokens than JSON.
-func table(out json.RawMessage) (string, bool) {
+func Table(out json.RawMessage) (string, bool) {
 	var rows []map[string]any
 	if len(out) == 0 || out[0] != '[' || json.Unmarshal(out, &rows) != nil || len(rows) < 2 {
 		return "", false
