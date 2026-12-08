@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <title>Clickable</title>
-<div tabindex="0" aria-label="Timeline"><p>Post text</p><p><a href="/post">A post</a> <button>Like</button></p></div>
-<div tabindex="0" aria-label="Messages"><x-chat></x-chat></div>
+<div tabindex="0" aria-label="Column"><p>Card text</p><p><a href="/item">A link</a> <button>Save</button></p></div>
+<div tabindex="0" aria-label="Panel"><shadow-panel></shadow-panel></div>
 <div tabindex="0">Plain card</div>
 <div onclick="void 0"><span>Icon</span> and label</div>
 <div tabindex="0"><div role="presentation">Decorated card</div></div>
 <div tabindex="0" aria-label="Outer"><p>Outer text</p><span tabindex="0">Inner chip</span></div>
 <script>
-customElements.define('x-chat', class extends HTMLElement {
+customElements.define('shadow-panel', class extends HTMLElement {
   constructor() {
     super();
-    this.attachShadow({ mode: 'open' }).innerHTML = '<p>Hello from the chat</p><input placeholder="Search messages"><button>Send</button>';
+    this.attachShadow({ mode: 'open' }).innerHTML = '<p>Text in a shadow root</p><input placeholder="Search"><button>Send</button>';
   }
 });
 </script>

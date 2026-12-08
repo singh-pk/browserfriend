@@ -1,18 +1,18 @@
 == full false: url http://test/clickable.html, title "Clickable", captcha false, more false
-Post text
-[A post](e1) [button: Like](e2)
-Hello from the chat
-[textbox: Search messages](e3)[button: Send](e4)
+Card text
+[A link](e1) [button: Save](e2)
+Text in a shadow root
+[textbox: Search](e3)[button: Send](e4)
 [clickable: Plain card](e5)
 [clickable: Icon and label](e6)
 [clickable: Decorated card](e7)
 Outer text
 [clickable: Inner chip](e8)
 == full true: url http://test/clickable.html, title "Clickable", captcha false, more false
-Post text
-[A post](e1 /post) [button: Like](e2)
-Hello from the chat
-[textbox: Search messages](e3)[button: Send](e4)
+Card text
+[A link](e1 /item) [button: Save](e2)
+Text in a shadow root
+[textbox: Search](e3)[button: Send](e4)
 [clickable: Plain card](e5)
 [clickable: Icon and label](e6)
 [clickable: Decorated card](e7)

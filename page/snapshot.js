@@ -64,7 +64,7 @@
     if (element.isContentEditable && !element.parentElement?.isContentEditable) return 'textbox';
 
     // Anything else that takes a click or the keyboard focus, unless it holds controls of its own: a
-    // focusable column or card (X's whole main column is one) is read for what is in it.
+    // focusable column or card is read for what is in it.
     if (!element.hasAttribute('onclick') && element.getAttribute('tabindex') !== '0') return null;
     return element.shadowRoot || holdsControls(element) ? null : 'clickable';
   }
