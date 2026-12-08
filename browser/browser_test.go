@@ -331,8 +331,9 @@ func TestEnsureOneSessionConcurrently(t *testing.T) {
 
 // Calls that wait while another moves the session off a port another program holds use the new port:
 // one browser is launched, not one per call.
+// Not parallel: it frees a port and expects it to stay free, and the package's parallel tests take
+// ports the system hands out, which can be that one.
 func TestEnsureOneSessionOnTakenPort(t *testing.T) {
-	t.Parallel()
 	f := unstartedFakeBrowser(t)
 	c := tempConfig(t)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
