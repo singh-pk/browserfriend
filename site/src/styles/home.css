@@ -214,24 +214,36 @@
 
 /* Bot detection: the score, then every site */
 .safe { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); overflow: hidden; }
-.score { display: grid; align-content: center; justify-items: start; gap: 12px; padding: clamp(24px, 4vw, 48px); background: var(--well); border-right: 1px solid var(--line); }
+.score { position: relative; display: grid; align-content: center; justify-items: start; gap: 14px; padding: clamp(24px, 4vw, 48px); background: var(--scene); border-right: 1px solid var(--line2); }
 .score .n { color: var(--ink); font-size: clamp(4rem, 3rem + 4vw, 6.5rem); font-weight: 600; letter-spacing: -0.06em; line-height: .9; font-variant-numeric: tabular-nums; }
-.score .n span { color: var(--ink3); font-weight: 400; }
-.score p { font-size: 1.0625rem; color: var(--ink2); }
+.score .n span { color: var(--ink2); font-weight: 400; }
+.score .ticks { display: flex; flex-wrap: wrap; gap: 6px; }
+.score .ticks span { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--edge); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.3l2.6 2.6L13 6.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 17px no-repeat; }
+.score .ticks span.bad { background: var(--you); }
+.score p { font-size: 1.0625rem; color: var(--ink); }
 .score p b { color: var(--accent-2); font-weight: 600; }
-.score small { font: 0.75rem var(--mono); color: var(--ink3); }
-.rows { list-style: none; margin: 0; padding: 8px 24px; }
-.rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.score small { font: 0.75rem var(--mono); color: var(--ink2); }
+.score .pip { position: absolute; right: 20px; bottom: 16px; width: 130px; margin: 0; pointer-events: none; }
+.score .pip svg { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) { .score .pip svg { animation: bob 3.2s ease-in-out infinite; } }
+.rows { list-style: none; margin: 0; padding: 8px 16px; }
+.rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 -8px; padding: 12px 8px; border-bottom: 1px solid var(--line); border-radius: 10px; transition: background var(--t2); }
+.rows li:hover { background: var(--well); }
 .rows li:last-child { border-bottom: 0; }
 .rows li > span { min-width: 0; }
-.rows li > span > a { font-weight: 500; text-decoration: none; }
+.rows li > span > a { font-weight: 500; color: var(--ink); text-decoration: none; }
 .rows li > span > a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.rows small { display: block; margin-top: 1px; font-size: 0.8438rem; line-height: 1.45; color: var(--ink3); }
-.pill { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 500; text-decoration: none; transition: box-shadow var(--t2); }
-.pill.ok { background: var(--accent-soft); color: var(--accent-2); }
-.pill.bad { background: var(--you-soft); color: var(--you-ink); }
-.pill:hover { box-shadow: inset 0 0 0 1px currentColor; }
-@media (max-width: 53.75em) { .safe { grid-template-columns: minmax(0, 1fr); } .score { border-right: 0; border-bottom: 1px solid var(--line); } .rows { padding: 4px 18px; } }
+.rows small { display: block; margin-top: 2px; font-size: 0.8438rem; line-height: 1.45; color: var(--ink2); }
+/* The verdict is a small sticker, like the buttons: ink edge, hard shadow, a tick for human. */
+.pill { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 4px; border-radius: 999px; border: 1.5px solid var(--edge); box-shadow: 2px 2px 0 var(--edge); font-size: 0.8125rem; font-weight: 600; line-height: 1; padding-top: 1px; color: #fff; text-decoration: none; transition: transform var(--t1) var(--ease), box-shadow var(--t1) var(--ease); }
+.pill::before { content: ""; width: 17px; height: 17px; border-radius: 50%; background: #fff center / 15px no-repeat; }
+.pill.ok { background: var(--accent); }
+.pill.ok::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.3l2.6 2.6L13 6.5' fill='none' stroke='%232b59ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.pill.bad { background: var(--you); }
+.pill.bad::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M6 6l6 6M12 6l-6 6' fill='none' stroke='%23c2416b' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.pill:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--edge); }
+.pill:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--edge); }
+@media (max-width: 53.75em) { .safe { grid-template-columns: minmax(0, 1fr); } .score { border-right: 0; border-bottom: 1px solid var(--line); } .rows { padding: 4px 12px; } .score .pip { display: none; } }
 
 /* Use cases: one card, two columns */
 .uses { list-style: none; margin: 0; padding: 8px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; background: linear-gradient(var(--line), var(--line)) center / 1px calc(100% - 48px) no-repeat, var(--surface); }
