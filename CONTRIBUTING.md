@@ -47,7 +47,7 @@ mise install
 | `browser` | Finds, starts, reuses and closes the server's own Chrome |
 | `cdp` | The DevTools protocol client: tabs, isolated worlds, human-paced input |
 | `page` | What the agent reads: the snapshot (`snapshot.js`), queries, refs |
-| `humanize` | Timing models for typing, mouse paths and pauses |
+| `humanize` | Timing models for typing and pauses (mouse paths are in `cdp`) |
 | `guard` | Finds text aimed at AI agents (prompt injection) |
 | `codemode` | Runs the agent's JavaScript programs in a limited worker process |
 | `mcptool` | The one MCP tool: its functions, argument checks, results |
