@@ -11,7 +11,7 @@ Websites that turn away bots look for signs of automation. browserfriend is buil
 
 ## How the sites are tested
 
-Each site is visited the way an agent visits it: a `bf` program opens each site in a visible Chrome on a fresh profile, scrolls at the default human pace, and reads the site's verdict. On deviceandbrowserinfo's behaviour test it also types into and submits the site's demo login form.
+Each site is visited the way an agent visits it: a `bf` program opens each site in a visible Chrome on a fresh profile, scrolls at the default human pace, and reads the site's verdict. Every [feature](settings.md#features) is on, so none of them shows. On deviceandbrowserinfo's behaviour test it also types into and submits the site's demo login form.
 
 ## What the results mean
 

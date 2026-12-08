@@ -36,6 +36,7 @@ type Settings struct {
 	// may cost the browser work. They are read when the session starts.
 	Features struct {
 		Session bool `json:"session"` // park and finish: hand tabs to the person, end the session's work
+		Network bool `json:"network"` // requests and body: every tab records its network requests
 	} `json:"features"`
 }
 

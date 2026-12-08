@@ -112,6 +112,13 @@ Go code that drives the browser itself hands work to the person and back the sam
 - `connection.Park(ctx, tabID)` brings a tab to the front and leaves it open when the work ends.
 - `browser.Finish(ctx, config, connection)` closes the tabs the connection opened, except parked ones. It also closes the browser if your code started it and nothing is left open for the person.
 
+To read network traffic, call `connection.RecordRequests()` before opening tabs. Each tab then keeps its latest requests:
+- `tab.Requests()` returns them, oldest first.
+- `tab.Body(ctx, id)` reads a response while Chrome keeps it.
+- `tab.Failed()` counts the failures since you last asked.
+
+To collect one kind of response, such as a site's JSON API, filter `Requests()` by URL and type, and read each body before the tab moves on.
+
 ## Your tool's description
 
 The model reads your tool's description on every turn, so keep it short. Your intro comes first, then browserfriend's, which explains programs, `batch`, `help`, and that page text is untrusted. The catalog of every function follows, one line each.

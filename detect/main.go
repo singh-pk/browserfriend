@@ -127,6 +127,7 @@ func main() {
 
 	settings, _ := json.Marshal(map[string]any{
 		"guard": "off", "program": map[string]any{"time_ms": 180000, "result": 2_000_000},
+		"features": map[string]any{"session": true, "network": true}, // every feature on: what it adds must not show
 	})
 
 	os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600)

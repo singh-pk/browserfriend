@@ -30,7 +30,7 @@ It changes no fingerprint and patches nothing, so there's no inconsistency for a
 
 ## Leaving few traces in the page
 
-Playwright, Puppeteer and chromedp turn on the DevTools protocol's `Runtime` domain in every tab, and pages can detect that. browserfriend never turns on `Runtime`, `Console` or `Log`. Its own scripts, the snapshot and `bf.query`, run in an *isolated world*: a separate JavaScript context on the same page, which the page's scripts can't see or tamper with.
+Playwright, Puppeteer and chromedp turn on the DevTools protocol's `Runtime` domain in every tab, and pages can detect that. browserfriend never turns on `Runtime`, `Console` or `Log`. With `features.network` on it turns on `Network`, as Playwright and Puppeteer always do; the detection tests below run with it on. Its own scripts, the snapshot and `bf.query`, run in an *isolated world*: a separate JavaScript context on the same page, which the page's scripts can't see or tamper with.
 
 The result: all 9 public bot-detection tests we run say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
 

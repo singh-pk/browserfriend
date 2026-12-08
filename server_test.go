@@ -23,7 +23,7 @@ var update = flag.Bool("update", false, "rewrite testdata/description.golden")
 // Description -update).
 func TestDescription(t *testing.T) {
 	home := t.TempDir()
-	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"features": {"session": true}}`), 0o600)
+	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"features": {"session": true, "network": true}}`), 0o600)
 	client := connect(t, newServer(t, home))
 
 	tools, err := client.ListTools(t.Context(), nil)
@@ -32,7 +32,7 @@ func TestDescription(t *testing.T) {
 	}
 
 	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{
-		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings", "park", "finish"].map(n => bf.help(n)).join("\n\n")`,
+		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings", "park", "finish", "requests", "body"].map(n => bf.help(n)).join("\n\n")`,
 	}})
 	if err != nil || result.IsError {
 		t.Fatalf("help: %v %v", result, err)
@@ -71,7 +71,7 @@ func TestFeaturesOff(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, name := range []string{"park", "finish"} {
+	for _, name := range []string{"park", "finish", "requests", "body"} {
 		if strings.Contains(tools.Tools[0].Description, "\n"+name+"(") {
 			t.Errorf("%s is in the description with its feature off:\n%s", name, tools.Tools[0].Description)
 		}
