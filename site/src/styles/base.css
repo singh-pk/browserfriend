@@ -113,6 +113,10 @@ footer { margin-top: clamp(72px, 9vw, 112px); background: var(--well); border-to
 .foot nav a, .foot .brand { text-decoration: none; transition: color var(--t2); }
 .foot nav a:hover, .foot nav a[aria-current="page"] { color: var(--ink); }
 .foot nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
+.foot .by { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.foot .by span { color: var(--ink3); }
+.foot .by span a { color: var(--ink2); text-underline-offset: 3px; text-decoration-color: var(--line2); transition: color var(--t2); }
+.foot .by span a:hover { color: var(--ink); }
 @media (max-width: 47.5em) { .foot { grid-template-columns: 1fr; } }
 
 /* Code blocks: Shiki colours them at build; site.js adds a copy button, always shown. */

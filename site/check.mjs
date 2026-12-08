@@ -10,8 +10,7 @@
 //      Security Policy applies): no console errors or failed requests, nothing wider than the screen, and
 //      no accessibility violations (axe-core).
 //   4. Every link inside the site resolves, #anchors included; llms.txt and the Markdown pages too.
-//   5. Search and answer engines: a title, a description, a canonical address, one h1, a link-preview card,
-//      valid structured data and a Markdown copy on every page; every page in the sitemap.
+//   5. Search and answer engines: the SEO, GEO and AEO audit (seo-audit.mjs), scored per group.
 //   6. Search finds the docs.
 //   7. Size: what each page needs before it shows, compressed, stays within its budget.
 //
@@ -25,6 +24,7 @@ import { gzipSync } from "node:zlib";
 import { createRequire } from "node:module";
 import { chrome as findChrome } from "../assets/brand/render.mjs";
 import { ROOT, SITE } from "./src/lib/repo.mjs";
+import { audit, report } from "./seo-audit.mjs";
 
 const OUT = join(ROOT, "_site");
 const BUDGET = { "/": 90, other: 60 }; // KB, gzip: the HTML with its CSS, the script and the preloaded fonts
@@ -148,7 +148,6 @@ for (const path of [...sitemap, "/404"]) {
       const found = await page.run(() => ({ ids: [...document.querySelectorAll("[id]")].map(e => e.id), links: [...document.querySelectorAll("a[href]")].map(a => a.getAttribute("href")) }));
       ids.set(path, new Set(found.ids));
       for (const l of found.links) if (!links.has(l)) links.set(l, path);
-      if (path !== "/404") seo(path);
     }
     for (const e of page.errors) fail(where, e);
     await page.close();
@@ -169,22 +168,9 @@ for (const [href, from] of links) {
 }
 
 // 5. Search and answer engines.
-function seo(path) {
-  const html = read(path === "/" ? "index.html" : path.slice(1) + ".html");
-  const meta = name => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`))?.[1];
-  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
-  if (title.length < 10 || title.length > 70) fail(path, `title should be 10–70 characters: "${title}"`);
-  const description = meta("description") ?? "";
-  if (description.length < 50 || description.length > 260) fail(path, `description should be 50–260 characters (${description.length})`);
-  if (html.match(/<link rel="canonical" href="([^"]+)"/)?.[1] !== SITE + (path === "/" ? "/" : path)) fail(path, "canonical address isn't the page's");
-  if ((html.match(/<h1[\s>]/g) || []).length !== 1) fail(path, "should have exactly one h1");
-  const card = meta("og:image");
-  if (!card || !existsSync(join(OUT, card.slice(SITE.length)))) fail(path, `no link-preview card: ${card}`);
-  for (const [, json] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) try { JSON.parse(json); } catch { fail(path, "structured data isn't valid JSON"); }
-  if (!html.includes('type="application/ld+json"')) fail(path, "no structured data");
-  const md = html.match(/<link rel="alternate" type="text\/markdown" href="([^"]+)"/)?.[1];
-  if (!md || !file(md)) fail(path, "no Markdown copy");
-}
+const scored = audit(OUT);
+for (const r of scored) if (!r.ok) fail(`seo-audit ${r.group}`, r.name + (r.detail ? ` (${r.detail})` : ""));
+console.log(`search and answer engines: ${report(scored)}`);
 
 /* ---------- 6. Search ---------- */
 

@@ -1,14 +1,15 @@
 ---
-// The footer on every page: the name and the project's links.
+// The footer on every page: the name, who made it, and the project's links.
 import Logo from "./Logo.astro";
 import { REPO } from "../lib/repo.mjs";
+import { NPM, X_CREATOR, X_SITE, x } from "../lib/seo.mjs";
 // The link to the page being read is marked, so the footer also says where you are.
 const here = Astro.url.pathname.replace(/(\.html|\/)$/, "") || "/";
-const LINKS = [["/docs", "Docs"], ["/docs/faq", "FAQ"], ["/docs/security", "Security"], [`${REPO}/releases`, "Releases"], ["https://www.npmjs.com/package/browserfriend", "npm"], [`${REPO}/blob/main/CONTRIBUTING.md`, "Contributing"], [REPO, "GitHub"]];
+const LINKS = [["/docs", "Docs"], ["/docs/faq", "FAQ"], ["/docs/security", "Security"], [`${REPO}/releases`, "Releases"], [NPM, "npm"], [`${REPO}/blob/main/CONTRIBUTING.md`, "Contributing"], [REPO, "GitHub"], ...(X_SITE ? [[x(X_SITE), "X"]] : [])];
 ---
 <footer>
   <div class="wrap foot">
-    <a class="brand" href="/"><Logo />browserfriend</a>
+    <div class="by"><a class="brand" href="/"><Logo />browserfriend</a><span>Made by <a href={x(X_CREATOR)} rel="noopener">@{X_CREATOR}</a> on X</span></div>
     <nav aria-label="Project">{LINKS.map(([href, name]) => <a href={href} aria-current={href === here ? "page" : undefined}>{name}</a>)}</nav>
   </div>
 </footer>

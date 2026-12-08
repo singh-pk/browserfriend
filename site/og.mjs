@@ -1,13 +1,13 @@
-// The link-preview cards (1200 × 630) shown when a page is shared: the page's title and description beside
+// The link-preview cards (1200 × 630) shown when a page is shared: the card's words from src/lib/seo.mjs beside
 // Pip, drawn with headless Chrome into _site/og/, named as each page's og:image says.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { screenshot } from "../assets/brand/render.mjs";
 import { ROOT, SITE } from "./src/lib/repo.mjs";
+import { card as words } from "./src/lib/seo.mjs";
 
 const font = (family, file, style = "normal") => `@font-face{font-family:"${family}";src:url("file://${join(ROOT, "site/src/fonts", file)}");font-weight:100 900;font-style:${style}}`;
 const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const unesc = s => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 function card({ kicker, title, description }) {
   const logo = readFileSync(join(ROOT, "assets/brand/logo.svg"), "utf8");
@@ -25,6 +25,9 @@ function card({ kicker, title, description }) {
   </style><div class="c"><div class="t"><div class="b">${logo}browserfriend</div><div class="k">${esc(kicker)}</div><h1>${title}</h1><p>${esc(description)}</p></div><div class="s">${pip}</div></div>`;
 }
 
+// Headless Chrome now and then exits without a picture; one more try draws it.
+const shoot = html => { try { return screenshot(html, 1200, 630); } catch { return screenshot(html, 1200, 630); } };
+
 // Draws a card for every page that names one; returns how many.
 export async function cards(root) {
   mkdirSync(join(root, "og"), { recursive: true });
@@ -33,13 +36,10 @@ export async function cards(root) {
     const html = readFileSync(join(root, f), "utf8");
     const image = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
     if (!image) continue;
-    const title = unesc(html.match(/<meta property="og:title" content="([^"]+)"/)[1]);
-    const description = unesc(html.match(/<meta property="og:description" content="([^"]+)"/)[1]);
-    const home = f === "index.html";
-    const page = home
-      ? { kicker: "Open-source browser MCP server", title: "Give your AI agent a browser it uses <i>like a person.</i>", description }
-      : { kicker: "Docs", title: esc(title.replace(/ · browserfriend docs$/, "")), description };
-    writeFileSync(join(root, image.slice(SITE.length + 1)), screenshot(card(page), 1200, 630));
+    // The words come from src/lib/seo.mjs, which also writes the card's alt text, so the two always agree.
+    const path = f === "index.html" ? "/" : "/" + f.replace(/\\/g, "/").replace(/\.html$/, "");
+    const { kicker, title, description } = words(path);
+    writeFileSync(join(root, image.slice(SITE.length + 1)), shoot(card({ kicker, title: path === "/" ? title : esc(title), description })));
     n++;
   }
   return n;

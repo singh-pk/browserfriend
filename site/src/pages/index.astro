@@ -2,6 +2,7 @@
 // The home page. Its words and numbers come from the repository's README.md, detect/results/ and
 // plugin/release.json (src/lib/landing.mjs); only the headline, the six storyboard captions and the
 // closing line are written here. index.md, the page for agents, is README.md itself.
+import { MAKER, PROFILES, cardFile } from "../lib/seo.mjs";
 import Base from "../layouts/Base.astro";
 import "../styles/home.css";
 import HeroRun from "../components/HeroRun.astro";
@@ -45,14 +46,13 @@ const more = (name: string) => tagline[0].match(new RegExp(`([\\d.]+)× fewer(?:
 const clientsShown = clients.map(c => ({ ...c, tab: c.lang === "json" ? "Any MCP client" : c.name }));
 const cell = c => c === "✅" ? '<span class="yes">Yes</span>' : c === "❌" ? '<span class="no">No</span>' : inline(c);
 
-const TITLE = "browserfriend: a browser MCP server that uses Chrome like a person";
-const DESC = tagline[0];
-const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "browserfriend", url: SITE, description: tagline[0],
+const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "browserfriend", url: `${SITE}/`, description: tagline[0],
   applicationCategory: "DeveloperApplication", operatingSystem: "macOS, Linux, Windows", softwareVersion: release.replace(/^v/, ""),
   softwareRequirements: needs, license: "https://www.apache.org/licenses/LICENSE-2.0", codeRepository: REPO, isAccessibleForFree: true,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, featureList: why.map(([title]) => title) };
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, featureList: why.map(([title]) => title),
+  image: SITE + cardFile("/"), sameAs: PROFILES, author: { "@id": MAKER["@id"] }, publisher: { "@id": MAKER["@id"] } };
 ---
-<Base path="/" title={TITLE} description={DESC} ld={LD} serif>
+<Base path="/" ld={LD} serif>
 <main id="main" tabindex="-1">
 
 <section class="hero">

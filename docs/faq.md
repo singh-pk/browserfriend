@@ -63,7 +63,9 @@ Playwright, the test library, remains the better tool for scripted end-to-end te
 
 ### Can I use it to test my web app?
 
-Yes, for agent-driven testing. Ask the agent to go through a flow as a user would ("sign up, add two items to the cart, check out, and report anything that looks broken"), and it clicks, types and reads the result. Because input arrives as real mouse and keyboard events, it exercises your app the way a person does. Turn on the `network` and `console` [features](settings.md#features), and the agent also sees failed requests and uncaught errors, and can read what your app's API returned. For repeatable assertions in CI, keep using a test framework like Playwright.
+Yes, for agent-driven testing. Ask the agent to go through a flow as a user would ("sign up, add two items to the cart, check out, and report anything that looks broken"), and it clicks, types and reads the result.
+
+Because input arrives as real mouse and keyboard events, it exercises your app the way a person does. Turn on the `network` and `console` [features](settings.md#features), and the agent also sees failed requests and uncaught errors, and can read what your app's API returned. For repeatable assertions in CI, keep using a test framework like Playwright.
 
 ### Can I build it into my own project?
 

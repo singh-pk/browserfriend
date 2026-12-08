@@ -2,8 +2,10 @@
 // Every page's shell: the head (title, description, link-preview card, structured data, fonts, icons),
 // the nav, the page, the footer and search.
 //   path         the page's address, e.g. "/" or "/docs/usage"; null for the 404 page (not indexed)
-//   title        the <title>; description: the meta description and the link-preview text
-//   ld           JSON-LD for search and answer engines (an object or a list), or none
+//   title        the <title> of a page with no path (the 404); every other page's title, description and
+//                link-preview card come from src/lib/seo.mjs
+//   ld           the page's own JSON-LD (an object or a list), joined into one graph with the site, the page
+//                and its maker
 //   current      the nav section to mark ("docs")
 //   serif, mono  preload the serif (for headlines) or the code font, when the page shows them at once
 import { Font } from "astro:assets";
@@ -17,13 +19,23 @@ import favicon from "../../../assets/brand/logo.svg?url";
 import icon32 from "../../../assets/brand/icon-32.png?url";
 import touch from "../../../assets/brand/apple-touch-icon.png?url";
 import { SITE, mdPath } from "../lib/repo.mjs";
+import { MAKER, X_CREATOR, X_SITE, card, cardFile, meta, x } from "../lib/seo.mjs";
 
-const { path = null, title, description, ld, current, serif = false, mono = false } = Astro.props;
+const { path = null, ld, current, serif = false, mono = false } = Astro.props;
+const { title, description } = path ? meta(path) : { title: Astro.props.title, description: null };
 const url = path && SITE + path;
-const card = path && `${SITE}/og/${path === "/" ? "home" : path.slice(1).replace(/\//g, "-")}.png`;
+const image = path && SITE + cardFile(path), alt = path && card(path).alt;
+// One graph: the site, this page, its maker, and what the page adds (the app on the home page, an article in the docs).
+const graph = path && { "@context": "https://schema.org", "@graph": [
+  { "@type": "WebSite", "@id": `${SITE}/#website`, url: `${SITE}/`, name: "browserfriend", inLanguage: "en-US", publisher: { "@id": MAKER["@id"] } },
+  { "@type": "WebPage", "@id": url, url, name: title, description, inLanguage: "en-US", isPartOf: { "@id": `${SITE}/#website` },
+    primaryImageOfPage: { "@type": "ImageObject", url: image, width: 1200, height: 630 } },
+  { ...MAKER, sameAs: [x(X_CREATOR), "https://github.com/singh-pk"] },
+  ...[ld ?? []].flat().map(({ "@context": _, ...item }) => item),
+] };
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en-US">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -37,20 +49,26 @@ const card = path && `${SITE}/og/${path === "/" ? "home" : path.slice(1).replace
 <link rel="icon" href={favicon} type="image/svg+xml">
 <link rel="icon" href={icon32} sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href={touch}>
+<link rel="manifest" href="/manifest.webmanifest">
 {path ? <>
 <link rel="canonical" href={url}>
 <link rel="alternate" type="text/markdown" href={mdPath(path)} title="This page in Markdown">
 <meta property="og:type" content={path === "/" ? "website" : "article"}>
 <meta property="og:url" content={url}>
 <meta property="og:site_name" content="browserfriend">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content={title}>
 <meta property="og:description" content={description}>
-<meta property="og:image" content={card}>
+<meta property="og:image" content={image}>
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content={title}>
+<meta property="og:image:alt" content={alt}>
 <meta name="twitter:card" content="summary_large_image">
-{ld && <script type="application/ld+json" set:html={JSON.stringify(ld)} />}
+<meta name="twitter:image:alt" content={alt}>
+{X_SITE && <meta name="twitter:site" content={`@${X_SITE}`}>}
+<meta name="twitter:creator" content={`@${X_CREATOR}`}>
+<script type="application/ld+json" set:html={JSON.stringify(graph)} />
 </> : <meta name="robots" content="noindex">}
 <slot name="head" />
 <Prerender />

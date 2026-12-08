@@ -19,3 +19,7 @@
 /results/*
   Access-Control-Allow-Origin: *
 
+
+# The web manifest, as browsers expect it.
+/manifest.webmanifest
+  Content-Type: application/manifest+json

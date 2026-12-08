@@ -36,22 +36,29 @@ To add a docs page, add its row to the table in `docs/README.md` and its path to
 | `src/lib/landing.mjs` | Reads the home page's words and numbers from the repository |
 | `src/lib/doc-html.mjs` | Turns a doc's GitHub Markdown into the site's page: callouts, diagrams, links |
 | `src/content.config.ts` | Loads the docs |
-| `src/pages/` | The home page, the docs, the Markdown copies, `llms.txt`, `llms-full.txt`, the sitemap, the 404 page |
+| `src/pages/` | The home page, the docs, the Markdown copies, `llms.txt`, `llms-full.txt`, the sitemap, the web manifest, the 404 page |
+| `src/lib/seo.mjs` | Each page's search title and description, its link-preview card's words and alt text, and the project's profiles (GitHub, npm, X) |
 | `src/layouts/`, `src/components/` | The page shell, the docs layout, the nav, the footer, search |
 | `src/styles/` | `base.css` on every page, `home.css` and `doc.css` |
 | `src/scripts/site.js` | The only script: copy buttons, tabs, search, "On this page" |
 | `src/art/`, `src/diagrams/` | The drawings of Pip, and the docs' diagrams |
 | `src/fonts/` | Geist, Geist Mono and Source Serif 4, with their licences |
-| `public/` | `_headers` (security headers, caching) and `robots.txt` |
+| `public/` | `_headers` (security headers, caching) and `robots.txt` (AI crawlers named and allowed) |
 | `postbuild.mjs`, `og.mjs` | After the build: font cutting, Early Hints, results, `security.txt`, the search index, link-preview cards |
-| `check.mjs` | The checks CI runs on the built site |
+| `check.mjs`, `seo-audit.mjs` | The checks CI runs on the built site, and its search and answer-engine audit |
 | `DESIGN.md` | The colours, type and drawing rules |
 
 `go.mod` here only keeps `site/` out of the Go module, so `go install` and `go test ./...` never see it.
 
 ## Checks
 
-`npm run check` (after `npm run build`) opens every page in Chrome at 320 and 1280 px, with the site's own security headers, and fails on: a console error or failed request, anything wider than the screen, an accessibility problem found by [axe](https://github.com/dequelabs/axe-core), a broken link or `#anchor`, a page missing its title, description, canonical address, link-preview card, structured data or Markdown copy, search that finds nothing, and a page over its size budget. It also checks that the npm package ships no site files and that the plugin's icon and the header logo match `assets/brand/`.
+`npm run check` (after `npm run build`) opens every page in Chrome at 320 and 1280 px, with the site's own security headers, and fails on: a console error or failed request, anything wider than the screen, an accessibility problem found by [axe](https://github.com/dequelabs/axe-core), a broken link or `#anchor`, search that finds nothing, and a page over its size budget. It also checks that the npm package ships no site files and that the plugin's icon and the header logo match `assets/brand/`.
+
+It also runs `seo-audit.mjs`, the same search and answer-engine audit as Interview Magnet's, and prints a score for each group; any failed check fails the build:
+
+- **SEO**: titles of 30–65 characters and descriptions of 70–160, unique; canonical addresses; `en-US`; one h1; a complete social card (Open Graph and X) with its own 1200 × 630 picture and alt text that says what it shows; icons and a web manifest; the sitemap, `robots.txt` and a noindex 404.
+- **GEO**: `llms.txt` in the llmstxt.org shape; every link in it and in the Markdown copies resolves; every page links its Markdown copy; AI crawlers allowed by name; 600+ words on the home page before any script runs; the token figures and test counts agree between the page, `index.md` and `llms.txt`.
+- **AEO**: structured data as one graph (site, page, maker, and the app or article) that matches the page; the feature list matches the visible features; breadcrumbs; the FAQ's structured data has every visible question word for word, and each answer opens with a paragraph under 60 words.
 
 ## Publishing
 

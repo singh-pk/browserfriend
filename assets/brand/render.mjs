@@ -5,7 +5,8 @@
 //
 // logo.svg (the rounded tile) becomes icon-512.png, which is also the plugin's icon (plugin/assets/icon.png)
 // and the README's logo. app-icon.svg (full bleed, because phones apply their own mask) becomes
-// apple-touch-icon.png and icon-32.png. Needs Chrome (or set CHROME=/path/to/chrome).
+// apple-touch-icon.png, icon-32.png, and the web manifest's icon-192.png and icon-maskable-512.png.
+// Needs Chrome (or set CHROME=/path/to/chrome).
 // Rendering differs a little between Chrome versions, so the PNGs are committed, not rebuilt in CI;
 // site/check.mjs only checks that the plugin's copy is the same file as icon-512.png.
 import { execFileSync } from "node:child_process";
@@ -20,6 +21,8 @@ const OUT = [
   ["logo.svg", 512, ["assets/brand/icon-512.png", "plugin/assets/icon.png"]],
   ["app-icon.svg", 180, ["assets/brand/apple-touch-icon.png"]],
   ["app-icon.svg", 32, ["assets/brand/icon-32.png"]],
+  ["app-icon.svg", 192, ["assets/brand/icon-192.png"]],
+  ["app-icon.svg", 512, ["assets/brand/icon-maskable-512.png"]],
 ];
 
 export function chrome() {
