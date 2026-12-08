@@ -140,8 +140,8 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
       <div class="card table">
         <table>
           <colgroup><col class="m" />{compare[0].slice(1).map(() => <col />)}</colgroup>
-          <thead><tr>{compare[0].map((c, i) => <th scope="col" class={i === 1 ? "us" : undefined}>{c || <span class="sr-only">Measure</span>}</th>)}</tr></thead>
-          <tbody>{compare.slice(1).map(row => <tr>{row.map((c, i) => i === 0 ? <th scope="row" set:html={inline(c)} /> : <td class={i === 1 ? "us" : undefined} set:html={cell(c)} />)}</tr>)}</tbody>
+          <thead><tr>{compare[0].map((c, i) => <th scope="col" class={i === 1 ? "us" : undefined}>{!c ? <span class="sr-only">Measure</span> : c === "browserfriend" ? <Fragment><span class="full">browserfriend</span><span class="short" aria-hidden="true">bf</span></Fragment> : c}</th>)}</tr></thead>
+          <tbody>{compare.slice(1).map(row => <tr>{row.map((c, i) => i === 0 ? <th scope="row" set:html={inline(c).replace(/<code>([^<]*)<\/code>/g, (_, t) => `<code>${t.replaceAll(".", ".<wbr>")}</code>`)} /> : <td class={i === 1 ? "us" : undefined} set:html={cell(c)} />)}</tr>)}</tbody>
         </table>
       </div>
     </div>

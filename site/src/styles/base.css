@@ -98,9 +98,9 @@ html { scrollbar-color: rgba(var(--tint), .28) var(--bg); }
 kbd { display: inline-block; font-size: 0.6875rem; line-height: 1; padding: 4px 6px; border-radius: 6px; background: var(--well); color: var(--ink2); box-shadow: inset 0 -1px 0 var(--line2); }
 .nav .btn { margin-left: 0; }
 @media (max-width: 62em) { .nav .links { display: none; } .search-btn { margin-left: auto; } }
-@media (max-width: 32.5em) { :root { --nav: 60px; --ctl: 38px; } .search-btn span, .search-btn kbd { display: none; } .search-btn { padding: 0; width: var(--ctl); justify-content: center; } .nav .wrap { gap: 8px; } }
+/* Phones: a lighter bar, like Interview Magnet's: the name, search and Install, all 34px; GitHub waits in the footer. */
+@media (max-width: 32.5em) { :root { --nav: 56px; --ctl: 34px; } .nav .icon-btn { display: none; } .nav .brand { gap: 8px; font-size: 0.9688rem; } .nav .brand svg { width: 26px; height: 26px; } .nav .btn.sm { gap: 8px; padding: 0 5px 0 12px; font-size: 0.875rem; box-shadow: 2px 2px 0 var(--edge); } .nav .btn.sm .arr { width: 20px; height: 20px; font-size: 0.75rem; } .search-btn span, .search-btn kbd { display: none; } .search-btn { padding: 0; width: var(--ctl); justify-content: center; } .nav .wrap { gap: 8px; } }
 .icon-btn, .search-btn, .nav .btn { flex-shrink: 0; }
-@media (max-width: 22.5em) { .nav .icon-btn { display: none; } }
 .nb { white-space: nowrap; }
 @media (max-width: 24em) { .nav .brand { font-size: 0.9375rem; } .nav .btn .arr { display: none; } .nav .btn.sm { padding: 0 14px; } }
 

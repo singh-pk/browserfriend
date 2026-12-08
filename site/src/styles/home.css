@@ -220,6 +220,7 @@
 .table .us { background: color-mix(in oklab, var(--accent-soft) 70%, var(--surface)); color: var(--ink); }
 .table thead .us { color: var(--accent-2); font-weight: 600; }
 .table code { font-size: .85em; }
+.table .short { display: none; }
 .yes, .no { display: inline-flex; align-items: center; gap: 7px; font-size: 0.875rem; }
 .yes::before, .no::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 50%; }
 .yes::before { background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.3l2.6 2.6L13 6.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
@@ -288,12 +289,16 @@
   .hero h1 { margin-top: 18px; font-size: 2.25rem; line-height: 1.02; }
   .lede { margin-top: 14px; font-size: 0.9688rem; }
   .ctas { margin-top: 22px; gap: 10px; }
-  .btn:not(.sm) { min-height: 44px; padding: 0 18px; font-size: 0.9375rem; }
+  .btn:not(.sm) { min-height: 42px; gap: 8px; padding: 0 16px; border-radius: 11px; font-size: 0.9062rem; box-shadow: 3px 3px 0 var(--edge); }
+  .btn:not(.sm) .arr { width: 20px; height: 20px; font-size: 0.75rem; }
+  .eyebrow { height: 28px; padding-right: 12px; font-size: 0.75rem; }
+  .eyebrow .ver { height: 22px; padding: 0 8px; font-size: 0.6875rem; }
+  .hero { padding-top: 22px; }
   .works { padding-top: 22px; }
   .works p { font-size: 0.875rem; }
 
   /* Hero: the agent's steps alone tell the story, so the browser window steps aside. */
-  .run { margin-top: 32px; }
+  .run { margin-top: 28px; padding: 0; border: 0; border-radius: 0; background: none; }
   .run .page { display: none; }
   .agent .ask { padding: 10px 13px; font-size: 0.875rem; }
   .steps li { font-size: 0.8438rem; }
@@ -308,20 +313,30 @@
   .install pre { padding: 14px 76px 14px 14px; font-size: 0.8438rem; }
   .install .ask { padding: 12px 18px 14px; font-size: 0.875rem; }
 
-  .tile { grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 18px; }
-  .ico { width: 38px; height: 38px; padding: 8px; border-radius: 10px; }
-  .tile p, .story p { font-size: 0.9062rem; }
-  .story { row-gap: 28px; }
-  .story h3 { margin-top: 14px; }
+  .tile { grid-template-columns: 32px minmax(0, 1fr); gap: 10px 12px; padding: 16px 18px; }
+  .ico { width: 32px; height: 32px; padding: 6px; border-radius: 9px; }
+  .tile h3, .story h3 { font-size: 1rem; }
+  .tile p, .story p { font-size: 0.875rem; line-height: 1.5; }
+  .story { row-gap: 26px; }
+  .story h3 { gap: 8px; margin-top: 12px; }
+  .step { width: 22px; height: 22px; font-size: 0.6875rem; }
+  .story p { margin-top: 6px; padding-left: 30px; }
 
   .bars { gap: 16px; padding: 20px 18px; }
   .bars .meters { gap: 16px; }
   .bar .name, .bar .val { font-size: 0.875rem; }
   .bar .track { height: 12px; }
   .bars .note { padding-top: 12px; font-size: 0.8125rem; }
-  .table table { font-size: 0.875rem; }
-  .table th, .table td { padding: 12px; }
-  .table th:first-child { padding-left: 18px; }
+  /* The table fits the screen: all three tools side by side, no sideways scroll. */
+  .table table { min-width: 0; font-size: 0.8125rem; }
+  .table col.m { width: 34%; }
+  .table th, .table td { padding: 10px 4px; }
+  .table th:first-child { padding-left: 14px; }
+  .table thead th { padding: 14px 4px 12px; font-size: 0.75rem; }
+  .table .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table .short { display: inline; }
+  .yes, .no { gap: 5px; font-size: 0.8125rem; }
+  .yes::before, .no::before { width: 14px; height: 14px; background-size: 14px; }
 
   .score { gap: 10px; padding: 22px 18px; }
   .score .n { font-size: 3.5rem; }
@@ -336,7 +351,9 @@
 
   .uses { padding: 6px 0; }
   .uses li { column-gap: 12px; padding: 12px 18px; }
-  .uses b { font-size: 0.9688rem; }
+  .uses b { font-size: 0.9375rem; }
+  .uses li::before { width: 20px; height: 20px; background-size: 16px; }
+  .uses li { grid-template-columns: 20px 1fr; }
   .uses p { font-size: 0.875rem; }
 
   .close-card { gap: 16px; padding: 24px 20px; }
