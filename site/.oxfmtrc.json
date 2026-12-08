@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 110,
+  "astro": true,
+  "ignorePatterns": [
+    "package-lock.json",
+    ".astro/**",
+    "src/art/**",
+    "src/diagrams/**",
+    "src/fonts/**",
+    "public/**"
+  ]
+}

@@ -2,7 +2,7 @@
   "name": "pixelscan",
   "url": "https://pixelscan.net/bot-check",
   "verdict": "human",
-  "summary": "\"You're Definitely a Human\"; all 97 checks pass",
+  "summary": "\"You're Definitely a Human\", all 97 checks pass",
   "checks": {
     "AdvancedBotDetection": "Clear",
     "AppCodeName": "Clear",

@@ -1,0 +1,14 @@
+---
+// Cloudflare Web Analytics: counts visits without cookies or personal data. The token is public by design
+// (it is in every page); it lives in src/lib/config.mjs. With no token, nothing is loaded.
+import { ANALYTICS_TOKEN } from "../lib/config.mjs";
+---
+
+{ANALYTICS_TOKEN && (
+  <script
+    is:inline
+    defer
+    src="https://static.cloudflareinsights.com/beacon.min.js"
+    data-cf-beacon={JSON.stringify({ token: ANALYTICS_TOKEN })}
+  ></script>
+)}

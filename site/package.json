@@ -1,0 +1,33 @@
+{
+  "name": "browserfriend-site",
+  "private": true,
+  "description": "The browserfriend website and docs, built from the repository's Markdown.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "node check.mjs",
+    "lint": "oxlint && oxfmt --check && biome lint",
+    "format": "oxfmt && oxlint --fix",
+    "deploy": "wrangler pages deploy ../_site --project-name browserfriend"
+  },
+  "dependencies": {
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/compiler-rs": "0.5.3",
+    "@biomejs/biome": "2.6.10",
+    "@napi-rs/image": "1.16.1",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "axe-core": "4.11.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "pagefind": "1.6.0",
+    "subset-font": "2.10.0",
+    "wrangler": "4.171.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

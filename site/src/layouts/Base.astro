@@ -1,0 +1,93 @@
+---
+// Every page's shell: the head (title, description, link-preview card, structured data, fonts, icons),
+// the nav, the page, the footer and search.
+//   path         the page's address, e.g. "/" or "/docs/usage"; none on the 404 page, which isn't indexed
+//   title        the <title> of a page with no path; every other page's title, description and
+//                link-preview card come from src/lib/seo.mjs
+//   items        the page's own structured-data items, added to its graph (src/lib/structured-data.mjs)
+//   section      the part of the site the page belongs to ("docs"), marked in the nav
+//   serif, mono  preload the serif (for headlines) or the code font, when the page shows them at once
+import { Font } from "astro:assets";
+import "../styles/tokens.css";
+import "../styles/base.css";
+import "../styles/motion.css";
+import "../styles/buttons.css";
+import "../styles/code.css";
+import favicon from "../../../assets/brand/logo.svg?url";
+import touchIcon from "../../../assets/brand/apple-touch-icon.png?url";
+import icon32 from "../../../assets/brand/icon-32.png?url";
+import Analytics from "../components/Analytics.astro";
+import Footer from "../components/Footer.astro";
+import Nav from "../components/Nav.astro";
+import Prerender from "../components/Prerender.astro";
+import Search from "../components/Search.astro";
+import { SITE, X_CREATOR, X_SITE } from "../lib/config.mjs";
+import { markdownPath } from "../lib/links.mjs";
+import { card, cardFile, meta } from "../lib/seo.mjs";
+import { pageGraph } from "../lib/structured-data.mjs";
+import { color } from "../lib/tokens.mjs";
+
+const { path, items = [], section, serif = false, mono = false } = Astro.props;
+const { title, description } = path ? meta(path) : { title: Astro.props.title, description: null };
+const url = path && SITE + path;
+const image = path && SITE + cardFile(path);
+const alt = path && card(path).alt;
+const graph = path && pageGraph({ path, title, description }, items);
+---
+
+<!doctype html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <meta name="theme-color" content={color("bg")} />
+    <meta name="color-scheme" content="light" />
+    <Font cssVariable="--font-geist" preload />
+    <Font cssVariable="--font-serif" preload={serif} />
+    <Font cssVariable="--font-mono" preload={mono} />
+    <link rel="icon" href={favicon} type="image/svg+xml" />
+    <link rel="icon" href={icon32} sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href={touchIcon} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    {path ? (
+      <>
+        <link rel="canonical" href={url} />
+        <link rel="alternate" type="text/markdown" href={markdownPath(path)} title="This page in Markdown" />
+        <meta property="og:type" content={path === "/" ? "website" : "article"} />
+        <meta property="og:url" content={url} />
+        <meta property="og:site_name" content="browserfriend" />
+        <meta property="og:locale" content="en_US" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content={image} />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={alt} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image:alt" content={alt} />
+        {X_SITE && <meta name="twitter:site" content={`@${X_SITE}`} />}
+        <meta name="twitter:creator" content={`@${X_CREATOR}`} />
+        <script type="application/ld+json" set:html={JSON.stringify(graph)} />
+      </>
+    ) : (
+      <meta name="robots" content="noindex" />
+    )}
+    <Prerender />
+    <Analytics />
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      Skip to content
+    </a>
+    <Nav section={section} />
+    <slot />
+    <Footer path={path} />
+    <Search />
+    <script>
+      import "../scripts/site.js";
+    </script>
+  </body>
+</html>

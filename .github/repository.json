@@ -1,6 +1,6 @@
 {
   "description": "Browser MCP server for AI agents: a real Chrome at a human pace, hard to detect, 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP. For Claude Code, Codex, Cursor and any MCP client.",
-  "homepage": "https://www.npmjs.com/package/browserfriend",
+  "homepage": "https://browserfriend.pages.dev",
   "allow_squash_merge": true,
   "allow_merge_commit": false,
   "allow_rebase_merge": false,

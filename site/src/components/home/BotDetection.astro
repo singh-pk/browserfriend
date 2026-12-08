@@ -1,0 +1,59 @@
+---
+// The bot-detection results: the score beside every site and its verdict, each linking to its full result.
+//   results        each site's result from detect/results/
+//   humanVerdicts  how many say human
+//   lastRun        the date of the latest run
+//   mascot         the mascot's drawing (src/art/pip.svg)
+import "../../styles/home/bot-detection.css";
+import Section from "./Section.astro";
+
+const { results, humanVerdicts, lastRun, mascot } = Astro.props;
+---
+
+<Section id="bot-detection" headingId="bot-h">
+  <Fragment slot="title">
+    Hard to tell <span class="serif">from a person.</span>
+  </Fragment>
+  <p slot="intro">
+    Each public bot-detection site is opened by an agent, in a visible Chrome at the default pace.{" "}
+    <a class="go" href="/docs/bot-detection">
+      How it's tested, and why it passes
+    </a>
+  </p>
+  <div class="card safe" data-reveal>
+    <div class="score">
+      <p class="n">
+        {humanVerdicts}
+        <span>/{results.length}</span>
+      </p>
+      <p>
+        public bot-detection tests say <b>human</b>.
+      </p>
+      <small>
+        Last run {lastRun} · Chrome {results[0].chrome}
+      </small>
+      <figure class="pip" aria-hidden="true">
+        <Fragment set:html={mascot} />
+      </figure>
+    </div>
+    <ul class="rows">
+      {results.map((result) => (
+        <li>
+          <span>
+            <a href={result.url} rel="noopener">
+              {result.name}
+            </a>
+            <small>{result.summary}</small>
+          </span>
+          <a
+            class:list={["pill", result.verdict === "human" ? "ok" : "bad"]}
+            href={`/results/${result.file}`}
+            aria-label={`${result.name}: ${result.verdict}, the full result`}
+          >
+            {result.verdict}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Section>

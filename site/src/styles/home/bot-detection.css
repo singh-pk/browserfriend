@@ -1,0 +1,199 @@
+/* The home page's bot-detection section: the score, then every site and its verdict. */
+.safe {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  overflow: hidden;
+}
+.score {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(24px, 4vw, 48px);
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-right: 1px solid var(--line2);
+}
+.score .n {
+  color: var(--ink);
+  font-size: clamp(4rem, 3rem + 4vw, 6.5rem);
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.score .n span {
+  color: var(--ink2);
+  font-weight: 400;
+}
+.score p {
+  font-size: 1.0625rem;
+  color: var(--ink);
+}
+.score p b {
+  color: var(--accent-2);
+  font-weight: 700;
+}
+.score small {
+  font: 0.75rem var(--mono);
+  color: var(--ink2);
+}
+.score .pip {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  width: 130px;
+  margin: 0;
+  pointer-events: none;
+}
+.score .pip svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .score .pip svg {
+    animation: bob 3.2s ease-in-out infinite;
+  }
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 8px 16px;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 10px;
+  transition: background var(--t2);
+}
+.rows li:hover {
+  background: var(--well);
+}
+.rows li:last-child {
+  border-bottom: 0;
+}
+.rows li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rows li > span > a {
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+.rows li > span > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rows small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8438rem;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+/* The verdict is a small sticker, like the buttons: ink edge, hard shadow, a tick for human. */
+.pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 11px 0 4px;
+  border-radius: 999px;
+  border: 1.5px solid var(--edge);
+  box-shadow: 2px 2px 0 var(--edge);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  padding-top: 1px;
+  color: var(--white);
+  text-decoration: none;
+  transition:
+    transform var(--t1) var(--ease),
+    box-shadow var(--t1) var(--ease);
+}
+.pill::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--white) center / 15px no-repeat;
+}
+.pill.ok {
+  background: var(--accent);
+}
+.pill.ok::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.3l2.6 2.6L13 6.5' fill='none' stroke='%232b59ff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.pill.bad {
+  background: var(--you);
+}
+.pill.bad::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M6 6l6 6M12 6l-6 6' fill='none' stroke='%23c2416b' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.pill:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--edge);
+}
+.pill:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--edge);
+}
+@media (max-width: 53.75em) {
+  .safe {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .score {
+    border-right: 0;
+    border-bottom: 1px solid var(--line2);
+  }
+  .rows {
+    padding: 4px 12px;
+  }
+  .score .pip {
+    display: none;
+  }
+}
+@media (max-width: 32.5em) {
+  .score {
+    gap: 10px;
+    padding: 22px 18px;
+  }
+  .score .n {
+    font-size: 3.5rem;
+  }
+  .score p {
+    font-size: 0.9688rem;
+  }
+  /* Each site: name and note wrap together on the left, the badge sits centred beside them. */
+  .rows li {
+    gap: 12px;
+    padding: 10px 8px;
+  }
+  .rows li > span > a {
+    display: block;
+    font-size: 0.9062rem;
+    line-height: 1.35;
+  }
+  .rows small {
+    font-size: 0.7812rem;
+  }
+  .rows .pill {
+    min-height: 22px;
+    padding-right: 8px;
+    font-size: 0.6875rem;
+  }
+  .rows .pill::before {
+    width: 14px;
+    height: 14px;
+    background-size: 12px;
+  }
+}

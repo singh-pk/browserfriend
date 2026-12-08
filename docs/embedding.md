@@ -5,8 +5,8 @@
 browserfriend can be a feature of your own project, in any language. The agent sees one tool, under your project's name. It holds browserfriend's functions (open, snapshot, click, type, tabs, settings…) next to your own, so one program calls both:
 
 ```js
-const jobs = app.jobs({status: "new"});
-app.open({url: jobs[0].url});
+const jobs = app.jobs({ status: "new" });
+app.open({ url: jobs[0].url });
 return app.snapshot();
 ```
 
@@ -30,7 +30,7 @@ Write your functions as ordinary tools of an MCP server, with your language's MC
   "intro": "App finds jobs and applies.", // one line before browserfriend's own intro
   "home": "~/.app/browser",              // the browser profile and settings.json
   "servers": {                           // as in any MCP client's mcpServers
-    "app": {"command": "python", "args": ["-m", "app.server"], "env": {}}
+    "app": { "command": "python", "args": ["-m", "app.server"], "env": {} }
   }
 }
 ```
@@ -38,18 +38,19 @@ Write your functions as ordinary tools of an MCP server, with your language's MC
 Point the MCP client at browserfriend with that file, instead of at your server:
 
 ```json
-{"mcpServers": {"app": {"command": "npx", "args": ["-y", "browserfriend", "--config", "/path/to/app.browserfriend.json"]}}}
+{ "mcpServers": { "app": { "command": "npx", "args": ["-y", "browserfriend", "--config", "/path/to/app.browserfriend.json"] } } }
 ```
 
-browserfriend starts each server once and keeps it connected. Each tool becomes `app.<tool>`:
-- **Help:** the tool's description is the function's help, and its first line is the catalog's line, so keep that line short.
-- **Arguments:** checked against the tool's input schema before the call.
-- **Results:** the tool's text comes back to the program, parsed when it is JSON. A tool error fails the call with its text.
-- **Limits:** program limits (time, calls, result size) cover these calls too.
-- **Names:** a name that clashes with a browserfriend function, or that isn't lowercase letters, digits and `_`, stops browserfriend at startup and says which.
-- **Not screened:** the prompt-injection guard screens page text, not your tools' results. If a tool returns text from the web, such as a job posting, screen it yourself, for example with the [`guard`](https://pkg.go.dev/github.com/singh-pk/browserfriend/guard) package in Go.
+Each of your server's tools becomes a function, `app.<tool>`:
 
-**Cost:** each call makes one more round trip on a pipe, 0.05–0.1 ms more than a browserfriend function in our tests. A click at human pace takes hundreds of milliseconds, and a model turn takes seconds.
+- **Help:** the tool's description is the function's help, and its first line goes in the list of functions, so keep that line short.
+- **Arguments** are checked against the tool's input schema before the call.
+- **Results:** the tool's text comes back to the program, already parsed if it's JSON. A tool error fails the call with its text.
+- **Limits:** the program limits on time, calls and result size cover your functions too.
+- **Names** must be lowercase letters, digits and `_`, and can't clash with a browserfriend function. If one does, browserfriend says which when it starts.
+- **Not screened:** the prompt-injection guard screens page text, not your functions' results. If a function returns text from the web, such as a job posting, screen it yourself. Go projects can use the [`guard`](https://pkg.go.dev/github.com/singh-pk/browserfriend/guard) package.
+
+Your functions add no noticeable time: a call takes a fraction of a millisecond more than a browserfriend function.
 
 ## Go: in your own process
 
@@ -87,11 +88,13 @@ func main() {
 }
 ```
 
-`Config(global)` gives the tool's settings: the global, browserfriend's intro and example on it, the program limits from `settings.json`, the worker, and the notes the functions leave for the next result. If you have notes of your own, wrap `Events` so the tool returns both. `session.Import(ctx, tool, servers)` adds MCP servers' tools here too, as `--config` does.
+`session.Config` gives the tool its settings: browserfriend's intro, the program limits from `settings.json`, and the worker. `session.Import` adds MCP servers' tools, as `--config` does.
 
 If your tool is not an `mcptool.Tool`, `session.Functions()` gives the same functions to register yourself: each has its name, summary, description and input schema, `Act` (it changes a page, the browser or the session's tabs, rather than only reading), and `Run`, which takes the function's JSON arguments.
 
-Each program runs in a separate process with memory and time limits, so a runaway program can't take down your server. That process is your binary, started with `codemode.WorkerCommand`. Pass the same version to `codemode.Command` and `codemode.Serve`: the server refuses a worker from another build.
+Each program runs in a separate process with its own memory and time limits, so a runaway program can't take down your server. That process is your own binary, started again with `codemode.WorkerCommand`. Pass the same version to `codemode.Command` and `codemode.Serve`, because a worker from another build is refused.
+
+The full Go API is on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browserfriend).
 
 `Options.Rewrite` changes each address a tab loads before it loads, for example to send a test run's pages to a local stand-in for the web. Leave it unset otherwise.
 
@@ -116,29 +119,15 @@ To use the browser from your own code, with no agent involved, start `browserfri
 async with stdio_client(StdioServerParameters(command="npx", args=["-y", "browserfriend", "--home", home])) as (read, write):
     async with ClientSession(read, write) as bf:
         await bf.initialize()
-        result = await bf.call_tool("bf", {"code": 'bf.open({url: "https://example.com"}); return bf.snapshot()'})
+        result = await bf.call_tool("bf", {"code": 'bf.open({ url: "https://example.com" }); return bf.snapshot()'})
 ```
 
 ## The profile folder
 
-The home folder holds the browser profile, its sign-ins, and `settings.json`. Give your project its own, such as `~/.app/browser`. Then its sign-ins stay apart from the person's `bf` browser and from other projects. Processes that point at the same folder share one Chrome and its sign-ins, which is safe: they reuse the browser rather than fight over it.
+The home folder holds the browser profile, its sign-ins, and `settings.json`. Give your project its own, such as `~/.app/browser`. Its sign-ins then stay apart from the person's own browserfriend browser and from other projects. Programs that use the same folder share one Chrome and its sign-ins safely: they reuse the browser rather than fight over it.
 
-Go code can check the browser before it acts. `browser.Owned(config)` returns the debugging address of the browser on the session's port. It fails with `browser.ErrNotOpen` when nothing answers there, and with `browser.ErrNotOwned` when what answers is another browser, such as the person's own Chrome. `browser.ProfileInUse(dir)` reports whether a running browser holds a profile folder. Check it, for example, before deleting the folder.
-
-Go code that drives the browser itself hands work to the person and back the same way the functions do:
-- `browser.Start(config, urls)` opens the browser for the person with those pages in front. That browser is the person's, and it stays open when sessions end.
-- `connection.Park(ctx, tabID)` brings a tab to the front and leaves it open when the work ends.
-- `browser.Finish(ctx, config, connection)` closes the tabs the connection opened, except parked ones. It also closes the browser if your code started it and nothing is left open for the person.
-
-To read network traffic, call `connection.RecordRequests()` before opening tabs. Each tab then keeps its latest requests:
-- `tab.Requests()` returns them, oldest first.
-- `tab.Body(ctx, id)` reads a response while Chrome keeps it.
-- `tab.Failed()` counts the failures since you last asked.
-
-To collect one kind of response, such as a site's JSON API, filter `Requests()` by URL and type, and read each body before the tab moves on.
-
-To read what pages print to their consoles, set `Console: true` in the `browser.Config` you launch with. `browser.Console(config, offset)` then returns the messages after `offset` bytes of Chrome's log, and the offset to read from next. Start with `-1` to skip what was printed before.
+Go code that drives the browser itself can also check who owns it, open it for the person, hand them a tab, close its own tabs when done, and read network traffic and console messages. These are in the [`browser`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser) and [`cdp`](https://pkg.go.dev/github.com/singh-pk/browserfriend/cdp) packages.
 
 ## Your tool's description
 
-The model reads your tool's description on every turn, so keep it short. Your intro comes first, then browserfriend's, which explains programs, `batch`, `help`, and that page text is untrusted. The catalog of every function follows, one line each.
+Your agent reads the tool's description on every turn, so keep your intro to a line. It comes first, then browserfriend's own, which explains how to write programs and that page text can't be trusted. A list of every function follows, one line each.

@@ -2,7 +2,7 @@
   "name": "incolumitas",
   "url": "https://bot.incolumitas.com/",
   "verdict": "human",
-  "summary": "35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER",
+  "summary": "35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER",
   "checks": {
     "checked": 36,
     "connectionRTT": "OK",

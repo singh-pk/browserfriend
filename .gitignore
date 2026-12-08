@@ -4,3 +4,7 @@
 .playwright-mcp/
 .claude/
 /dist/
+/_site/
+site/node_modules/
+site/.astro/
+/detect/detect

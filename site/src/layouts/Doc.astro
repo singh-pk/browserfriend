@@ -1,0 +1,108 @@
+---
+// A docs page: the sidebar of every page, the article, and "On this page". The article comes from a
+// Markdown file in the repository (src/content.config.js); this adds the page's links and structured data.
+//   page      the page, from src/lib/docs.mjs: { path, group, url, name, description }
+//   html      the article, rendered (src/lib/doc-html.mjs)
+//   headings  the article's headings, each { depth, slug, text }
+import "../styles/docs/layout.css";
+import "../styles/docs/prose.css";
+import "../styles/docs/overview.css";
+import { REPO } from "../lib/config.mjs";
+import { GROUPS, pages } from "../lib/docs.mjs";
+import { markdownPath } from "../lib/links.mjs";
+import { docsItems } from "../lib/structured-data.mjs";
+import Base from "./Base.astro";
+
+const { page, html, headings } = Astro.props;
+
+const allPages = pages();
+const position = allPages.findIndex((other) => other.path === page.path);
+const previous = allPages[position - 1];
+const next = allPages[position + 1];
+
+// "On this page": the page's sections, and on a page of questions (the FAQ) the questions under them.
+const subheadings = headings.filter((heading) => heading.depth === 3);
+const isQuestions = subheadings.length > 0 && subheadings.every((heading) => heading.text.endsWith("?"));
+const onThisPage = headings.filter((heading) => heading.depth === 2 || (isQuestions && heading.depth === 3));
+---
+
+<Base path={page.url} items={docsItems(page, html)} section="docs" mono={html.includes("<pre")}>
+  <div class="docs wrap">
+    <nav class="side" aria-label="Docs">
+      {GROUPS.map(([group]) => (
+        <div>
+          <p>{group}</p>
+          <ul>
+            {allPages
+              .filter((other) => other.group === group)
+              .map((other) => (
+                <li>
+                  <a href={other.url} aria-current={other.path === page.path ? "page" : undefined}>
+                    {other.name}
+                  </a>
+                </li>
+              ))}
+            {group === "Help" && (
+              <li>
+                <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contributing ↗</a>
+              </li>
+            )}
+          </ul>
+        </div>
+      ))}
+    </nav>
+    <main id="main" tabindex="-1">
+      <!-- On the title's line, at the article's right edge (styles/docs/layout.css). -->
+      <button class="tool copy-page" type="button" data-copy-md={markdownPath(page.url)}>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="8" y="8" width="12" height="12" rx="2.5" />
+          <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+        </svg>
+        <span>Copy page</span>
+      </button>
+      <article class="prose" data-pagefind-body>
+        <Fragment set:html={html} />
+      </article>
+      <div class="page-tools">
+        <a href={`${REPO}/edit/main/${page.path}`}>Edit this page on GitHub</a>
+        <a href={markdownPath(page.url)}>This page in Markdown</a>
+      </div>
+      <nav class="pager" aria-label="Previous and next page">
+        {previous ? (
+          <a href={previous.url} rel="prev">
+            <small>Previous</small>
+            {previous.name}
+          </a>
+        ) : (
+          <span />
+        )}
+        {next && (
+          <a class="next" href={next.url} rel="next">
+            <small>Next</small>
+            {next.name}
+          </a>
+        )}
+      </nav>
+    </main>
+    {onThisPage.length > 1 && (
+      <aside class="toc" aria-label="On this page">
+        <p>On this page</p>
+        <ul>
+          {onThisPage.map((heading) => (
+            <li class={heading.depth === 3 ? "sub" : undefined}>
+              <a href={`#${heading.slug}`}>{heading.text}</a>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    )}
+  </div>
+</Base>

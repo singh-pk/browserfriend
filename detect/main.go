@@ -300,7 +300,7 @@ func verdictFromFlags(result *Result, checked int) {
 		result.Verdict, result.Summary = "bot", fmt.Sprintf("%d of %d checks flagged: %s", len(result.Flags), checked, strings.Join(result.Flags, ", "))
 	case len(result.FalseAlarms) > 0:
 		sort.Strings(result.FalseAlarms)
-		result.Verdict, result.Summary = "human", fmt.Sprintf("%d of %d checks pass; known false alarm on every Chrome: %s",
+		result.Verdict, result.Summary = "human", fmt.Sprintf("%d of %d checks pass. Known false alarm on every Chrome: %s",
 			checked-len(result.FalseAlarms), checked, strings.Join(result.FalseAlarms, ", "))
 	default:
 		result.Verdict, result.Summary = "human", fmt.Sprintf("all %d checks pass", checked)
@@ -572,7 +572,7 @@ func readPixelscan(shown page, result *Result) {
 	if len(shown.Shown) != 1 || !strings.Contains(shown.Shown[0], "Human") {
 		result.Verdict, result.Summary = "bot", "shown verdict: "+strings.Join(shown.Shown, " / ")
 	} else if result.Verdict == "human" {
-		result.Summary = "\"You're Definitely a Human\"; " + result.Summary
+		result.Summary = "\"You're Definitely a Human\", " + result.Summary
 	}
 }
 

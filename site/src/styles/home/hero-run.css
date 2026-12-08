@@ -1,0 +1,523 @@
+/* The hero drawing (HeroRun.astro): one job on the cobalt wash. The agent's chat and the browser are white windows
+   with an ink edge; Pip sits between them, tail plugged into the agent; two tilted cards pin the moments that matter. */
+.run {
+  --agent: 400px;
+  --pad: 44px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--agent) minmax(0, 1fr);
+  gap: 84px;
+  align-items: start;
+  margin: clamp(40px, 6vw, 64px) 0 0;
+  padding: var(--pad) var(--pad) 52px;
+  border: 1.5px solid var(--edge);
+  border-radius: 28px;
+  background: var(--scene);
+  text-align: left;
+}
+.run .win,
+.run .moment {
+  background: var(--surface);
+  border: 1.5px solid var(--edge);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 20px 32px -20px rgb(var(--tint) / 40%);
+}
+.run .bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 14px;
+  background: var(--well);
+  border-bottom: 1.5px solid var(--edge);
+  font: 0.75rem var(--mono);
+  color: var(--ink);
+}
+.run .dots {
+  display: flex;
+  gap: 5px;
+}
+.run .dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.3px solid var(--edge);
+  background: var(--surface);
+}
+.run .url {
+  flex: 1;
+  max-width: 300px;
+  min-height: 22px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  line-height: 1.5;
+}
+.run small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ink2);
+}
+
+.agent .body {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+.agent .ask {
+  margin: 0;
+  justify-self: end;
+  max-width: 30ch;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.steps {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 7px 8px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.steps .mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--white);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+.steps .what {
+  font-weight: 500;
+}
+.steps .what small {
+  margin-top: 2px;
+  font-weight: 400;
+}
+.steps .time {
+  font: 0.75rem var(--mono);
+  color: var(--ink2);
+  padding-top: 2px;
+}
+.steps .turn {
+  background: var(--you-soft);
+  box-shadow: inset 0 0 0 1.5px var(--you);
+}
+.steps .turn small {
+  color: var(--you-ink);
+}
+.steps .turn .mark {
+  background: var(--you);
+}
+.steps .turn .what {
+  color: var(--you-ink);
+}
+.agent .spent {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.agent .spent b {
+  font: 600 0.875rem var(--mono);
+  color: var(--accent-2);
+}
+
+.page .body {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 20px 24px 26px;
+}
+.page .item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 300px);
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--well);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.page .thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1.5px solid var(--edge);
+  background: linear-gradient(
+    to bottom,
+    var(--sun) 0 30%,
+    var(--oak) 30% 36%,
+    var(--sun) 36% 64%,
+    var(--oak) 64% 70%,
+    var(--sun) 70%
+  );
+}
+.page .in {
+  margin-left: auto;
+  white-space: nowrap;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--edge);
+  background: var(--accent);
+  color: var(--white);
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: 1.5px 1.5px 0 var(--edge);
+}
+.page .h {
+  margin: 8px 0 0;
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+.page .field {
+  display: flex;
+  align-items: center;
+  width: min(100%, 300px);
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1.5px solid var(--ink3);
+  font-size: 0.9375rem;
+  white-space: pre;
+}
+.page .field.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.page .field.ph {
+  color: var(--ink2);
+}
+.page .caret {
+  width: 2px;
+  height: 18px;
+  margin-left: 1px;
+  background: var(--accent);
+}
+.page .go {
+  margin-top: 6px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: 2px solid var(--edge);
+  background: var(--accent);
+  color: var(--white);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  box-shadow: 3px 3px 0 var(--edge);
+}
+.page .trail {
+  position: absolute;
+  left: 112px;
+  bottom: 34px;
+  width: 220px;
+}
+.page .cursor {
+  position: absolute;
+  left: 96px;
+  bottom: 18px;
+  width: 22px;
+}
+
+.moment {
+  position: absolute;
+  width: 264px;
+}
+.moment .bar {
+  height: 26px;
+}
+.moment .body {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+.moment .lab {
+  font-weight: 600;
+  color: var(--ink);
+}
+.moment .res {
+  color: var(--ink);
+}
+.moment .res b {
+  color: var(--you-ink);
+  font-weight: 600;
+}
+.moment s {
+  padding: 5px 8px;
+  border: 1.5px dashed var(--you-ink);
+  border-radius: 7px;
+  background: var(--you-soft);
+  color: var(--you-ink);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.moment.cut {
+  right: -18px;
+  top: 64px;
+  rotate: 4deg;
+}
+.moment.bots {
+  right: 34px;
+  bottom: 26px;
+  rotate: -3deg;
+}
+.moment.bots .body {
+  gap: 6px;
+}
+.moment .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 0.8125rem var(--mono);
+}
+.moment .v {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--edge);
+  background: var(--well);
+  color: var(--ink);
+  font: 600 0.75rem var(--text);
+  box-shadow: 1.5px 1.5px 0 var(--edge);
+}
+.moment .v.human {
+  background: var(--accent);
+  color: var(--white);
+}
+.moment .sum {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1.5px solid var(--line2);
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+.moment .sum b {
+  color: var(--accent-2);
+}
+
+/* Pip sits under the browser, facing it; .cable, its tail, runs from it back into the
+   agent's window. Both hang from the bottom edge, whose padding stays 52px, so they meet at any width. */
+.run .pip {
+  position: absolute;
+  left: calc(var(--pad) + var(--agent) + 176px);
+  bottom: 8px;
+  width: 170px;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.run .cable {
+  position: absolute;
+  left: calc(var(--pad) + var(--agent) - 6px);
+  bottom: 0;
+  width: 290px;
+  height: 120px;
+  overflow: visible;
+  pointer-events: none;
+}
+/* It plays once, then holds: steps arrive in turn, keys land, the cursor curves to Continue, the cards drop in.
+   Only the caret, the trail and Pip keep moving. */
+@media (prefers-reduced-motion: no-preference) {
+  .steps li {
+    animation: arrive 0.45s var(--ease) both;
+    animation-delay: calc(0.5s + var(--i) * 0.95s);
+  }
+  .page .k {
+    animation: key 1ms both;
+    animation-delay: var(--t);
+  }
+  .page .cursor {
+    animation:
+      curve 1s ease-in-out 3.95s both,
+      press 0.3s var(--ease) 4.95s;
+  }
+  .page .trail path {
+    stroke-dashoffset: 0;
+    animation: march 1.6s linear infinite;
+  }
+  .page .trail {
+    animation: fade 0.6s ease 3.9s both;
+  }
+  .page .go {
+    animation: pressed 0.3s var(--ease) 4.95s;
+  }
+  .moment.cut {
+    animation: drop 0.6s var(--ease) 1.6s both;
+  }
+  .moment.bots {
+    animation: drop 0.6s var(--ease) 4.5s both;
+  }
+  .agent .spent {
+    animation: arrive 0.45s var(--ease) 5.4s both;
+  }
+  .page .caret {
+    animation: blink 1.1s steps(1) infinite;
+  }
+  .run .pip {
+    animation: bob 3.2s ease-in-out infinite;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes key {
+  from {
+    font-size: 0;
+  }
+}
+@keyframes curve {
+  0% {
+    opacity: 0;
+    translate: 210px -96px;
+  }
+  15% {
+    opacity: 1;
+  }
+  40% {
+    translate: 150px -66px;
+  }
+  70% {
+    translate: 60px -8px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes press {
+  50% {
+    scale: 0.9;
+  }
+}
+@keyframes pressed {
+  50% {
+    translate: 2px 2px;
+    box-shadow: 1px 1px 0 var(--edge);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    translate: 0 -14px;
+    scale: 0.96;
+  }
+}
+@keyframes march {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+/* Narrower: the bot-check card goes, then the windows stack and Pip and the
+   other card step out too. */
+@media (max-width: 75em) {
+  .run {
+    --agent: 340px;
+    --pad: 32px;
+    gap: 56px;
+  }
+  .run .pip {
+    left: calc(var(--pad) + var(--agent) + 130px);
+  }
+  .moment {
+    width: 216px;
+  }
+  .moment.cut {
+    top: 84px;
+    right: 12px;
+  }
+  .page .field,
+  .page .item {
+    width: min(100%, 240px);
+  }
+  .moment.bots {
+    display: none;
+  }
+}
+@media (max-width: 52em) {
+  .run {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 16px 16px 20px;
+    border-radius: 22px;
+  }
+  .run .pip,
+  .run .cable,
+  .page .trail,
+  .page .cursor {
+    display: none;
+  }
+  .page .field,
+  .page .item {
+    width: 100%;
+  }
+  .moment {
+    display: none;
+  }
+  .agent .ask {
+    max-width: none;
+  }
+}
+/* The smallest phones: the windows give their words more room. */
+@media (max-width: 24em) {
+  .run {
+    padding: 12px 12px 16px;
+  }
+  .agent .body,
+  .page .body {
+    padding: 14px 12px;
+  }
+  .steps li {
+    gap: 8px;
+    padding: 6px 4px;
+  }
+}
+/* Hero: the agent's steps alone tell the story, so the browser window steps aside. */
+@media (max-width: 32.5em) {
+  .run {
+    margin-top: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .run .page {
+    display: none;
+  }
+  .agent .ask {
+    padding: 10px 13px;
+    font-size: 0.875rem;
+  }
+  .steps li {
+    font-size: 0.8438rem;
+  }
+}

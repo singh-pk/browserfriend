@@ -2,37 +2,71 @@
 
 [← Docs](README.md)
 
-You don't call browserfriend yourself: you ask your agent for something, and the agent uses the browser. This page explains what the agent sees and sends, so you can understand its steps and write better requests. To build browserfriend into your own project, see [Embedding](embedding.md).
+You don't use browserfriend directly. You ask your agent for something, and your agent uses the browser to do it. This page covers how to ask, how sign-ins and captchas work, and what your agent sees and sends, if you want to follow along.
 
-- [One tool, small programs](#one-tool-small-programs)
-- [Snapshots](#snapshots)
+- [Asking your agent](#asking-your-agent)
+- [Signing in](#signing-in)
+- [When it needs you](#when-it-needs-you)
+- [Speed](#speed)
+- [What your agent sees](#what-your-agent-sees)
 - [Functions](#functions)
 - [Example programs](#example-programs)
-- [Tips for your requests](#tips-for-your-requests)
 
-## One tool, small programs
+## Asking your agent
 
-browserfriend gives the agent a single tool, `bf`. Instead of one tool call per click, the agent sends a short JavaScript program that calls `bf.<function>(...)`, filters the results in code, and returns only what it needs:
+Ask for the result you want, in plain words. Your agent opens the pages, clicks, types and reads in browserfriend's window, and brings back only the answer.
 
-```js
-bf.open({url: "news.ycombinator.com"});
-return bf.query({js: `
-  return [...document.querySelectorAll('.titleline > a')].slice(0, 5)
-    .map(a => ({title: a.innerText, url: a.href}))`});
+- "Open news.ycombinator.com and list the top 5 stories with their links."
+- "Find the cheapest flight from Lisbon to Berlin on 12 March on airline.example."
+- "Sign up on app.example with my work email, then tell me what the welcome email asks me to do."
+
+A few things help:
+
+- **Say what you want back.** "List the name and price of each laptop under $1000" gets you just that, and costs fewer tokens than "look at the laptops".
+- **Name the site** when you know it, rather than asking the agent to search.
+- **Ask for a format** when you'll use the result elsewhere: a table, a list, or CSV.
+
+## Signing in
+
+browserfriend's browser has its own profile, apart from your everyday browser, and keeps its sign-ins between sessions. Sign in to a site once, and your agent stays signed in there.
+
+To sign in before you ask for anything, open the browser yourself with the site's address:
+
+```sh
+npx browserfriend start https://site.example/login
 ```
 
-A list of flat records comes back as CSV, which takes the fewest tokens:
+Use `browserfriend start` instead if you installed with Go. The window stays open after your agent's session ends. You can also just let your agent open the site, and sign in when it asks you to.
+
+## When it needs you
+
+browserfriend doesn't solve captchas. When a page shows one, your agent is told, and it can ask you to solve it in the browser window. browserfriend then waits longer between page loads on that site.
+
+With the [`session` feature](settings.md#features) turned on, your agent can also bring a tab to the front for you, for a captcha, a sign-in or anything else it needs a person for. That tab stays open after the session ends, so you can finish in your own time.
+
+## Speed
+
+browserfriend clicks, scrolls and types at a person's pace, because that is what sites expect. When speed matters more, ask your agent to "set the pace to 0 for this session", or set it for good in [settings](settings.md#pace). At pace 0 it's as fast as other browser MCP servers, but sites that watch behaviour may notice.
+
+## What your agent sees
+
+browserfriend gives your agent one tool, `bf`. Rather than one call per click, your agent writes a short JavaScript program that calls `bf` functions, filters what it finds, and returns only what you asked for:
+
+```js
+bf.open({ url: "news.ycombinator.com" });
+return bf.query({ js: `
+  return [...document.querySelectorAll('.titleline > a')].slice(0, 5)
+    .map(a => ({ title: a.innerText, url: a.href }))` });
+```
+
+Lists come back as CSV, the most compact form for a model to read:
 
 ```csv
 title,url
 Show HN: …,https://…
 ```
 
-Programs run in a sandbox: a separate process with no file system or network access, where only `bf` functions reach the browser. Each program has limits on time, number of calls and result size ([settings](settings.md#program-limits)).
-
-## Snapshots
-
-`bf.snapshot()` returns the page as a person sees it: the visible text in reading order, with each control in place as `[role: name](ref)`. Links show just `[name](ref)`. Values and states follow the name.
+To read a page, your agent takes a snapshot: the visible text in reading order, with each control in place and a short reference to act on:
 
 ```text
 t1 https://example.com/login "Sign in"
@@ -43,35 +77,33 @@ Sign in to Example
 [button: Sign in](e4) [Forgot password?](e5)
 ```
 
-The agent then acts on a ref, for example `bf.type({ref: "e2", text: "…"})` or `bf.click({ref: "e4"})`.
+Then it acts on a reference, such as `bf.click({ ref: "e4" })`. A snapshot covers what's on screen unless the agent asks for the whole page, and hidden text never appears in it.
 
-- By default a snapshot covers what is in view. `{full: true}` gives the whole page, and `{links: true}` adds each link's address.
-- Hidden text, such as `display: none` or text only screen readers get, is left out.
-- When the page shows a captcha, the agent is told, and can ask you to solve it in the browser window.
+Programs run in a sandbox with no access to your files or the network, only to the browser, and each has limits on time, calls and the size of its result ([settings](settings.md#program-limits)).
 
 ## Functions
 
 | Function | What it does |
 |---|---|
-| `open({url, tab?})` | Load a URL, in a new tab unless `tab` is given |
-| `snapshot({full?, links?, tab?})` | What the page shows, with refs for its controls |
-| `query({js, tab?})` | Run JavaScript on the page's DOM, out of sight of the page's own scripts, and return its result |
-| `click({ref, tab?})` | Scroll a control into view and click it with the mouse |
-| `type({ref, text, clear?, submit?, tab?})` | Click a field and type key by key; `submit` presses Enter after |
-| `select({ref, option, tab?})` | Pick a dropdown option by its text |
-| `press({key, tab?})` | Press Enter, Tab, Escape, an arrow key… |
-| `scroll({dy?, tab?})` | Scroll with the mouse wheel (600 px by default; negative is up) |
-| `upload({ref, files, tab?})` | Put local files on a file input |
-| `back({tab?})` | Go back one page |
-| `wait({text?, ms?, tab?})` | Wait for text to appear (up to 30 s), or for a time |
-| `tabs()`, `close({tab})` | List or close the session's tabs |
-| `settings({...})` | Read or change [settings](settings.md) for this session |
-| `check()` | Report what pages can see of the browser (webdriver, headless signs, and more) |
-| `park({tab?})`, `finish()` | Hand a tab to you, such as to sign in, or close the session's tabs. Only with `features.session` ([settings](settings.md#features)). |
-| `requests({tab?})`, `body({id, tab?})` | The tab's network requests, and a response's body. Only with `features.network`. |
-| `console()` | What pages printed to their consoles, and their uncaught errors. Only with `features.console`. |
+| `open({ url, tab? })` | Load a page, in a new tab unless `tab` is given |
+| `snapshot({ full?, links?, tab? })` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
+| `query({ js, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result |
+| `click({ ref, tab? })` | Scroll a control into view and click it with the mouse |
+| `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after |
+| `select({ ref, option, tab? })` | Pick a dropdown option by its text |
+| `press({ key, tab? })` | Press Enter, Tab, Escape, an arrow key… |
+| `scroll({ dy?, tab? })` | Scroll with the mouse wheel, 600 px by default; negative scrolls up |
+| `upload({ ref, files, tab? })` | Attach files from your computer to a file field |
+| `back({ tab? })` | Go back one page |
+| `wait({ text?, ms?, tab? })` | Wait for text to appear (up to 30 s), or for a time |
+| `tabs()`, `close({ tab })` | List or close the session's tabs |
+| `settings({ ... })` | Read or change [settings](settings.md) for this session |
+| `check()` | Report what pages can see of the browser, such as signs of automation |
+| `park({ tab? })`, `finish()` | Bring a tab to the front for you, or close the session's tabs. With the [`session` feature](settings.md#features) |
+| `requests({ tab? })`, `body({ id, tab? })` | A tab's network requests, and a response's content. With the `network` feature |
+| `console()` | What pages printed to their consoles, and their errors. With the `console` feature |
 
-`bf.help(name)` returns a function's full description. `bf.batch([[name, args], ...])` runs several reads at once.
+`bf.help(name)` describes a function in full, and `bf.batch([[name, args], ...])` runs several reads at once.
 
 ## Example programs
 
@@ -79,33 +111,21 @@ The agent then acts on a ref, for example `bf.type({ref: "e2", text: "…"})` or
 
 ```js
 const page = bf.snapshot();
-// … the agent reads the refs from the snapshot, then:
-bf.type({ref: "e1", text: "ada@example.com", clear: true});
-bf.select({ref: "e3", option: "Germany"});
-bf.click({ref: "e4"});
-return bf.wait({text: "Thanks"});
+// … the agent reads the references from the snapshot, then:
+bf.type({ ref: "e1", text: "ada@example.com", clear: true });
+bf.select({ ref: "e3", option: "Germany" });
+bf.click({ ref: "e4" });
+return bf.wait({ text: "Thanks" });
 ```
 
-**Read a table from several pages**
+**Read a table across several pages**
 
 ```js
 const rows = [];
 for (const n of [1, 2, 3]) {
-  bf.open({url: `shop.example.com/items?page=${n}`, tab: "t1"});
-  rows.push(...bf.query({js: `return [...document.querySelectorAll('.item')]
-    .map(i => ({name: i.querySelector('h3').innerText, price: i.querySelector('.price').innerText}))`}));
+  bf.open({ url: `shop.example.com/items?page=${n}`, tab: "t1" });
+  rows.push(...bf.query({ js: `return [...document.querySelectorAll('.item')]
+    .map(i => ({ name: i.querySelector('h3').innerText, price: i.querySelector('.price').innerText }))` }));
 }
 return rows;
 ```
-
-**Read two pages at once**
-
-```js
-return bf.batch([["snapshot", {tab: "t1"}], ["snapshot", {tab: "t2"}]]);
-```
-
-## Tips for your requests
-
-- **Sign in once yourself.** The first time a site needs a login, sign in in the browserfriend window. `browserfriend start https://site.example/login` opens it for you. The session is kept in the browser's profile, so later requests run signed in.
-- **Say what you want back.** "List the name and price of each laptop under $1000" makes the agent return just that.
-- **Need speed instead of human pace?** Ask the agent to set `timing.pace` to 0 for the session, or set it in [settings](settings.md).

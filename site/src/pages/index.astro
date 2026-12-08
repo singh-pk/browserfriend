@@ -1,0 +1,61 @@
+---
+// The home page. Its words and numbers come from the repository's README.md, detect/results/ and
+// plugin/release.json (src/lib/landing.mjs); only the headline, the storyboard captions and the closing
+// line are written in its sections. index.md, the page for agents, is README.md itself.
+import "../styles/home/sections.css";
+import "../styles/home/art.css";
+import mascot from "../art/pip.svg?raw";
+import Base from "../layouts/Base.astro";
+import BotDetection from "../components/home/BotDetection.astro";
+import Closing from "../components/home/Closing.astro";
+import Comparison from "../components/home/Comparison.astro";
+import Hero from "../components/home/Hero.astro";
+import Install from "../components/home/Install.astro";
+import Reasons from "../components/home/Reasons.astro";
+import Story from "../components/home/Story.astro";
+import UseCases from "../components/home/UseCases.astro";
+import {
+  biggestSaving,
+  clients,
+  comparison,
+  detectResults,
+  firstAsk,
+  humanVerdicts,
+  lastRun,
+  reasons,
+  release,
+  requirements,
+  tagline,
+  timesFewer,
+  tokens,
+  useCases,
+} from "../lib/landing.mjs";
+import { softwareApplication } from "../lib/structured-data.mjs";
+
+const browserfriend = softwareApplication({
+  description: tagline.sentence,
+  version: release,
+  requirements,
+  features: reasons.map((reason) => reason.title),
+});
+
+const run = {
+  checks: detectResults.slice(0, 3),
+  humanVerdicts,
+  sites: detectResults.length,
+  tokens: tokens[0].thousands,
+};
+---
+
+<Base path="/" items={[browserfriend]} serif>
+  <main id="main" tabindex="-1">
+    <Hero release={release} saving={biggestSaving} worksWith={tagline.worksWith} run={run} />
+    <Install requirements={requirements} clients={clients} firstAsk={firstAsk} />
+    <Reasons reasons={reasons} />
+    <Story saving={biggestSaving} />
+    <Comparison saving={biggestSaving} comparison={comparison} tokens={tokens} timesMore={timesFewer} />
+    <BotDetection results={detectResults} humanVerdicts={humanVerdicts} lastRun={lastRun} mascot={mascot} />
+    <UseCases useCases={useCases} />
+    <Closing mascot={mascot} />
+  </main>
+</Base>

@@ -1,0 +1,101 @@
+---
+// The comparison: a chart of the tokens each server used, beside the README's table.
+//   saving      { times, server }: the biggest token saving
+//   comparison  { intro, rows }: the README's first line and table (the first row names the servers)
+//   tokens      each server's { name, thousands }
+//   timesMore   how many times more tokens a server used than browserfriend, as text
+import "../../styles/home/comparison.css";
+import { inlineMarkdown } from "../../lib/markdown.mjs";
+import Section from "./Section.astro";
+
+const { saving, comparison, tokens, timesMore } = Astro.props;
+const [servers, ...rows] = comparison.rows;
+const most = Math.max(...tokens.map((server) => server.thousands));
+
+// A table cell: ✅ and ❌ become words with a mark; anything else is inline Markdown.
+function cellHTML(cell) {
+  if (cell === "✅") return '<span class="yes">Yes</span>';
+
+  if (cell === "❌") return '<span class="no">No</span>';
+
+  return inlineMarkdown(cell);
+}
+
+// A row's label; code in it may break after each dot.
+const labelHTML = (cell) =>
+  inlineMarkdown(cell).replace(
+    /<code>([^<]*)<\/code>/g,
+    (_, code) => `<code>${code.replaceAll(".", ".<wbr>")}</code>`,
+  );
+---
+
+<Section id="compare" headingId="compare-h">
+  <Fragment slot="title">
+    {saving.times}× fewer tokens, <span class="serif">same answers.</span>
+  </Fragment>
+  <p slot="intro" set:html={comparison.intro} />
+  <div class="compare" data-reveal="each">
+    <figure class="card bars" aria-labelledby="bars-cap">
+      <figcaption id="bars-cap">Input tokens per task</figcaption>
+      <div class="meters">
+        {tokens.map((server, i) => (
+          <div class:list={["bar", { us: i === 0 }]}>
+            <span class="name">{server.name}</span>
+            <span class="val">
+              {i > 0 && <span class="x">{timesMore(server.name)}× more</span>}
+              {server.thousands}k
+            </span>
+            <span class="track">
+              <span class="fill" style={`--w:${((server.thousands / most) * 100).toFixed(1)}%`} />
+            </span>
+          </div>
+        ))}
+      </div>
+      <p class="note">Fewer tokens is a cheaper, faster task and more room left in your agent's context.</p>
+    </figure>
+    <div class="card table">
+      <table>
+        <colgroup>
+          <col class="m" />
+          {servers.slice(1).map(() => (
+            <col />
+          ))}
+        </colgroup>
+        <thead>
+          <tr>
+            {servers.map((server, i) => (
+              <th scope="col" class={i === 1 ? "us" : undefined}>
+                {!server && <span class="sr-only">Measure</span>}
+                {server === "browserfriend" && (
+                  <Fragment>
+                    <span class="full">browserfriend</span>
+                    <span class="short" aria-hidden="true">
+                      bf
+                    </span>
+                  </Fragment>
+                )}
+                {server && server !== "browserfriend" && server}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr>
+              {row.map((cell, i) =>
+                i === 0 ? (
+                  <th scope="row" set:html={labelHTML(cell)} />
+                ) : (
+                  <td class={i === 1 ? "us" : undefined} set:html={cellHTML(cell)} />
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="more">
+    <a href="/docs/comparison">Every task and how it was measured</a>
+  </p>
+</Section>

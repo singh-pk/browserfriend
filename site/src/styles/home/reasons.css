@@ -1,0 +1,108 @@
+/* Why: tiles with a small drawing. The drawing and title share a line, and through a subgrid every tile in a row
+   starts its text on the same line, even when a title wraps. Hover only darkens the outline, so nothing shifts. */
+.tiles {
+  row-gap: 18px;
+}
+.tile {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: 16px 14px;
+  padding: 26px;
+  transition: box-shadow var(--t2);
+}
+.tile:hover {
+  box-shadow: 0 0 0 1px var(--ink3);
+}
+.ico {
+  display: block;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tile h3 {
+  align-self: center;
+  font-size: 1.0938rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.tile p {
+  grid-column: 1 / -1;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink2);
+}
+.tile p strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.tile a {
+  color: var(--accent-2);
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+/* A last point alone on its row spans it, laid out in one line: icon, title, then the text. */
+@media (min-width: 70.0625em) {
+  .tiles > .tile:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    grid-template-rows: none;
+    grid-template-columns: 44px auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px 28px;
+  }
+  .tiles > .tile:last-child:nth-child(3n + 1) p {
+    grid-column: auto;
+  }
+}
+@media (min-width: 40.0625em) and (max-width: 70em) {
+  .tiles > .tile:last-child:nth-child(2n + 1) {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    grid-template-rows: none;
+    grid-template-columns: 44px auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px 28px;
+  }
+  .tiles > .tile:last-child:nth-child(2n + 1) p {
+    grid-column: auto;
+  }
+}
+@media (max-width: 40em) {
+  .tile {
+    padding: 18px;
+  }
+}
+@media (max-width: 32.5em) {
+  .tiles {
+    gap: 14px;
+  }
+
+  .tile {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 16px 18px;
+  }
+  .ico {
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+    border-radius: 9px;
+  }
+  .tile h3 {
+    font-size: 1rem;
+  }
+  .tile p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}

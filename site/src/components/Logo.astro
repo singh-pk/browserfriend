@@ -1,0 +1,12 @@
+---
+// The header logo: assets/brand/logo.svg itself, its cobalt and ink drawn with the site's colour tokens.
+import logo from "../../../assets/brand/logo.svg?raw";
+import { color } from "../lib/tokens.mjs";
+
+const svg = logo
+  .replace(' xmlns="http://www.w3.org/2000/svg"', ' aria-hidden="true"')
+  .replaceAll(color("accent"), "var(--accent)")
+  .replaceAll(color("edge"), "var(--edge)");
+---
+
+<Fragment set:html={svg} />

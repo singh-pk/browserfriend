@@ -1,0 +1,79 @@
+/* The docs overview (/docs): a card for each page, made from docs/README.md's table. */
+.doc-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 !important;
+  list-style: none;
+}
+.doc-cards li {
+  margin: 0 !important;
+}
+.doc-cards a {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 14px;
+  height: 100%;
+  padding: 18px 20px 20px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  color: var(--ink) !important;
+  text-decoration: none !important;
+  transition:
+    box-shadow var(--t2),
+    background var(--t2),
+    transform var(--t2) var(--ease);
+}
+.doc-cards a:hover {
+  background: var(--well);
+  box-shadow:
+    inset 0 0 0 1.5px var(--edge),
+    3px 3px 0 var(--edge);
+  transform: translate(-1px, -1px);
+}
+.doc-cards .ico {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.doc-cards b {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.doc-cards b + span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9062rem;
+  line-height: 1.55;
+  color: var(--ink2);
+  text-wrap: pretty;
+}
+@media (max-width: 40em) {
+  .doc-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .doc-cards a {
+    padding: 16px;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .doc-cards .ico {
+    width: 34px;
+    height: 34px;
+    padding: 7px;
+    border-radius: 9px;
+  }
+}

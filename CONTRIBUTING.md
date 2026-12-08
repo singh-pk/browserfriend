@@ -8,6 +8,7 @@ Thanks for helping make browserfriend better. All contributions are welcome: bug
 - [Writing code](#writing-code)
 - [Writing tests](#writing-tests)
 - [Pull requests](#pull-requests)
+- [The website](#the-website)
 - [Releases](#releases)
 - [Repository settings](#repository-settings)
 
@@ -17,13 +18,13 @@ Thanks for helping make browserfriend better. All contributions are welcome: bug
 |---|---|
 | 🐛 **Report a bug** | [Open a bug report](https://github.com/singh-pk/browserfriend/issues/new?template=bug_report.yml) with the steps to reproduce it |
 | 💡 **Suggest a feature** | [Open a feature request](https://github.com/singh-pk/browserfriend/issues/new?template=feature_request.yml) that says what you're trying to do |
-| 📖 **Improve the docs** | Edit any page in [`docs/`](docs/README.md); small fixes need no issue first |
+| 📖 **Improve the docs** | Edit any page in [`docs/`](docs/README.md); the website shows the same files. Small fixes need no issue first |
 | 🧑‍💻 **Write code** | Pick an issue, or open one to agree on the approach first |
 | 🔒 **Report a security problem** | Privately, as [SECURITY.md](SECURITY.md#reporting-a-vulnerability) describes, not in an issue |
 
 ## Setup
 
-You need [mise](https://mise.jdx.dev), which installs the pinned Go version, and Chrome.
+You need [mise](https://mise.jdx.dev), which installs the pinned Go and Node versions, and Chrome.
 
 ```sh
 git clone https://github.com/singh-pk/browserfriend && cd browserfriend
@@ -36,6 +37,8 @@ mise install
 | `mise run chrome` | Tests that drive a real headless Chrome |
 | `mise run lint` | go.mod tidy, gofumpt, blank lines (wsl), unused code, staticcheck for every OS; must print nothing |
 | `mise run check` | Everything CI runs, plus the race detector and the real-Chrome tests |
+| `mise run site` | The website at http://localhost:4321, rebuilt as you edit |
+| `mise run site-check` | Build the website and check it, as CI does |
 
 **Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
 
@@ -57,6 +60,8 @@ mise install
 | `docs` | User documentation |
 | `bench` | Benchmarks against other browser MCP servers ([results](bench/README.md)) |
 | `detect` | The bot-detection run (`mise run detect`), with results in the [README](README.md#bot-detection) |
+| `site` | The website and its docs, built from the Markdown in this repository ([site/README.md](site/README.md)) |
+| `assets/brand` | The logo and app icons, and the script that renders their PNGs |
 
 Packages outside `internal/` can be imported by other projects, so keep their exported API small and documented. Their reference docs are on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browserfriend).
 
@@ -86,6 +91,12 @@ If your change could affect token use or bot detection, run the benchmark (`go r
 - [ ] One change per pull request, with tests
 - [ ] `mise run check` passes
 - [ ] The description says what changed, why, and how you checked it
+
+## The website
+
+[browserfriend.pages.dev](https://browserfriend.pages.dev) is built from this repository's own files: the docs pages are the Markdown in `docs/`, `SECURITY.md` and `bench/README.md`, and the home page reads `README.md`, `detect/results/` and `plugin/release.json`. So a change to the docs or the README changes the site, and `mise run site-check` (also run in CI) tells you if a link, a diagram or a section the home page reads broke. How the site is put together is in [site/README.md](site/README.md).
+
+The site stays out of what users download: the Go module skips `site/` (it has its own `go.mod`) and the npm package lists only the files it ships.
 
 ## Releases
 

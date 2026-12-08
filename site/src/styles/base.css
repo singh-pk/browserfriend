@@ -1,0 +1,160 @@
+/* Every page: the reset, type, the page column, links in running text, scrollbars and small helpers. */
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--nav) + 24px);
+  scrollbar-gutter: stable;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1.0625rem/1.6 var(--text);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+main {
+  flex: 1;
+}
+main:focus {
+  outline: none;
+}
+a {
+  color: inherit;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+::selection {
+  background: var(--accent-soft);
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  text-wrap: balance;
+}
+p {
+  margin: 0;
+}
+code,
+kbd,
+pre {
+  font-family: var(--mono);
+  font-variant-ligatures: none;
+}
+.serif {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: absolute;
+  z-index: 100;
+  left: 12px;
+  top: -64px;
+  padding: 10px 16px;
+  border-radius: var(--r-box);
+  background: var(--ink);
+  color: var(--surface);
+  text-decoration: none;
+  transition: top var(--t2);
+}
+.skip:focus {
+  top: 12px;
+}
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px))
+    max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+
+/* Scrollbars: thin and quiet wherever something scrolls inside the page. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--tint) / 22%) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--tint) / 22%);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--tint) / 40%);
+}
+html {
+  scrollbar-color: rgb(var(--tint) / 28%) var(--bg);
+}
+
+/* Links in running text: ink-coloured words, cobalt underline. */
+.link {
+  color: var(--accent-2);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--t2);
+}
+.link:hover {
+  text-decoration-color: currentColor;
+}
+kbd {
+  display: inline-block;
+  font-size: 0.6875rem;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--well);
+  color: var(--ink2);
+  box-shadow: inset 0 -1px 0 var(--line2);
+}
+
+/* Words drawn in the pictures use the site's fonts (the SVGs name them plainly, for use elsewhere). */
+svg text {
+  font-family: var(--text);
+}
+svg text[font-family*="Mono"] {
+  font-family: var(--mono);
+}
+.nowrap {
+  white-space: nowrap;
+}

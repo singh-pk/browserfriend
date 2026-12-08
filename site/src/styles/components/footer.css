@@ -1,0 +1,55 @@
+/* The footer on every page (Footer.astro): the name, who made it, and the project's links. */
+footer {
+  margin-top: clamp(72px, 9vw, 112px);
+  background: var(--well);
+  border-top: 1px solid var(--line);
+  color: var(--ink2);
+  font-size: 0.875rem;
+}
+.foot {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px 32px;
+  align-items: center;
+  padding-block: 28px 32px;
+}
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.foot nav a {
+  text-decoration: none;
+  transition: color var(--t2);
+}
+.foot nav a:hover,
+.foot nav a[aria-current="page"] {
+  color: var(--ink);
+}
+.foot nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.foot .by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.foot .by span {
+  color: var(--ink3);
+}
+.foot .by span a {
+  color: var(--ink2);
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line2);
+  transition: color var(--t2);
+}
+.foot .by span a:hover {
+  color: var(--ink);
+}
+@media (max-width: 47.5em) {
+  .foot {
+    grid-template-columns: 1fr;
+  }
+}

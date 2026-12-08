@@ -1,0 +1,79 @@
+/* Use cases: a two-column checklist in one card. The tick is a small sticker, like the verdict badges. */
+.uses {
+  list-style: none;
+  margin: 0;
+  padding: 12px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background:
+    linear-gradient(var(--line), var(--line)) center / 1px calc(100% - 56px) no-repeat,
+    var(--surface);
+}
+.uses li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  column-gap: 14px;
+  padding: 18px 32px;
+}
+.uses li::before {
+  content: "";
+  grid-row: span 2;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--edge);
+  box-shadow: 2px 2px 0 var(--edge);
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.3l2.6 2.6L13 6.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 18px no-repeat;
+}
+.uses b {
+  font-weight: 600;
+  font-size: 1.0313rem;
+  color: var(--ink);
+}
+.uses p {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink2);
+  text-wrap: balance;
+}
+@media (max-width: 64em) {
+  .uses p {
+    text-wrap: pretty;
+  }
+}
+@media (max-width: 47.5em) {
+  .uses {
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--surface);
+  }
+  .uses li {
+    padding: 14px 20px;
+  }
+}
+@media (max-width: 32.5em) {
+  .uses {
+    padding: 6px 0;
+  }
+  .uses li {
+    column-gap: 12px;
+    padding: 12px 18px;
+  }
+  .uses b {
+    font-size: 0.9375rem;
+  }
+  .uses li::before {
+    width: 20px;
+    height: 20px;
+    background-size: 16px;
+  }
+  .uses li {
+    grid-template-columns: 20px 1fr;
+  }
+  .uses p {
+    font-size: 0.875rem;
+  }
+}

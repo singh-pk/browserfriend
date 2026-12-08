@@ -1,0 +1,30 @@
+---
+// The page for any address the site doesn't have. Cloudflare Pages serves it at that address, so links
+// here are absolute.
+import "../styles/not-found.css";
+import mascot from "../art/pip.svg?raw";
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Page not found · browserfriend" serif>
+  <main id="main" tabindex="-1" class="wrap lost">
+    <figure aria-hidden="true">
+      <Fragment set:html={mascot} />
+    </figure>
+    <h1>
+      We looked everywhere. <span class="serif">No page here.</span>
+    </h1>
+    <p>The address may have changed. Try the docs or search.</p>
+    <div class="ctas">
+      <a class="btn" href="/docs">
+        Go to the docs{" "}
+        <span class="arr" aria-hidden="true">
+          →
+        </span>
+      </a>
+      <button class="btn quiet" type="button" data-search>
+        Search
+      </button>
+    </div>
+  </main>
+</Base>

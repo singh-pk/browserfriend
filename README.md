@@ -13,19 +13,19 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 [![npm](https://badgen.net/npm/v/browserfriend)](https://www.npmjs.com/package/browserfriend)
 [![License](https://badgen.net/badge/license/Apache-2.0/blue)](LICENSE)
 
-[Install](#install) · [Bot detection](#bot-detection) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
+[Website](https://browserfriend.pages.dev) · [Install](#install) · [Bot detection](#bot-detection) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
 
 </div>
 
 ## Why browserfriend
 
-- 🧑 **Acts like a person.** Clicks, typing and scrolling are real input events at a human pace, with curved mouse paths and natural typing rhythm.
-- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags, which never turns on the DevTools features pages can detect. All 9 public bot-detection tests say human ([results](#bot-detection)).
-- 🪙 **Few tokens.** One tool: the agent sends a short JavaScript program and gets back only what it asked for. **4.5× fewer tokens than Playwright MCP, 6.7× fewer than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
+- 🧑 **Acts like a person.** Real clicks, typing and scrolling at a human pace, with curved mouse paths and a natural typing rhythm.
+- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags or detectable DevTools features. All 9 bot-detection tests say human ([results](#bot-detection)).
+- 🪙 **Fewer tokens.** Short programs in, only the answer out: **6.7× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
 - 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
-- 🛡️ **Guards against prompt injection.** Page text aimed at AI agents ("ignore previous instructions…") is cut before the agent reads it.
-- 📦 **Sandboxed programs.** The agent's code runs in a separate, limited process with no file or network access, and with limits on time, calls and memory.
-- 🧰 **Extras when you need them.** Network requests and their responses, console messages and errors, and handing a tab to you to sign in. Each is off until you turn it on, so it costs nothing otherwise ([features](docs/settings.md#features)).
+- 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent ever reads it.
+- 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory.
+- 🧰 **Extras when you need them.** Network requests, console errors, and handing a tab to you to sign in. Each is off until you turn it on ([features](docs/settings.md#features)).
 - 🧩 **Build on it.** Put the browser functions in your own project's tool, next to your own, from any language ([embedding](docs/embedding.md)).
 
 ## Bot detection
@@ -40,8 +40,8 @@ Every public bot-detection test we run says human. Each site is opened by an age
 | [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 158 |
 | [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo.json), Chrome 158 |
 | [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-08](detect/results/fingerprint-botd.json), Chrome 158 |
-| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass; known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
-| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human"; all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
+| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
+| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human", all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
 | [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-08](detect/results/rebrowser.json), Chrome 158 |
 | [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-08](detect/results/sannysoft.json), Chrome 158 |
 <!-- detect:end -->
@@ -50,12 +50,12 @@ Every public bot-detection test we run says human. Each site is opened by an age
 
 | Use case | What browserfriend does |
 |---|---|
-| 🔎 **Research and data extraction** | Read search results, docs, tables and long articles; get lists back as CSV. |
-| 🧪 **Testing web apps** | Let an agent click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it. |
-| ⚙️ **Workflow automation** | Repetitive web work: forms, dashboards, admin panels, uploads. |
-| 🔐 **Signed-in work** | Sites you've signed in to once: email, CRMs, internal tools. |
-| 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation tools are blocked. |
-| 🧭 **Safer agent browsing** | A separate profile, the injection guard, and per-site pacing that backs off after a captcha. |
+| 🔎 **Research and data extraction** | Read search results, docs, tables and articles, and get lists back as CSV. |
+| 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it. |
+| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. |
+| 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools. |
+| 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation is blocked. |
+| 🧭 **Safer agent browsing** | A separate profile, the injection guard, and pacing that backs off after a captcha. |
 
 ## Install
 

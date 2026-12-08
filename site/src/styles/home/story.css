@@ -1,0 +1,78 @@
+/* The home page's storyboard: six drawn steps of one job, from ask to answer. */
+.story {
+  row-gap: 40px;
+}
+.scene {
+  margin: 0;
+  border-radius: var(--r-card);
+  background: var(--scene);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  overflow: hidden;
+  transition: transform var(--t2) var(--ease);
+}
+.scene svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scene.you {
+  background: var(--you-soft);
+}
+.story li:hover .scene {
+  transform: translateY(-3px);
+}
+.story h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 1.0938rem;
+  letter-spacing: -0.015em;
+}
+.step {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--white);
+  font: 600 0.75rem var(--mono);
+  box-shadow: 0 0 0 1.5px var(--edge);
+}
+.story li:nth-child(5) .step {
+  background: var(--you);
+}
+.story p {
+  margin-top: 8px;
+  padding-left: 34px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink2);
+}
+@media (max-width: 32.5em) {
+  .story h3 {
+    font-size: 1rem;
+  }
+  .story p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .story {
+    row-gap: 26px;
+  }
+  .story h3 {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .step {
+    width: 22px;
+    height: 22px;
+    font-size: 0.6875rem;
+  }
+  .story p {
+    margin-top: 6px;
+    padding-left: 30px;
+  }
+}
