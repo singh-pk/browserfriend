@@ -14,6 +14,7 @@ The browser functions behave exactly as they do in the `bf` tool: human pacing, 
 
 - [Any language: your MCP server's tools in the tool](#any-language-your-mcp-servers-tools-in-the-tool)
 - [Go: in your own process](#go-in-your-own-process)
+- [Go: the packages underneath](#go-the-packages-underneath)
 - [Your code drives the browser](#your-code-drives-the-browser)
 - [The profile folder](#the-profile-folder)
 - [Your tool's description](#your-tools-description)
@@ -93,6 +94,19 @@ If your tool is not an `mcptool.Tool`, `session.Functions()` gives the same func
 Each program runs in a separate process with memory and time limits, so a runaway program can't take down your server. That process is your binary, started with `codemode.WorkerCommand`. Pass the same version to `codemode.Command` and `codemode.Serve`: the server refuses a worker from another build.
 
 `Options.Rewrite` changes each address a tab loads before it loads, for example to send a test run's pages to a local stand-in for the web. Leave it unset otherwise.
+
+## Go: the packages underneath
+
+The functions are built on packages you can also use on their own, for browser work of your own in Go:
+
+| Package | What it does |
+|---|---|
+| [`browser`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser) | Starts, finds and closes the session's own Chrome: its profile, port and session file; hands tabs to the person (`Start`, `Finish`); reads its console log |
+| [`cdp`](https://pkg.go.dev/github.com/singh-pk/browserfriend/cdp) | The DevTools client that never enables Runtime, Log, CSS or Console: tabs, scripts in an isolated world, trusted mouse and key input (click, drag, wheel, type), waits, network requests |
+| [`page`](https://pkg.go.dev/github.com/singh-pk/browserfriend/page) | Acts on elements like a person: scrolls one into view and clear of overlays, then clicks or drags it, found by snapshot ref or CSS selector; takes the snapshot, runs DOM queries, puts files on file inputs |
+| [`guard`](https://pkg.go.dev/github.com/singh-pk/browserfriend/guard) | Screens untrusted text for prompt injection and returns a sanitized copy |
+| [`humanize`](https://pkg.go.dev/github.com/singh-pk/browserfriend/humanize) | Draws human timing for typing and pauses |
+| [`browser/browsertest`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser/browsertest) | For tests: a throwaway headless Chrome, a stand-in browser executable that takes Chrome flags, and acting in a tab as the person would |
 
 ## Your code drives the browser
 
