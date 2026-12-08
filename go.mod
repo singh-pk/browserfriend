@@ -3,7 +3,7 @@ module github.com/singh-pk/browserfriend
 go 1.27.2
 
 require (
-	github.com/chromedp/cdproto v0.161.1
+	github.com/chromedp/cdproto v0.161.2
 	github.com/chromedp/chromedp v0.24.3
 	github.com/dop251/goja v0.0.0-20261202220427-71e94f4462ff
 	github.com/google/jsonschema-go v0.4.3
