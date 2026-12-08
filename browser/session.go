@@ -12,22 +12,30 @@ import (
 	"github.com/singh-pk/browserfriend/internal/safefile"
 )
 
-// recordSession keeps the debugging address of a browser Ensure launched, in a private folder. The
-// address ends in an id that is new every launch, so ownedWebSocket can tell the session's browser from
-// any other Chrome on the port. (Chrome writes its own DevToolsActivePort file only when started with
-// port 0, not with a fixed port.)
-func recordSession(config Config, webSocket string) error {
+// recordSession keeps the debugging address of a browser Ensure launched, in a private folder, and
+// whether the person asked for it (Start): then Finish leaves it open. The address ends in an id that
+// is new every launch, so ownedWebSocket can tell the session's browser from any other Chrome on the
+// port. (Chrome writes its own DevToolsActivePort file only when started with port 0, not with a fixed
+// port.)
+func recordSession(config Config, webSocket string, person bool) error {
 	if err := safefile.MkdirAll(filepath.Dir(config.SessionFile), 0o700); err != nil {
 		return err
 	}
 
-	return safefile.Write(config.SessionFile, []byte(webSocket+"\n"), 0o600)
+	record := webSocket + "\n"
+	if person {
+		record += "person\n"
+	}
+
+	return safefile.Write(config.SessionFile, []byte(record), 0o600)
 }
 
-// readSession returns the recorded debugging address.
-func readSession(config Config) string {
+// readSession returns the recorded debugging address, and whether the person asked for the browser.
+func readSession(config Config) (webSocket string, person bool) {
 	contents, _ := os.ReadFile(config.SessionFile)
-	return strings.TrimSpace(string(contents))
+	webSocket, rest, _ := strings.Cut(strings.TrimSpace(string(contents)), "\n")
+
+	return strings.TrimSpace(webSocket), strings.TrimSpace(rest) == "person"
 }
 
 // Owned's errors: no browser answers on the session's port, or the one that answers is not the
@@ -57,7 +65,7 @@ func Owned(config Config) (string, error) {
 // profile: its debugging id matches the one recorded at launch, or its process is the one holding the
 // profile.
 func ownedWebSocket(config Config, webSocket string) bool {
-	if readSession(config) == webSocket {
+	if recorded, _ := readSession(config); recorded == webSocket {
 		return true
 	}
 

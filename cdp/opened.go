@@ -105,9 +105,13 @@ func (o *Tabs) take(address string) []target.ID {
 	return out
 }
 
-// CloseOpened closes every tab the connection's registry holds for its browser, as the process ends.
-func CloseOpened(ctx context.Context, browser *Browser) {
-	for _, id := range browser.opened.take(browser.address) {
+// CloseOpened closes every tab the connection's registry holds for its browser, as the process ends,
+// and returns them.
+func CloseOpened(ctx context.Context, browser *Browser) []target.ID {
+	opened := browser.opened.take(browser.address)
+	for _, id := range opened {
 		browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": id}, nil)
 	}
+
+	return opened
 }

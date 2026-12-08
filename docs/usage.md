@@ -67,6 +67,7 @@ The agent then acts on a ref, for example `bf.type({ref: "e2", text: "…"})` or
 | `tabs()`, `close({tab})` | List or close the session's tabs |
 | `settings({...})` | Read or change [settings](settings.md) for this session |
 | `check()` | Report what pages can see of the browser (webdriver, headless signs, and more) |
+| `park({tab?})`, `finish()` | Hand a tab to you, such as to sign in, or close the session's tabs. Only with `features.session` ([settings](settings.md#features)). |
 
 `bf.help(name)` returns a function's full description. `bf.batch([[name, args], ...])` runs several reads at once.
 
@@ -103,6 +104,6 @@ return bf.batch([["snapshot", {tab: "t1"}], ["snapshot", {tab: "t2"}]]);
 
 ## Tips for your requests
 
-- **Sign in once yourself.** The first time a site needs a login, sign in in the browserfriend window. The session is kept in the browser's profile, so later requests run signed in.
+- **Sign in once yourself.** The first time a site needs a login, sign in in the browserfriend window. `browserfriend start https://site.example/login` opens it for you. The session is kept in the browser's profile, so later requests run signed in.
 - **Say what you want back.** "List the name and price of each laptop under $1000" makes the agent return just that.
 - **Need speed instead of human pace?** Ask the agent to set `timing.pace` to 0 for the session, or set it in [settings](settings.md).

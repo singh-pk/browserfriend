@@ -141,8 +141,18 @@ func TestFlags(t *testing.T) {
 
 	stderr.Reset()
 
-	if err := run([]string{"-h"}, strings.NewReader(""), io.Discard, &stderr); err != nil || !strings.Contains(stderr.String(), "-home") {
+	if err := run([]string{"-h"}, strings.NewReader(""), io.Discard, &stderr); err != nil || !strings.Contains(stderr.String(), "-home") || !strings.Contains(stderr.String(), "start [url...]") {
 		t.Errorf("-h: %v\n%s", err, stderr.String())
+	}
+}
+
+// start opens the home's browser for the person instead of serving: here there is no browser to start.
+func TestStart(t *testing.T) {
+	home := t.TempDir()
+	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"browser": {"port": 1, "kind": "no-such-browser"}}`), 0o600)
+
+	if err := run([]string{"--home", home, "start", "https://example.com"}, strings.NewReader(""), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "could not find") {
+		t.Errorf("start: %v", err)
 	}
 }
 

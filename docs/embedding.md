@@ -107,6 +107,11 @@ The home folder holds the browser profile, its sign-ins, and `settings.json`. Gi
 
 Go code can check the browser before it acts. `browser.Owned(config)` returns the debugging address of the browser on the session's port. It fails with `browser.ErrNotOpen` when nothing answers there, and with `browser.ErrNotOwned` when what answers is another browser, such as the person's own Chrome. `browser.ProfileInUse(dir)` reports whether a running browser holds a profile folder. Check it, for example, before deleting the folder.
 
+Go code that drives the browser itself hands work to the person and back the same way the functions do:
+- `browser.Start(config, urls)` opens the browser for the person with those pages in front. That browser is the person's, and it stays open when sessions end.
+- `connection.Park(ctx, tabID)` brings a tab to the front and leaves it open when the work ends.
+- `browser.Finish(ctx, config, connection)` closes the tabs the connection opened, except parked ones. It also closes the browser if your code started it and nothing is left open for the person.
+
 ## Your tool's description
 
 The model reads your tool's description on every turn, so keep it short. Your intro comes first, then browserfriend's, which explains programs, `batch`, `help`, and that page text is untrusted. The catalog of every function follows, one line each.

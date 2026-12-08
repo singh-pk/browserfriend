@@ -17,8 +17,11 @@ func TestRecordSession(t *testing.T) {
 	config.SessionFile = filepath.Join(filepath.Dir(config.SessionFile), "sessions", "a", "browser-session")
 
 	const webSocket = "ws://127.0.0.1:9333/devtools/browser/x"
-	if err := recordSession(config, webSocket); err != nil || readSession(config) != webSocket {
-		t.Errorf("recorded %q: %v", readSession(config), err)
+	for _, person := range []bool{false, true} {
+		err := recordSession(config, webSocket, person)
+		if got, gotPerson := readSession(config); err != nil || got != webSocket || gotPerson != person {
+			t.Errorf("recorded %q, person %v (want %v): %v", got, gotPerson, person, err)
+		}
 	}
 
 	if info, err := os.Stat(filepath.Dir(config.SessionFile)); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
@@ -29,26 +32,39 @@ func TestRecordSession(t *testing.T) {
 	os.WriteFile(blocker, nil, 0o600)
 
 	config.SessionFile = filepath.Join(blocker, "browser-session") // its folder is a file
-	if err := recordSession(config, webSocket); err == nil {
+	if err := recordSession(config, webSocket, false); err == nil {
 		t.Error("session written under a file")
 	}
 }
 
-// The session file holds the address, around which space is ignored.
+// The session file holds the address, then "person" when the person asked for the browser; space
+// around them is ignored, and a record of the address alone is a browser Ensure started.
 func TestReadSession(t *testing.T) {
 	t.Parallel()
 
 	config := temporaryConfig(t)
-	if got := readSession(config); got != "" {
-		t.Errorf("no file: %q", got)
+	if got, person := readSession(config); got != "" || person {
+		t.Errorf("no file: %q, person %v", got, person)
 	}
 
 	webSocket := "ws://127.0.0.1:9333/devtools/browser/abc"
-	for text, want := range map[string]string{webSocket + "\n": webSocket, webSocket: webSocket, "": "", "\n\n": ""} {
-		os.WriteFile(config.SessionFile, []byte(text), 0o600)
+	for _, test := range []struct {
+		text   string
+		want   string
+		person bool
+	}{
+		{webSocket + "\n", webSocket, false},
+		{webSocket, webSocket, false},
+		{webSocket + "\nperson\n", webSocket, true},
+		{" " + webSocket + " \n person \n", webSocket, true},
+		{webSocket + "\nsomeone\n", webSocket, false},
+		{"", "", false},
+		{"\n\n", "", false},
+	} {
+		os.WriteFile(config.SessionFile, []byte(test.text), 0o600)
 
-		if got := readSession(config); got != want {
-			t.Errorf("%q: %q, want %q", text, got, want)
+		if got, person := readSession(config); got != test.want || person != test.person {
+			t.Errorf("%q: %q, person %v; want %q, %v", test.text, got, person, test.want, test.person)
 		}
 	}
 }
@@ -63,7 +79,7 @@ func TestOwned(t *testing.T) {
 		t.Error("unrecorded browser owned")
 	}
 
-	recordSession(config, fake.webSocket)
+	recordSession(config, fake.webSocket, false)
 
 	if _, err := Owned(config); err != nil {
 		t.Error("recorded session not owned")
@@ -135,8 +151,8 @@ func TestSessionsSideBySide(t *testing.T) {
 	t.Parallel()
 	fakeA, fakeB := newFakeBrowser(t), newFakeBrowser(t)
 	configA, configB := fakeA.config(temporaryConfig(t)), fakeB.config(temporaryConfig(t))
-	recordSession(configA, fakeA.webSocket)
-	recordSession(configB, fakeB.webSocket)
+	recordSession(configA, fakeA.webSocket, false)
+	recordSession(configB, fakeB.webSocket, false)
 
 	if _, err := Owned(configA); err != nil {
 		t.Error("a does not own its browser")
@@ -161,7 +177,7 @@ func TestSessionsSideBySide(t *testing.T) {
 		t.Errorf("closing b: %v", err)
 	}
 
-	if readSession(configA) != fakeA.webSocket {
+	if recorded, _ := readSession(configA); recorded != fakeA.webSocket {
 		t.Error("a's record changed")
 	}
 }

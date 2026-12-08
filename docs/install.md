@@ -70,6 +70,7 @@ Restart the client after updating. The new binary is downloaded and checked on t
 | Option | What it does |
 |---|---|
 | `--home DIR` | Keep the profile and settings in `DIR` instead of `~/.browserfriend` |
+| `start [url...]` | Open the browser for you, such as to sign in to a site, instead of serving. It stays open when sessions end. |
 | `--config FILE` | Serve a project's tool: its name, intro, home, and the MCP servers whose tools it adds ([embedding](embedding.md)) |
 | `BF_BIN` | Run this binary instead of downloading one, such as your own build |
 | `BF_CDP_LOG=1` | Print the DevTools protocol traffic to stderr, for debugging |

@@ -137,7 +137,7 @@ func TestEnsureWithoutLaunching(t *testing.T) {
 		t.Errorf("port moved although nothing could be launched: %v", saved)
 	}
 
-	recordSession(config, fake.webSocket)
+	recordSession(config, fake.webSocket, false)
 
 	if webSocket, err := Ensure(config); err != nil || webSocket != fake.webSocket {
 		t.Errorf("Ensure: %q %v", webSocket, err)
@@ -171,7 +171,7 @@ func TestEnsureLaunches(t *testing.T) {
 		t.Fatalf("ensure: %q %v", webSocket, err)
 	}
 
-	if webSocket := readSession(config); webSocket != fake.webSocket || len(fake.paramsOf("Target.createTarget")) != 0 {
+	if webSocket, person := readSession(config); webSocket != fake.webSocket || person || len(fake.paramsOf("Target.createTarget")) != 0 {
 		t.Errorf("recorded %q", webSocket)
 	}
 
@@ -205,7 +205,7 @@ func TestEnsureRefusesBrowserOffItsPort(t *testing.T) {
 		t.Error("the browser that came up elsewhere was left running")
 	}
 
-	if webSocket := readSession(config); webSocket != "" {
+	if webSocket, _ := readSession(config); webSocket != "" {
 		t.Errorf("recorded %q", webSocket)
 	}
 

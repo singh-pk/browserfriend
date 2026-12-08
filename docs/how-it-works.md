@@ -26,7 +26,7 @@ browserfriend starts your installed Chrome (or Edge, Brave, Chromium), visible a
 - There's no "Chrome is being controlled by automated test software" bar.
 - It runs headed, not headless.
 
-It changes no fingerprint and patches nothing, so there's no inconsistency for a site to find. Sign-ins, cookies and site settings stay in the profile between sessions. The browser keeps running after a session ends, and the next session reuses it.
+It changes no fingerprint and patches nothing, so there's no inconsistency for a site to find. Sign-ins, cookies and site settings stay in the profile between sessions. When a session ends, it closes the tabs it opened. A browser that you opened (`browserfriend start`) keeps running, and so does one with a page left open for you. A browser the session started with nothing left in it closes.
 
 ## Leaving few traces in the page
 

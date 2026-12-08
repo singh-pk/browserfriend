@@ -18,10 +18,13 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata/description.golden")
 
-// What the model sees, the tool's description and every function's help, is pinned: a change to it is a
-// change to what the model reads, so it must be deliberate (go test -run Description -update).
+// What the model sees, the tool's description and every function's help, is pinned with every feature
+// on: a change to it is a change to what the model reads, so it must be deliberate (go test -run
+// Description -update).
 func TestDescription(t *testing.T) {
-	client := connect(t, newServer(t, t.TempDir()))
+	home := t.TempDir()
+	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"features": {"session": true}}`), 0o600)
+	client := connect(t, newServer(t, home))
 
 	tools, err := client.ListTools(t.Context(), nil)
 	if err != nil || len(tools.Tools) != 1 {
@@ -29,7 +32,7 @@ func TestDescription(t *testing.T) {
 	}
 
 	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{
-		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings"].map(n => bf.help(n)).join("\n\n")`,
+		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings", "park", "finish"].map(n => bf.help(n)).join("\n\n")`,
 	}})
 	if err != nil || result.IsError {
 		t.Fatalf("help: %v %v", result, err)
@@ -56,6 +59,22 @@ func TestDescription(t *testing.T) {
 
 	if got != string(want) {
 		t.Errorf("the description changed (go test -run Description -update if meant):\n%s", got)
+	}
+}
+
+// Features are off unless settings.json asks for them: their functions are not in the description.
+func TestFeaturesOff(t *testing.T) {
+	client := connect(t, newServer(t, t.TempDir()))
+
+	tools, err := client.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"park", "finish"} {
+		if strings.Contains(tools.Tools[0].Description, "\n"+name+"(") {
+			t.Errorf("%s is in the description with its feature off:\n%s", name, tools.Tools[0].Description)
+		}
 	}
 }
 

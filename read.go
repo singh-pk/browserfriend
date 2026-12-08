@@ -12,8 +12,6 @@ import (
 
 // addReads adds the functions that read: the tabs, a page's text and controls, its DOM, and the browser.
 func (s *Session) addReads(tool *mcptool.Tool) {
-	none := mcptool.Object{"type": "object", "properties": mcptool.Object{}}
-
 	mcptool.Add(tool, mcptool.Func{
 		Name: "tabs", Summary: "the open tabs",
 		Description: "The tabs this session opened: [{tab, url, title}].", Schema: none,

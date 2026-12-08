@@ -92,10 +92,12 @@ func connect(t *testing.T, server *Session) *mcp.ClientSession {
 type session struct {
 	t      *testing.T
 	client *mcp.ClientSession
+	server *Session
 }
 
-// start starts a session and a site: / is the shop, /next a second page.
-func start(t *testing.T) (*session, string) {
+// start starts a session, with the features named turned on, and a site: / is the shop, /next a
+// second page.
+func start(t *testing.T, features ...string) (*session, string) {
 	t.Helper()
 	browsertest.Require(t)
 
@@ -119,7 +121,12 @@ func start(t *testing.T) (*session, string) {
 
 	home := t.TempDir()
 
-	settings, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": browsertest.FakeBrowser(t)}, "timing": map[string]any{"pace": 0}})
+	turnedOn := map[string]bool{}
+	for _, feature := range features {
+		turnedOn[feature] = true
+	}
+
+	settings, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": browsertest.FakeBrowser(t)}, "timing": map[string]any{"pace": 0}, "features": turnedOn})
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +141,7 @@ func start(t *testing.T) (*session, string) {
 		}
 	})
 
-	return &session{t, client}, site.URL
+	return &session{t, client, server}, site.URL
 }
 
 // call calls a tool and returns its text; wantErr says whether it should fail.
