@@ -1,0 +1,21 @@
+/* The home page's drawings: the mascot winks wherever it appears, and bobs where a rule asks. */
+@keyframes bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+.eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wink 5s ease-in-out infinite;
+}
+@keyframes wink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}

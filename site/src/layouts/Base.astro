@@ -9,7 +9,11 @@
 //   current      the nav section to mark ("docs")
 //   serif, mono  preload the serif (for headlines) or the code font, when the page shows them at once
 import { Font } from "astro:assets";
+import "../styles/tokens.css";
 import "../styles/base.css";
+import "../styles/motion.css";
+import "../styles/buttons.css";
+import "../styles/code.css";
 import Nav from "../components/Nav.astro";
 import Footer from "../components/Footer.astro";
 import Search from "../components/Search.astro";
@@ -24,62 +28,90 @@ import { MAKER, X_CREATOR, X_SITE, card, cardFile, meta, x } from "../lib/seo.mj
 const { path = null, ld, current, serif = false, mono = false } = Astro.props;
 const { title, description } = path ? meta(path) : { title: Astro.props.title, description: null };
 const url = path && SITE + path;
-const image = path && SITE + cardFile(path), alt = path && card(path).alt;
+const image = path && SITE + cardFile(path),
+  alt = path && card(path).alt;
 // One graph: the site, this page, its maker, and what the page adds (the app on the home page, an article in the docs).
-const graph = path && { "@context": "https://schema.org", "@graph": [
-  { "@type": "WebSite", "@id": `${SITE}/#website`, url: `${SITE}/`, name: "browserfriend", inLanguage: "en-US", publisher: { "@id": MAKER["@id"] } },
-  { "@type": "WebPage", "@id": url, url, name: title, description, inLanguage: "en-US", isPartOf: { "@id": `${SITE}/#website` },
-    primaryImageOfPage: { "@type": "ImageObject", url: image, width: 1200, height: 630 } },
-  { ...MAKER, sameAs: [x(X_CREATOR), "https://github.com/singh-pk"] },
-  ...[ld ?? []].flat().map(({ "@context": _, ...item }) => item),
-] };
+const graph = path && {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE}/#website`,
+      url: `${SITE}/`,
+      name: "browserfriend",
+      inLanguage: "en-US",
+      publisher: { "@id": MAKER["@id"] },
+    },
+    {
+      "@type": "WebPage",
+      "@id": url,
+      url,
+      name: title,
+      description,
+      inLanguage: "en-US",
+      isPartOf: { "@id": `${SITE}/#website` },
+      primaryImageOfPage: { "@type": "ImageObject", url: image, width: 1200, height: 630 },
+    },
+    { ...MAKER, sameAs: [x(X_CREATOR), "https://github.com/singh-pk"] },
+    ...[ld ?? []].flat().map(({ "@context": _, ...item }) => item),
+  ],
+};
 ---
+
 <!doctype html>
 <html lang="en-US">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>{title}</title>
-{description && <meta name="description" content={description}>}
-<meta name="theme-color" content="#fffcf7">
-<meta name="color-scheme" content="light">
-<Font cssVariable="--font-geist" preload />
-<Font cssVariable="--font-serif" preload={serif} />
-<Font cssVariable="--font-mono" preload={mono} />
-<link rel="icon" href={favicon} type="image/svg+xml">
-<link rel="icon" href={icon32} sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href={touch}>
-<link rel="manifest" href="/manifest.webmanifest">
-{path ? <>
-<link rel="canonical" href={url}>
-<link rel="alternate" type="text/markdown" href={mdPath(path)} title="This page in Markdown">
-<meta property="og:type" content={path === "/" ? "website" : "article"}>
-<meta property="og:url" content={url}>
-<meta property="og:site_name" content="browserfriend">
-<meta property="og:locale" content="en_US">
-<meta property="og:title" content={title}>
-<meta property="og:description" content={description}>
-<meta property="og:image" content={image}>
-<meta property="og:image:type" content="image/png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content={alt}>
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image:alt" content={alt}>
-{X_SITE && <meta name="twitter:site" content={`@${X_SITE}`}>}
-<meta name="twitter:creator" content={`@${X_CREATOR}`}>
-<script type="application/ld+json" set:html={JSON.stringify(graph)} />
-</> : <meta name="robots" content="noindex">}
-<slot name="head" />
-<Prerender />
-<Analytics />
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<Nav current={current} />
-<slot />
-<Footer />
-<Search />
-<script>import "../scripts/site.js";</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <meta name="theme-color" content="#fffcf7" />
+    <meta name="color-scheme" content="light" />
+    <Font cssVariable="--font-geist" preload />
+    <Font cssVariable="--font-serif" preload={serif} />
+    <Font cssVariable="--font-mono" preload={mono} />
+    <link rel="icon" href={favicon} type="image/svg+xml" />
+    <link rel="icon" href={icon32} sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href={touch} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    {path ? (
+      <>
+        <link rel="canonical" href={url} />
+        <link rel="alternate" type="text/markdown" href={mdPath(path)} title="This page in Markdown" />
+        <meta property="og:type" content={path === "/" ? "website" : "article"} />
+        <meta property="og:url" content={url} />
+        <meta property="og:site_name" content="browserfriend" />
+        <meta property="og:locale" content="en_US" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content={image} />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={alt} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image:alt" content={alt} />
+        {X_SITE && <meta name="twitter:site" content={`@${X_SITE}`} />}
+        <meta name="twitter:creator" content={`@${X_CREATOR}`} />
+        <script type="application/ld+json" set:html={JSON.stringify(graph)} />
+      </>
+    ) : (
+      <meta name="robots" content="noindex" />
+    )}
+    <slot name="head" />
+    <Prerender />
+    <Analytics />
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      Skip to content
+    </a>
+    <Nav current={current} />
+    <slot />
+    <Footer />
+    <Search />
+    <script>
+      import "../scripts/site.js";
+    </script>
+  </body>
 </html>

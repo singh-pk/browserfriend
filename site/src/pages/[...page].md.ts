@@ -3,7 +3,9 @@
 import { absoluteMarkdown, pages, read } from "../lib/repo.mjs";
 
 export function getStaticPaths() {
-  return [{ params: { page: "index" }, props: { path: "README.md" } },
-    ...pages().map(p => ({ params: { page: p.url.slice(1) }, props: { path: p.path } }))];
+  return [
+    { params: { page: "index" }, props: { path: "README.md" } },
+    ...pages().map((p) => ({ params: { page: p.url.slice(1) }, props: { path: p.path } })),
+  ];
 }
 export const GET = ({ props }) => new Response(absoluteMarkdown(read(props.path), props.path));

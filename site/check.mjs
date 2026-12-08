@@ -3,21 +3,21 @@
 //
 //   npm run check
 //
-//   1. Boundaries: the npm package and the Go module leave the website out, and the plugin's icon is the
-//      brand's (the plugin installs by cloning the repository, so the site must stay small sources).
-//   2. Brand: the header logo (src/components/Logo.astro) draws assets/brand/logo.svg.
-//   3. Every page, in Chrome at 320 and 1280 px wide, served with the site's own _headers (so the Content
+//   1. Boundaries: the npm package and the Go module leave the website out, the plugin's icon is the
+//      brand's (the plugin installs by cloning the repository, so the site must stay small sources), and
+//      colours are written only in src/styles/tokens.css.
+//   2. Every page, in Chrome at 320 and 1280 px wide, served with the site's own _headers (so the Content
 //      Security Policy applies): no console errors or failed requests, nothing wider than the screen, and
 //      no accessibility violations (axe-core).
-//   4. Every link inside the site resolves, #anchors included; llms.txt and the Markdown pages too.
-//   5. Search and answer engines: the SEO, GEO and AEO audit (seo-audit.mjs), scored per group.
-//   6. Search finds the docs.
-//   7. Size: what each page needs before it shows, compressed, stays within its budget.
+//   3. Every link inside the site resolves, #anchors included; llms.txt and the Markdown pages too.
+//   4. Search and answer engines: the SEO, GEO and AEO audit (seo-audit.mjs), scored per group.
+//   5. Search finds the docs.
+//   6. Size: what each page needs before it shows, compressed, stays within its budget.
 //
 // Needs Chrome (or set CHROME=/path/to/chrome). Exits 1 on any failure.
 import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -30,33 +30,80 @@ const OUT = join(ROOT, "_site");
 const BUDGET = { "/": 90, other: 60 }; // KB, gzip: the HTML with its CSS, the script and the preloaded fonts
 const fails = [];
 const fail = (where, msg) => fails.push(`${where}: ${msg}`);
-const read = f => readFileSync(join(OUT, f), "utf8");
-if (!existsSync(join(OUT, "index.html"))) { console.error("No _site/: run npm run build first."); process.exit(2); }
+const read = (f) => readFileSync(join(OUT, f), "utf8");
+if (!existsSync(join(OUT, "index.html"))) {
+  console.error("No _site/: run npm run build first.");
+  process.exit(2);
+}
 
 /* ---------- 1. Boundaries ---------- */
 
-const packed = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }))[0].files.map(f => f.path);
+const packed = JSON.parse(
+  execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }),
+)[0].files.map((f) => f.path);
 for (const f of packed) if (/^(site|_site|assets)\//.test(f)) fail("npm package", `includes ${f}`);
-if (!readFileSync(join(ROOT, "site/go.mod"), "utf8").includes("module ")) fail("site/go.mod", "missing: the Go module would include the website");
-if (!readFileSync(join(ROOT, "plugin/assets/icon.png")).equals(readFileSync(join(ROOT, "assets/brand/icon-512.png")))) fail("plugin/assets/icon.png", "differs from assets/brand/icon-512.png (node assets/brand/render.mjs)");
+if (!readFileSync(join(ROOT, "site/go.mod"), "utf8").includes("module "))
+  fail("site/go.mod", "missing: the Go module would include the website");
+if (
+  !readFileSync(join(ROOT, "plugin/assets/icon.png")).equals(
+    readFileSync(join(ROOT, "assets/brand/icon-512.png")),
+  )
+)
+  fail("plugin/assets/icon.png", "differs from assets/brand/icon-512.png (node assets/brand/render.mjs)");
 
-/* ---------- 2. Brand ---------- */
+// Colours are written once, in src/styles/tokens.css; every other stylesheet uses var(--…).
+for (const file of readdirSync("src/styles", { recursive: true }).filter((name) => name.endsWith(".css"))) {
+  if (file === "tokens.css") continue;
 
-const shapes = svg => svg.match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1].trim();
-const logo = shapes(readFileSync(join(ROOT, "assets/brand/logo.svg"), "utf8"));
-const header = shapes(readFileSync("src/components/Logo.astro", "utf8")).replaceAll("var(--accent)", "#2b59ff").replaceAll("var(--edge)", "#0d1230");
-if (logo !== header) fail("Logo.astro", "doesn't draw assets/brand/logo.svg");
+  const raw = readFileSync(join("src/styles", file), "utf8").match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\((?!var\()/i);
+
+  if (raw) fail(`src/styles/${file}`, `writes the colour ${raw[0]}; use a token from tokens.css`);
+}
 
 /* ---------- A static server, as Cloudflare Pages serves _site/ ---------- */
 
 // _headers: each block is a path pattern and its headers.
-const rules = read("_headers").split(/\n(?=\S)/).filter(b => !b.startsWith("#") && b.trim()).map(b => {
-  const [pattern, ...lines] = b.trim().split("\n");
-  const re = new RegExp("^" + pattern.trim().replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
-  return [re, lines.map(l => l.trim().split(/:\s(.*)/s).slice(0, 2))];
-});
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2",
-  ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".css": "text/css", ".wasm": "application/wasm", ".pf_meta": "application/octet-stream" };
+const rules = read("_headers")
+  .split(/\n(?=\S)/)
+  .filter((b) => !b.startsWith("#") && b.trim())
+  .map((b) => {
+    const [pattern, ...lines] = b.trim().split("\n");
+    const re = new RegExp(
+      "^" +
+        pattern
+          .trim()
+          .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+          .replace(/\*/g, ".*") +
+        "$",
+    );
+    return [
+      re,
+      lines.map((l) =>
+        l
+          .trim()
+          .split(/:\s(.*)/s)
+          .slice(0, 2),
+      ),
+    ];
+  });
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".md": "text/markdown; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml",
+  ".css": "text/css",
+  ".wasm": "application/wasm",
+  ".pf_meta": "application/octet-stream",
+};
 function file(path) {
   let p = normalize(decodeURIComponent(path));
   if (p.endsWith("/")) p += "index.html";
@@ -68,34 +115,55 @@ const server = createServer((req, res) => {
   const path = new URL(req.url, "http://x").pathname;
   const f = file(path);
   const headers = { "content-type": TYPES[extname(f || ".html")] || "application/octet-stream" };
-  for (const [re, lines] of rules) if (re.test(path)) for (const [k, v] of lines) if (k !== "Link") headers[k] = v;
+  for (const [re, lines] of rules)
+    if (re.test(path)) for (const [k, v] of lines) if (k !== "Link") headers[k] = v;
   res.writeHead(f ? 200 : 404, headers).end(readFileSync(f || join(OUT, "404.html")));
 });
-await new Promise(r => server.listen(0, "127.0.0.1", r));
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
 /* ---------- Chrome over the DevTools protocol ---------- */
 
 const profile = mkdtempSync(join(tmpdir(), "bf-site-check-"));
-const browser = spawn(findChrome(), ["--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const browser = spawn(
+  findChrome(),
+  [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-first-run",
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profile}`,
+    "about:blank",
+  ],
+  { stdio: ["ignore", "ignore", "pipe"] },
+);
 const wsURL = await new Promise((ok, no) => {
   let buf = "";
-  browser.stderr.on("data", d => { buf += d; const m = buf.match(/ws:\/\/\S+/); if (m) ok(m[0]); });
+  browser.stderr.on("data", (d) => {
+    buf += d;
+    const m = buf.match(/ws:\/\/\S+/);
+    if (m) ok(m[0]);
+  });
   setTimeout(() => no(new Error("Chrome did not start")), 15000);
 });
 const ws = new WebSocket(wsURL);
-await new Promise(r => ws.onopen = r);
+await new Promise((r) => (ws.onopen = r));
 let seq = 0;
-const pending = new Map(), listeners = new Set();
-ws.onmessage = e => {
+const pending = new Map(),
+  listeners = new Set();
+ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } else if (m.method) for (const f of listeners) f(m);
+  if (m.id && pending.has(m.id)) {
+    pending.get(m.id)(m);
+    pending.delete(m.id);
+  } else if (m.method) for (const f of listeners) f(m);
 };
-const send = (method, params = {}, sessionId) => new Promise((ok, no) => {
-  const id = ++seq;
-  pending.set(id, m => m.error ? no(new Error(`${method}: ${m.error.message}`)) : ok(m.result));
-  ws.send(JSON.stringify({ id, method, params, sessionId }));
-});
+const send = (method, params = {}, sessionId) =>
+  new Promise((ok, no) => {
+    const id = ++seq;
+    pending.set(id, (m) => (m.error ? no(new Error(`${method}: ${m.error.message}`)) : ok(m.result)));
+    ws.send(JSON.stringify({ id, method, params, sessionId }));
+  });
 
 // Opens a page; returns run(fn, ...args) to evaluate in it, the errors seen, and close().
 async function open(path, width) {
@@ -103,34 +171,64 @@ async function open(path, width) {
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   const s = (m, p) => send(m, p, sessionId);
   const errors = [];
-  const listen = m => {
+  const listen = (m) => {
     if (m.sessionId !== sessionId) return;
     const p = m.params;
-    if (m.method === "Runtime.exceptionThrown") errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
-    if (m.method === "Runtime.consoleAPICalled" && p.type === "error") errors.push(p.args.map(a => a.value ?? a.description).join(" "));
-    if (m.method === "Log.entryAdded" && p.entry.level === "error") errors.push(`${p.entry.text} ${p.entry.url || ""}`.trim());
-    if (m.method === "Network.responseReceived" && p.response.status >= 400 && !(path === "/404" && p.type === "Document")) errors.push(`HTTP ${p.response.status} ${p.response.url}`);
+    if (m.method === "Runtime.exceptionThrown")
+      errors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
+    if (m.method === "Runtime.consoleAPICalled" && p.type === "error")
+      errors.push(p.args.map((a) => a.value ?? a.description).join(" "));
+    if (m.method === "Log.entryAdded" && p.entry.level === "error")
+      errors.push(`${p.entry.text} ${p.entry.url || ""}`.trim());
+    if (
+      m.method === "Network.responseReceived" &&
+      p.response.status >= 400 &&
+      !(path === "/404" && p.type === "Document")
+    )
+      errors.push(`HTTP ${p.response.status} ${p.response.url}`);
   };
   listeners.add(listen);
   await Promise.all([s("Runtime.enable"), s("Page.enable"), s("Log.enable"), s("Network.enable")]);
-  await s("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
+  await s("Emulation.setDeviceMetricsOverride", {
+    width,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: width < 600,
+  });
   // Reduced motion: axe then sees every element settled, not mid-fade.
   await s("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  const loaded = new Promise(r => listeners.add(m => m.sessionId === sessionId && m.method === "Page.loadEventFired" && r()));
+  const loaded = new Promise((r) =>
+    listeners.add((m) => m.sessionId === sessionId && m.method === "Page.loadEventFired" && r()),
+  );
   await s("Page.navigate", { url: ORIGIN + path });
   await loaded;
-  await new Promise(r => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 300));
   const run = async (fn, ...args) => {
-    const r = await s("Runtime.evaluate", { expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(`${path}: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
+    const r = await s("Runtime.evaluate", {
+      expression: `(${fn})(...${JSON.stringify(args)})`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (r.exceptionDetails)
+      throw new Error(`${path}: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
     return r.result.value;
   };
-  return { run, s, errors, close: () => { listeners.delete(listen); return send("Target.closeTarget", { targetId }); } };
+  return {
+    run,
+    s,
+    errors,
+    close: () => {
+      listeners.delete(listen);
+      return send("Target.closeTarget", { targetId });
+    },
+  };
 }
 
 /* ---------- 3–5. Every page ---------- */
 
-const sitemap = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].slice(SITE.length) || "/");
+const sitemap = [...read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+  (m) => m[1].slice(SITE.length) || "/",
+);
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const links = new Map(); // link -> the page it was found on
 const ids = new Map(); // page -> its ids
@@ -139,13 +237,28 @@ for (const path of [...sitemap, "/404"]) {
   for (const width of [320, 1280]) {
     const page = await open(path, width);
     const where = `${path} at ${width}px`;
-    const wide = await page.run(() => [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest("pre, .table, .search")).slice(0, 3).map(e => e.outerHTML.slice(0, 80)));
-    if (await page.run(() => document.documentElement.scrollWidth > innerWidth)) fail(where, `wider than the screen: ${wide.join(" | ")}`);
+    const wide = await page.run(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest("pre, .table, .search"))
+        .slice(0, 3)
+        .map((e) => e.outerHTML.slice(0, 80)),
+    );
+    if (await page.run(() => document.documentElement.scrollWidth > innerWidth))
+      fail(where, `wider than the screen: ${wide.join(" | ")}`);
     if (width === 1280) {
-      await page.run(src => { (0, eval)(src); }, AXE);
-      const violations = await page.run(async () => (await axe.run(document, { resultTypes: ["violations"] })).violations.map(v => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`));
+      await page.run((src) => {
+        (0, eval)(src);
+      }, AXE);
+      const violations = await page.run(async () =>
+        (await axe.run(document, { resultTypes: ["violations"] })).violations.map(
+          (v) => `${v.id} (${v.nodes.length}): ${v.nodes[0].target}`,
+        ),
+      );
       for (const v of violations) fail(where, `accessibility: ${v}`);
-      const found = await page.run(() => ({ ids: [...document.querySelectorAll("[id]")].map(e => e.id), links: [...document.querySelectorAll("a[href]")].map(a => a.getAttribute("href")) }));
+      const found = await page.run(() => ({
+        ids: [...document.querySelectorAll("[id]")].map((e) => e.id),
+        links: [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")),
+      }));
       ids.set(path, new Set(found.ids));
       for (const l of found.links) if (!links.has(l)) links.set(l, path);
     }
@@ -155,13 +268,22 @@ for (const path of [...sitemap, "/404"]) {
 }
 
 // 4. Links inside the site, and the links in the files agents read.
-for (const f of ["llms.txt", "llms-full.txt", "index.md", ...sitemap.filter(p => p !== "/").map(p => p.slice(1) + ".md")])
-  for (const [, url] of read(f).matchAll(/\]\((https:\/\/browserfriend\.pages\.dev[^)\s]*)\)/g)) if (!links.has(url)) links.set(url, "/" + f);
+for (const f of [
+  "llms.txt",
+  "llms-full.txt",
+  "index.md",
+  ...sitemap.filter((p) => p !== "/").map((p) => p.slice(1) + ".md"),
+])
+  for (const [, url] of read(f).matchAll(/\]\((https:\/\/browserfriend\.pages\.dev[^)\s]*)\)/g))
+    if (!links.has(url)) links.set(url, "/" + f);
 for (const [href, from] of links) {
   const url = new URL(href, ORIGIN + from);
   if (href.startsWith(SITE)) url.href = ORIGIN + href.slice(SITE.length);
   if (url.origin !== ORIGIN) continue;
-  if (!file(url.pathname)) { fail(from, `broken link: ${href}`); continue; }
+  if (!file(url.pathname)) {
+    fail(from, `broken link: ${href}`);
+    continue;
+  }
   const id = decodeURIComponent(url.hash.slice(1));
   const target = url.pathname === "/" ? "/" : url.pathname;
   if (id && !ids.get(target)?.has(id)) fail(from, `no #${id} on ${target}`);
@@ -178,12 +300,12 @@ console.log(`search and answer engines: ${report(scored)}`);
   const page = await open("/docs", 1280);
   const hits = await page.run(async () => {
     document.querySelector("[data-search]").click();
-    await new Promise(r => setTimeout(r, 800));
+    await new Promise((r) => setTimeout(r, 800));
     const input = document.querySelector("#search input");
     input.value = "captcha";
     input.dispatchEvent(new Event("input"));
-    await new Promise(r => setTimeout(r, 1500));
-    return [...document.querySelectorAll("#search li a")].map(a => a.getAttribute("href"));
+    await new Promise((r) => setTimeout(r, 1500));
+    return [...document.querySelectorAll("#search li a")].map((a) => a.getAttribute("href"));
   });
   if (!hits.length) fail("search", 'finds nothing for "captcha"');
   for (const h of hits) if (!file(new URL(h, ORIGIN).pathname)) fail("search", `result links nowhere: ${h}`);
@@ -193,11 +315,15 @@ console.log(`search and answer engines: ${report(scored)}`);
 
 /* ---------- 7. Size ---------- */
 
-const script = [...read("index.html").matchAll(/<script type="module" src="([^"]+)"/g)].map(m => m[1]);
+const script = [...read("index.html").matchAll(/<script type="module" src="([^"]+)"/g)].map((m) => m[1]);
 for (const path of sitemap) {
   const html = read(path === "/" ? "index.html" : path.slice(1) + ".html");
-  const files = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font"/g)].map(m => m[1]).concat(script);
-  const kb = (gzipSync(html).length + files.reduce((n, f) => n + gzipSync(readFileSync(join(OUT, f))).length, 0)) / 1024;
+  const files = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font"/g)]
+    .map((m) => m[1])
+    .concat(script);
+  const kb =
+    (gzipSync(html).length + files.reduce((n, f) => n + gzipSync(readFileSync(join(OUT, f))).length, 0)) /
+    1024;
   const budget = BUDGET[path] ?? BUDGET.other;
   if (kb > budget) fail(path, `${kb.toFixed(1)} KB before it shows, over its ${budget} KB budget`);
   if (path === "/" || path === "/docs/usage") console.log(`${path}: ${kb.toFixed(1)} KB of ${budget} KB`);
@@ -205,11 +331,13 @@ for (const path of sitemap) {
 
 ws.close();
 browser.kill();
-await new Promise(r => browser.once("exit", r));
+await new Promise((r) => browser.once("exit", r));
 server.close();
 rmSync(profile, { recursive: true, force: true });
 if (fails.length) {
-  console.error(`${fails.length} problem${fails.length > 1 ? "s" : ""}:\n` + fails.map(f => "  " + f).join("\n"));
+  console.error(
+    `${fails.length} problem${fails.length > 1 ? "s" : ""}:\n` + fails.map((f) => "  " + f).join("\n"),
+  );
   process.exit(1);
 }
 console.log(`site checked: ${sitemap.length} pages, ${links.size} links`);

@@ -1,0 +1,42 @@
+/* Code blocks, on the home page and in the docs: Shiki colours them at build; site.js adds a copy button,
+   always shown. */
+pre {
+  position: relative;
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: var(--r-box);
+  background: var(--surface) !important;
+  box-shadow: inset 0 0 0 1px var(--line2);
+  font-size: 0.8438rem;
+  line-height: 1.7;
+  overflow-x: auto;
+  tab-size: 2;
+}
+pre code {
+  font-size: inherit;
+}
+.copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font: 500 0.75rem var(--text);
+  color: var(--ink2);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  transition:
+    color var(--t2),
+    box-shadow var(--t2);
+}
+.copy:hover {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink3);
+}
+.copy.done {
+  color: var(--accent-2);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}

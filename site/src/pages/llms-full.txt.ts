@@ -2,6 +2,12 @@
 import { SITE, absoluteMarkdown, mdPath, pages, read } from "../lib/repo.mjs";
 
 export function GET() {
-  const all = [["README.md", "/"], ...pages().map(p => [p.path, p.url])];
-  return new Response(all.map(([path, url]) => `<!-- ${SITE}${mdPath(url)} -->\n\n${absoluteMarkdown(read(path), path).trim()}\n`).join("\n\n"));
+  const all = [["README.md", "/"], ...pages().map((p) => [p.path, p.url])];
+  return new Response(
+    all
+      .map(
+        ([path, url]) => `<!-- ${SITE}${mdPath(url)} -->\n\n${absoluteMarkdown(read(path), path).trim()}\n`,
+      )
+      .join("\n\n"),
+  );
 }

@@ -1,0 +1,77 @@
+/* The design tokens: every colour, radius, font, duration and size the site uses, written once.
+   See DESIGN.md. One ink for text and outlines; cobalt is the agent acting; berry only when the person is
+   needed. src/lib/tokens.mjs reads this file for the places CSS can't reach (link-preview cards, the code
+   theme, the manifest), and Stylelint allows colour values nowhere else.
+
+   The scale, used everywhere:
+     radius   24 drawings · 18 cards · 12 code, tables, callouts, inputs · 999 pills and buttons
+     padding  24 cards (18 on phones) · 16 small boxes
+     lines    1px var(--line2) around cards · 1.5px var(--edge) around drawings and buttons
+     motion   --t1 press · --t2 hover · --t3 reveal, all on --ease */
+:root {
+  /* Paper and ink. */
+  --bg: #fffcf7;
+  --surface: #fff;
+  --white: #fff; /* words and marks on cobalt, ink or berry */
+  --well: #f7f4ed;
+  --ink: #0d1230;
+  --ink2: #464b63;
+  --ink3: #63687f;
+  --tint: 13 18 48;
+  --line: rgb(var(--tint) / 10%);
+  --line2: rgb(var(--tint) / 17%);
+  --edge: #0d1230;
+
+  /* Cobalt: the agent acting. */
+  --accent: #2b59ff;
+  --accent-hover: #3d67ff;
+  --accent-2: #1d3fd6;
+  --accent-soft: #e8edff;
+
+  /* Berry: the person is needed. */
+  --you: #c2416b;
+  --you-ink: #9a2a52;
+  --you-soft: #f8e9ee;
+  --blush: #f6c7d6;
+
+  /* The drawings' wash and sunlight. */
+  --scene: #e2e9ff;
+  --sun: #ffe3a8;
+  --oak: #e6c79a; /* the shelf in the hero's checkout */
+
+  /* The other servers' bars in the token chart. */
+  --meter: #c9cee3;
+  --meter-you: #f3c9d6;
+
+  /* Shape, type and motion. */
+  --r-art: 24px;
+  --r-card: 18px;
+  --r-box: 12px;
+  --text: var(--font-geist);
+  --mono: var(--font-mono);
+  --serif: var(--font-serif);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --t1: 120ms;
+  --t2: 200ms;
+  --t3: 600ms;
+
+  /* Layout: the nav's height, every nav control's height, and the page's side margin (1180px with 20px
+     sides, 32px from 700px up, as on Interview Magnet). */
+  --nav: 72px;
+  --ctl: 40px;
+  --gutter: 20px;
+}
+
+@media (min-width: 43.75em) {
+  :root {
+    --gutter: 32px;
+  }
+}
+
+/* Phones: a lighter bar, like Interview Magnet's: the name, search and Install, all 34px. */
+@media (max-width: 32.5em) {
+  :root {
+    --nav: 56px;
+    --ctl: 34px;
+  }
+}

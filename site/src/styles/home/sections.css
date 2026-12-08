@@ -1,0 +1,116 @@
+/* The home page's shared parts: sections, their heads, cards, the three-column grid, and the phone scale.
+   Section heads are centred over a 1180px column; every box is a .card (white, hairline,
+   18px corners, 24px in); drawings sit on the flat cobalt wash with an ink edge. */
+
+.head a,
+.more a {
+  color: var(--accent-2);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--t2);
+}
+.head a:hover,
+.more a:hover {
+  text-decoration-color: currentColor;
+}
+
+.band {
+  padding-top: clamp(88px, 11vw, 144px);
+}
+.head {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 44rem;
+  margin: 0 auto clamp(36px, 5vw, 56px);
+  text-align: center;
+}
+.head h2 {
+  font-size: clamp(2.125rem, 1.4rem + 2.6vw, 3.375rem);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+.head p {
+  font-size: 1.125rem;
+  color: var(--ink2);
+  text-wrap: balance;
+}
+.head a.go::after,
+.more a::after {
+  content: " →";
+}
+.more {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 0.9375rem;
+}
+.card {
+  margin: 0;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line2);
+}
+.grid3 {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 70em) {
+  .grid3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40em) {
+  .grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Phones, up to 520px wide: the same scale and spacing as Interview Magnet's phone layout.
+   Type: body 15, lede 15.5, card titles 17.5, section titles 28, headline 36.
+   Space: 20px page gutter, 18px inside every card, 14px between cards, 56px between sections. */
+@media (max-width: 32.5em) {
+  body {
+    font-size: 0.9375rem;
+  }
+  .btn:not(.sm) {
+    min-height: 42px;
+    gap: 8px;
+    padding: 0 16px;
+    border-radius: 11px;
+    font-size: 0.9062rem;
+    box-shadow: 3px 3px 0 var(--edge);
+  }
+  .btn:not(.sm) .arr {
+    width: 20px;
+    height: 20px;
+    font-size: 0.75rem;
+  }
+
+  .band {
+    padding-top: 56px;
+  }
+  .head {
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+  .head h2 {
+    font-size: 1.75rem;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+  }
+  .head p {
+    font-size: 0.9688rem;
+  }
+  .more {
+    margin-top: 16px;
+    font-size: 0.875rem;
+  }
+  .grid3 {
+    gap: 14px;
+  }
+}

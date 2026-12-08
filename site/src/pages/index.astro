@@ -4,198 +4,464 @@
 // closing line are written here. index.md, the page for agents, is README.md itself.
 import { MAKER, PROFILES, cardFile } from "../lib/seo.mjs";
 import Base from "../layouts/Base.astro";
-import "../styles/home.css";
+import "../styles/home/sections.css";
+import "../styles/home/art.css";
+import "../styles/home/hero.css";
+import "../styles/home/install.css";
+import "../styles/home/why.css";
+import "../styles/home/story.css";
+import "../styles/home/compare.css";
+import "../styles/home/bot-detection.css";
+import "../styles/home/uses.css";
+import "../styles/home/close.css";
 import HeroRun from "../components/HeroRun.astro";
 import pip from "../art/pip.svg?raw";
 import { REPO, SITE } from "../lib/repo.mjs";
-import { clients, compare, compareIntro, detect, firstAsk, humans, inline, lastRun, needs, release, tagline, tokens, useCases, why } from "../lib/landing.mjs";
+import {
+  clients,
+  compare,
+  compareIntro,
+  detect,
+  firstAsk,
+  humans,
+  inline,
+  lastRun,
+  needs,
+  release,
+  tagline,
+  tokens,
+  useCases,
+  why,
+} from "../lib/landing.mjs";
 
 const story = import.meta.glob("../art/story-*.svg", { query: "?raw", import: "default", eager: true });
 const fewer = (tokens[1].k / tokens[0].k).toFixed(1);
 // The biggest saving, against Chrome DevTools MCP, as the README states it (worked out there from unrounded results).
-const fewerMost = tagline[0].match(/([\d.]+)× fewer than (Chrome DevTools MCP)/) ?? (() => { throw new Error("README.md: tagline has no '× fewer than Chrome DevTools MCP'"); })();
+const fewerMost =
+  tagline[0].match(/([\d.]+)× fewer than (Chrome DevTools MCP)/) ??
+  (() => {
+    throw new Error("README.md: tagline has no '× fewer than Chrome DevTools MCP'");
+  })();
 const STORY = [
   ["Your agent asks", "You ask Claude Code, Codex or Cursor for something. Your agent hands the job to bf."],
-  ["Opens its own browser", "A separate Chrome profile, apart from yours. Sign in once and it stays signed in."],
-  ["Reads it like a person", "It reads what the page shows. Text aimed at AI agents is cut before your agent sees it."],
-  ["Clicks and types like a person", "Real mouse moves on a curved path, key-by-key typing, human pauses in between."],
-  ["Passes the bot check, stops for you", "Sites see a normal person. If one asks for a captcha, bf stops and raises a flag for you."],
-  ["Brings back only what you asked", `One small result instead of the whole page: ${fewerMost[1]}× fewer tokens than ${fewerMost[2]}.`],
+  [
+    "Opens its own browser",
+    "A separate Chrome profile, apart from yours. Sign in once and it stays signed in.",
+  ],
+  [
+    "Reads it like a person",
+    "It reads what the page shows. Text aimed at AI agents is cut before your agent sees it.",
+  ],
+  [
+    "Clicks and types like a person",
+    "Real mouse moves on a curved path, key-by-key typing, human pauses in between.",
+  ],
+  [
+    "Passes the bot check, stops for you",
+    "Sites see a normal person. If one asks for a captcha, bf stops and raises a flag for you.",
+  ],
+  [
+    "Brings back only what you asked",
+    `One small result instead of the whole page: ${fewerMost[1]}× fewer tokens than ${fewerMost[2]}.`,
+  ],
 ];
-const max = Math.max(...tokens.map(t => t.k));
+const max = Math.max(...tokens.map((t) => t.k));
 // A small drawing beside each "Why" point, chosen by its title; a new point gets the plain dot until it has one.
 const ICONS = {
   "Acts like a person": '<path d="M6 3.5l4.6 14.2 2.1-5.9 5.8-2.1z"/><path d="M13.5 13.5l5 5"/>',
-  "Hard to tell from a person": '<path d="M5 11a7 7 0 0 1 12.2-4.7"/><path d="M19 11v1.5"/><path d="M8.6 20.2c.9-2.1 1.4-4.5 1.4-7.2a2 2 0 0 1 4 0c0 3-.4 5.6-1.3 7.8"/><path d="M16.6 18.6c.3-1.7.4-3.6.4-5.6"/><path d="M5.2 16.8c.5-1.1.8-2.4.8-3.8"/>',
+  "Hard to tell from a person":
+    '<path d="M5 11a7 7 0 0 1 12.2-4.7"/><path d="M19 11v1.5"/><path d="M8.6 20.2c.9-2.1 1.4-4.5 1.4-7.2a2 2 0 0 1 4 0c0 3-.4 5.6-1.3 7.8"/><path d="M16.6 18.6c.3-1.7.4-3.6.4-5.6"/><path d="M5.2 16.8c.5-1.1.8-2.4.8-3.8"/>',
   "Fewer tokens": '<path d="M4 6h16M4 10.5h11M4 15h6.5M4 19.5h3"/>',
-  "Its own browser": '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/><path d="M6 6.8h.01M8.5 6.8h.01"/>',
-  "Blocks prompt injection": '<circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8 19.5 19M8.2 16 19.5 5"/>',
+  "Its own browser":
+    '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/><path d="M6 6.8h.01M8.5 6.8h.01"/>',
+  "Blocks prompt injection":
+    '<circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8 19.5 19M8.2 16 19.5 5"/>',
   "Build on it": '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/><path d="M13.5 5l-3 14"/>',
-  "Sandboxed programs": '<path d="M12 3.2l7.8 4.4v8.8L12 20.8l-7.8-4.4V7.6z"/><path d="M4.4 7.7 12 12l7.6-4.3M12 12v8.6"/>',
+  "Sandboxed programs":
+    '<path d="M12 3.2l7.8 4.4v8.8L12 20.8l-7.8-4.4V7.6z"/><path d="M4.4 7.7 12 12l7.6-4.3M12 12v8.6"/>',
 };
-const icon = title => ICONS[title] ?? '<circle cx="12" cy="12" r="3"/>';
+const icon = (title) => ICONS[title] ?? '<circle cx="12" cy="12" r="3"/>';
 // The install commands, coloured by role: the command, its flags, the values, and the rest; JSON keys and values.
 // Each shell word stays whole when the line wraps.
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const paint = (lang: string, code: string) => lang === "json"
-  ? esc(code).replace(/("[^"]*")(\s*:)?|([{}\[\],:])/g, (m, str, colon, punct) => punct ? `<span class="p">${punct}</span>` : colon ? `<span class="key">${str}</span><span class="p">${colon}</span>` : `<span class="str">${str}</span>`)
-  : code.split("\n").map(line => line.split(" ").map((w, j) =>
-      `<span class="w ${j === 0 ? "cmd" : w.startsWith("--") ? "flag" : /[\/@]/.test(w) ? "val" : "sub"}">${esc(w)}</span>`).join(" ")).join("\n");
+const paint = (lang: string, code: string) =>
+  lang === "json"
+    ? esc(code).replace(/("[^"]*")(\s*:)?|([{}\[\],:])/g, (m, str, colon, punct) =>
+        punct
+          ? `<span class="p">${punct}</span>`
+          : colon
+            ? `<span class="key">${str}</span><span class="p">${colon}</span>`
+            : `<span class="str">${str}</span>`,
+      )
+    : code
+        .split("\n")
+        .map((line) =>
+          line
+            .split(" ")
+            .map(
+              (w, j) =>
+                `<span class="w ${j === 0 ? "cmd" : w.startsWith("--") ? "flag" : /[\/@]/.test(w) ? "val" : "sub"}">${esc(w)}</span>`,
+            )
+            .join(" "),
+        )
+        .join("\n");
 // How many times more each other server uses, as the README tagline states it (worked out from unrounded results),
 // falling back to the rounded table figures.
-const more = (name: string) => tagline[0].match(new RegExp(`([\\d.]+)× fewer(?: tokens)? than ${name}`))?.[1] ?? (tokens.find(t => t.name === name)!.k / tokens[0].k).toFixed(1);
-const clientsShown = clients.map(c => ({ ...c, tab: c.lang === "json" ? "Any MCP client" : c.name }));
-const cell = c => c === "✅" ? '<span class="yes">Yes</span>' : c === "❌" ? '<span class="no">No</span>' : inline(c);
+const more = (name: string) =>
+  tagline[0].match(new RegExp(`([\\d.]+)× fewer(?: tokens)? than ${name}`))?.[1] ??
+  (tokens.find((t) => t.name === name)!.k / tokens[0].k).toFixed(1);
+const clientsShown = clients.map((c) => ({ ...c, tab: c.lang === "json" ? "Any MCP client" : c.name }));
+const cell = (c) =>
+  c === "✅" ? '<span class="yes">Yes</span>' : c === "❌" ? '<span class="no">No</span>' : inline(c);
 
-const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", name: "browserfriend", url: `${SITE}/`, description: tagline[0],
-  applicationCategory: "DeveloperApplication", operatingSystem: "macOS, Linux, Windows", softwareVersion: release.replace(/^v/, ""),
-  softwareRequirements: needs, license: "https://www.apache.org/licenses/LICENSE-2.0", codeRepository: REPO, isAccessibleForFree: true,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, featureList: why.map(([title]) => title),
-  image: SITE + cardFile("/"), sameAs: PROFILES, author: { "@id": MAKER["@id"] }, publisher: { "@id": MAKER["@id"] } };
+const LD = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "browserfriend",
+  url: `${SITE}/`,
+  description: tagline[0],
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "macOS, Linux, Windows",
+  softwareVersion: release.replace(/^v/, ""),
+  softwareRequirements: needs,
+  license: "https://www.apache.org/licenses/LICENSE-2.0",
+  codeRepository: REPO,
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  featureList: why.map(([title]) => title),
+  image: SITE + cardFile("/"),
+  sameAs: PROFILES,
+  author: { "@id": MAKER["@id"] },
+  publisher: { "@id": MAKER["@id"] },
+};
 ---
+
 <Base path="/" ld={LD} serif>
-<main id="main" tabindex="-1">
-
-<section class="hero">
-  <div class="wrap">
-    <a class="eyebrow" href={`${REPO}/releases`}><span class="ver">{release}</span>Open-source browser MCP server<span class="arr" aria-hidden="true">→</span></a>
-    <h1>Give your agent a browser it uses <span class="serif">like a person.</span></h1>
-    <p class="lede">A real Chrome at a human pace, hard for sites to tell from a person.<br />And {fewerMost[1]}× fewer tokens than <span class="nowrap">{fewerMost[2]}</span>.</p>
-    <div class="ctas">
-      <a class="btn" href="#install">Install <span class="arr" aria-hidden="true">→</span></a>
-      <a class="btn quiet" href="/docs">Read the docs</a>
-    </div>
-  </div>
-  <div class="wrap"><HeroRun /></div>
-  <div class="wrap works">
-    <span>Works with</span>
-    <p>{tagline[1].replace(/^Works with /, "").replace(/\.$/, "")}</p>
-  </div>
-</section>
-
-<section class="band" id="install" aria-labelledby="install-h">
-  <div class="wrap">
-    <div class="head">
-      <h2 id="install-h">Install in <span class="serif">one line.</span></h2>
-      <p>{needs}</p>
-    </div>
-    <div class="install card" data-reveal>
-      <div class="bar">
-        <div class="seg" role="tablist" aria-label="Your AI app">
-          {clientsShown.map((c, i) => <button type="button" role="tab" id={`tab-${i}`} aria-controls={`panel-${i}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{c.tab}</button>)}
+  <main id="main" tabindex="-1">
+    <section class="hero">
+      <div class="wrap">
+        <a class="eyebrow" href={`${REPO}/releases`}>
+          <span class="ver">{release}</span>Open-source browser MCP server
+          <span class="arr" aria-hidden="true">
+            →
+          </span>
+        </a>
+        <h1>
+          Give your agent a browser it uses <span class="serif">like a person.</span>
+        </h1>
+        <p class="lede">
+          A real Chrome at a human pace, hard for sites to tell from a person.
+          <br />
+          And {fewerMost[1]}× fewer tokens than <span class="nowrap">{fewerMost[2]}</span>.
+        </p>
+        <div class="ctas">
+          <a class="btn" href="#install">
+            Install{" "}
+            <span class="arr" aria-hidden="true">
+              →
+            </span>
+          </a>
+          <a class="btn quiet" href="/docs">
+            Read the docs
+          </a>
         </div>
       </div>
-      {clientsShown.map((c, i) => (
-        <div class="panel" role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} hidden={i !== 0}>
-          {c.lang === "json" && <p class="for">{c.name.replace(/, or any MCP client$/, "")} or any other MCP client: add this to its MCP settings.</p>}
-          <pre><code set:html={paint(c.lang, c.code)} /></pre>
+      <div class="wrap">
+        <HeroRun />
+      </div>
+      <div class="wrap works">
+        <span>Works with</span>
+        <p>{tagline[1].replace(/^Works with /, "").replace(/\.$/, "")}</p>
+      </div>
+    </section>
+
+    <section class="band" id="install" aria-labelledby="install-h">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="install-h">
+            Install in <span class="serif">one line.</span>
+          </h2>
+          <p>{needs}</p>
         </div>
-      ))}
-      <div class="ask">
-        <p>Then ask your agent: <Fragment set:html={firstAsk} /></p>
-        <a class="link" href="/docs/install">Updating and more apps</a>
+        <div class="install card" data-reveal>
+          <div class="bar">
+            <div class="seg" role="tablist" aria-label="Your AI app">
+              {clientsShown.map((c, i) => (
+                <button
+                  type="button"
+                  role="tab"
+                  id={`tab-${i}`}
+                  aria-controls={`panel-${i}`}
+                  aria-selected={i === 0 ? "true" : "false"}
+                  tabindex={i === 0 ? 0 : -1}
+                >
+                  {c.tab}
+                </button>
+              ))}
+            </div>
+          </div>
+          {clientsShown.map((c, i) => (
+            <div
+              class="panel"
+              role="tabpanel"
+              id={`panel-${i}`}
+              aria-labelledby={`tab-${i}`}
+              hidden={i !== 0}
+            >
+              {c.lang === "json" && (
+                <p class="for">
+                  {c.name.replace(/, or any MCP client$/, "")} or any other MCP client: add this to its MCP
+                  settings.
+                </p>
+              )}
+              <pre><code set:html={paint(c.lang, c.code)} /></pre>
+            </div>
+          ))}
+          <div class="ask">
+            <p>
+              Then ask your agent: <Fragment set:html={firstAsk} />
+            </p>
+            <a class="link" href="/docs/install">
+              Updating and more apps
+            </a>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
-</section>
+    </section>
 
-<section class="band" aria-labelledby="why-h">
-  <div class="wrap">
-    <div class="head"><h2 id="why-h">Why <span class="serif">browserfriend.</span></h2></div>
-    <ul class="grid3 tiles" data-reveal="each">
-      {why.map(([title, text]) => <li class="card tile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" set:html={icon(title)} /><h3>{title}</h3><p set:html={text} /></li>)}
-    </ul>
-  </div>
-</section>
-
-<section class="band" id="how" aria-labelledby="how-h">
-  <div class="wrap">
-    <div class="head">
-      <h2 id="how-h">One job, <span class="serif">from ask to answer.</span></h2>
-      <p>Your agent asks, bf does the browsing like a person would, and only the answer comes back. Six steps, one real job. <a class="go" href="/docs/how-it-works">How it works, in detail</a></p>
-    </div>
-    <ol class="grid3 story" data-reveal="each">
-      {STORY.map(([title, text], i) => (
-        <li>
-          <figure class={`scene${i === 4 ? " you" : ""}`}><Fragment set:html={story[`../art/story-${i + 1}.svg`]} /></figure>
-          <h3><span class="step">{i + 1}</span>{title}</h3>
-          <p>{text}</p>
-        </li>
-      ))}
-    </ol>
-  </div>
-</section>
-
-<section class="band" id="compare" aria-labelledby="compare-h">
-  <div class="wrap">
-    <div class="head">
-      <h2 id="compare-h">{fewerMost[1]}× fewer tokens, <span class="serif">same answers.</span></h2>
-      <p set:html={compareIntro} />
-    </div>
-    <div class="compare" data-reveal="each">
-      <figure class="card bars" aria-labelledby="bars-cap">
-        <figcaption id="bars-cap">Input tokens per task</figcaption>
-        <div class="meters">{tokens.map((t, i) => <div class={i === 0 ? "bar us" : "bar"}><span class="name">{t.name}</span><span class="val">{i > 0 && <span class="x">{more(t.name)}× more</span>}{t.k}k</span><span class="track"><span class="fill" style={`--w:${(t.k / max * 100).toFixed(1)}%`}></span></span></div>)}</div>
-        <p class="note">Fewer tokens is a cheaper, faster task and more room left in your agent's context.</p>
-      </figure>
-      <div class="card table">
-        <table>
-          <colgroup><col class="m" />{compare[0].slice(1).map(() => <col />)}</colgroup>
-          <thead><tr>{compare[0].map((c, i) => <th scope="col" class={i === 1 ? "us" : undefined}>{!c ? <span class="sr-only">Measure</span> : c === "browserfriend" ? <Fragment><span class="full">browserfriend</span><span class="short" aria-hidden="true">bf</span></Fragment> : c}</th>)}</tr></thead>
-          <tbody>{compare.slice(1).map(row => <tr>{row.map((c, i) => i === 0 ? <th scope="row" set:html={inline(c).replace(/<code>([^<]*)<\/code>/g, (_, t) => `<code>${t.replaceAll(".", ".<wbr>")}</code>`)} /> : <td class={i === 1 ? "us" : undefined} set:html={cell(c)} />)}</tr>)}</tbody>
-        </table>
+    <section class="band" aria-labelledby="why-h">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="why-h">
+            Why <span class="serif">browserfriend.</span>
+          </h2>
+        </div>
+        <ul class="grid3 tiles" data-reveal="each">
+          {why.map(([title, text]) => (
+            <li class="card tile">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" set:html={icon(title)} />
+              <h3>{title}</h3>
+              <p set:html={text} />
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
-    <p class="more"><a href="/docs/comparison">Every task and how it was measured</a></p>
-  </div>
-</section>
+    </section>
 
-<section class="band" id="bot-detection" aria-labelledby="bot-h">
-  <div class="wrap">
-    <div class="head">
-      <h2 id="bot-h">Hard to tell <span class="serif">from a person.</span></h2>
-      <p>Each public bot-detection site is opened by an agent, in a visible Chrome at the default pace. <a class="go" href="/docs/bot-detection">How it's tested, and why it passes</a></p>
-    </div>
-    <div class="card safe" data-reveal>
-      <div class="score">
-        <p class="n">{humans}<span>/{detect.length}</span></p>
-        <p>public bot-detection tests say <b>human</b>.</p>
-        <small>Last run {lastRun} · Chrome {detect[0].chrome}</small>
-        <figure class="pip" aria-hidden="true"><Fragment set:html={pip} /></figure>
+    <section class="band" id="how" aria-labelledby="how-h">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="how-h">
+            One job, <span class="serif">from ask to answer.</span>
+          </h2>
+          <p>
+            Your agent asks, bf does the browsing like a person would, and only the answer comes back. Six
+            steps, one real job.{" "}
+            <a class="go" href="/docs/how-it-works">
+              How it works, in detail
+            </a>
+          </p>
+        </div>
+        <ol class="grid3 story" data-reveal="each">
+          {STORY.map(([title, text], i) => (
+            <li>
+              <figure class={`scene${i === 4 ? " you" : ""}`}>
+                <Fragment set:html={story[`../art/story-${i + 1}.svg`]} />
+              </figure>
+              <h3>
+                <span class="step">{i + 1}</span>
+                {title}
+              </h3>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ol>
       </div>
-      <ul class="rows">
-        {detect.map(r => (
-          <li>
-            <span><a href={r.url} rel="noopener">{r.name}</a><small>{r.summary}</small></span>
-            <a class={`pill ${r.verdict === "human" ? "ok" : "bad"}`} href={`/results/${r.file}`} aria-label={`${r.name}: ${r.verdict}, the full result`}>{r.verdict}</a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  </div>
-</section>
+    </section>
 
-<section class="band" aria-labelledby="uses-h">
-  <div class="wrap">
-    <div class="head"><h2 id="uses-h">What people <span class="serif">use it for.</span></h2></div>
-    <ul class="card uses" data-reveal>
-      {useCases.map(([title, text]) => <li><b>{title}</b><p set:html={text} /></li>)}
-    </ul>
-  </div>
-</section>
-
-<section class="band close" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="close-card" data-reveal>
-      <div>
-        <h2 id="close-h">Hand your agent <span class="serif">the mouse.</span></h2>
-        <p>Free and open source under <span class="nb">Apache-2.0</span>. Install it in a minute, and the docs cover the rest.</p>
-        <div class="ctas"><a class="btn" href="#install">Install <span class="arr" aria-hidden="true">→</span></a><a class="btn quiet" href={REPO}>Star on GitHub</a></div>
+    <section class="band" id="compare" aria-labelledby="compare-h">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="compare-h">
+            {fewerMost[1]}× fewer tokens, <span class="serif">same answers.</span>
+          </h2>
+          <p set:html={compareIntro} />
+        </div>
+        <div class="compare" data-reveal="each">
+          <figure class="card bars" aria-labelledby="bars-cap">
+            <figcaption id="bars-cap">Input tokens per task</figcaption>
+            <div class="meters">
+              {tokens.map((t, i) => (
+                <div class={i === 0 ? "bar us" : "bar"}>
+                  <span class="name">{t.name}</span>
+                  <span class="val">
+                    {i > 0 && <span class="x">{more(t.name)}× more</span>}
+                    {t.k}k
+                  </span>
+                  <span class="track">
+                    <span class="fill" style={`--w:${((t.k / max) * 100).toFixed(1)}%`}></span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p class="note">
+              Fewer tokens is a cheaper, faster task and more room left in your agent's context.
+            </p>
+          </figure>
+          <div class="card table">
+            <table>
+              <colgroup>
+                <col class="m" />
+                {compare[0].slice(1).map(() => (
+                  <col />
+                ))}
+              </colgroup>
+              <thead>
+                <tr>
+                  {compare[0].map((c, i) => (
+                    <th scope="col" class={i === 1 ? "us" : undefined}>
+                      {!c ? (
+                        <span class="sr-only">Measure</span>
+                      ) : c === "browserfriend" ? (
+                        <Fragment>
+                          <span class="full">browserfriend</span>
+                          <span class="short" aria-hidden="true">
+                            bf
+                          </span>
+                        </Fragment>
+                      ) : (
+                        c
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {compare.slice(1).map((row) => (
+                  <tr>
+                    {row.map((c, i) =>
+                      i === 0 ? (
+                        <th
+                          scope="row"
+                          set:html={inline(c).replace(
+                            /<code>([^<]*)<\/code>/g,
+                            (_, t) => `<code>${t.replaceAll(".", ".<wbr>")}</code>`,
+                          )}
+                        />
+                      ) : (
+                        <td class={i === 1 ? "us" : undefined} set:html={cell(c)} />
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="more">
+          <a href="/docs/comparison">Every task and how it was measured</a>
+        </p>
       </div>
-      <figure class="pip-art"><Fragment set:html={pip} /></figure>
-    </div>
-  </div>
-</section>
+    </section>
 
-</main>
+    <section class="band" id="bot-detection" aria-labelledby="bot-h">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="bot-h">
+            Hard to tell <span class="serif">from a person.</span>
+          </h2>
+          <p>
+            Each public bot-detection site is opened by an agent, in a visible Chrome at the default pace.{" "}
+            <a class="go" href="/docs/bot-detection">
+              How it's tested, and why it passes
+            </a>
+          </p>
+        </div>
+        <div class="card safe" data-reveal>
+          <div class="score">
+            <p class="n">
+              {humans}
+              <span>/{detect.length}</span>
+            </p>
+            <p>
+              public bot-detection tests say <b>human</b>.
+            </p>
+            <small>
+              Last run {lastRun} · Chrome {detect[0].chrome}
+            </small>
+            <figure class="pip" aria-hidden="true">
+              <Fragment set:html={pip} />
+            </figure>
+          </div>
+          <ul class="rows">
+            {detect.map((r) => (
+              <li>
+                <span>
+                  <a href={r.url} rel="noopener">
+                    {r.name}
+                  </a>
+                  <small>{r.summary}</small>
+                </span>
+                <a
+                  class={`pill ${r.verdict === "human" ? "ok" : "bad"}`}
+                  href={`/results/${r.file}`}
+                  aria-label={`${r.name}: ${r.verdict}, the full result`}
+                >
+                  {r.verdict}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="uses-h">
+      <div class="wrap">
+        <div class="head">
+          <h2 id="uses-h">
+            What people <span class="serif">use it for.</span>
+          </h2>
+        </div>
+        <ul class="card uses" data-reveal>
+          {useCases.map(([title, text]) => (
+            <li>
+              <b>{title}</b>
+              <p set:html={text} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="band close" aria-labelledby="close-h">
+      <div class="wrap">
+        <div class="close-card" data-reveal>
+          <div>
+            <h2 id="close-h">
+              Hand your agent <span class="serif">the mouse.</span>
+            </h2>
+            <p>
+              Free and open source under <span class="nowrap">Apache-2.0</span>. Install it in a minute, and the
+              docs cover the rest.
+            </p>
+            <div class="ctas">
+              <a class="btn" href="#install">
+                Install{" "}
+                <span class="arr" aria-hidden="true">
+                  →
+                </span>
+              </a>
+              <a class="btn quiet" href={REPO}>
+                Star on GitHub
+              </a>
+            </div>
+          </div>
+          <figure class="pip-art">
+            <Fragment set:html={pip} />
+          </figure>
+        </div>
+      </div>
+    </section>
+  </main>
 </Base>

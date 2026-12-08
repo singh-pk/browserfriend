@@ -1,0 +1,94 @@
+/* Search (Search.astro): a dialog over the page, filled from the Pagefind index on first open. */
+.search {
+  width: min(620px, calc(100vw - 24px));
+  max-height: min(70dvh, 540px);
+  margin: 12dvh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--line2),
+    0 30px 80px -24px rgb(var(--tint) / 40%);
+  overflow: hidden;
+}
+.search[open] {
+  display: flex;
+  flex-direction: column;
+  animation: pop var(--t2) var(--ease);
+}
+.search::backdrop {
+  background: rgb(var(--tint) / 22%);
+  backdrop-filter: blur(3px);
+}
+.search[open]::backdrop {
+  animation: fade var(--t2) ease-out;
+}
+.search form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font: 1.0625rem var(--text);
+  color: var(--ink);
+  background: none;
+}
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+.search form svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink3);
+  flex: none;
+}
+.search ol {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+.search ol:empty {
+  display: none;
+}
+.search li a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+.search li a:hover,
+.search li a:focus-visible {
+  background: var(--well);
+  outline: none;
+}
+.search li b {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.search li span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8438rem;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+.search mark {
+  background: none;
+  color: var(--accent-2);
+  font-weight: 600;
+}
+.search .empty {
+  padding: 18px 12px;
+  color: var(--ink2);
+  font-size: 0.9375rem;
+}

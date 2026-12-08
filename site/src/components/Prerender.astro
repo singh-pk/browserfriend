@@ -4,8 +4,11 @@
 // on touch). Files such as *.md and *.json are left out. Other browsers get a prefetch on hover from site.js.
 const page = { and: [{ href_matches: "/*" }, { not: { href_matches: "/*.*" } }] };
 const RULES = {
-  prefetch: [{ where: { and: [{ href_matches: "/docs*" }, { not: { href_matches: "/*.*" } }] }, eagerness: "eager" }],
+  prefetch: [
+    { where: { and: [{ href_matches: "/docs*" }, { not: { href_matches: "/*.*" } }] }, eagerness: "eager" },
+  ],
   prerender: [{ where: page, eagerness: "moderate" }],
 };
 ---
+
 <script is:inline type="speculationrules" set:html={JSON.stringify(RULES)} />

@@ -2,53 +2,119 @@
 // A docs page: the sidebar of every page, the article, and "On this page". The article comes from a
 // Markdown file in the repository (src/content.config.ts); this adds the page's links and structured data.
 import Base from "./Base.astro";
-import "../styles/doc.css";
+import "../styles/docs/layout.css";
+import "../styles/docs/prose.css";
+import "../styles/docs/overview.css";
 import { GROUPS, REPO, SITE, mdPath, pages } from "../lib/repo.mjs";
 import { MAKER, cardFile, meta } from "../lib/seo.mjs";
 
 const { entry, html, headings } = Astro.props;
 const page = entry.data;
 const all = pages();
-const at = all.findIndex(p => p.path === page.path);
+const at = all.findIndex((p) => p.path === page.path);
 const [prev, next] = [all[at - 1], all[at + 1]];
 
 // "On this page": the page's sections, and on a page of questions (the FAQ) the questions under them.
-const questions = headings.some(h => h.depth === 3) && headings.filter(h => h.depth === 3).every(h => h.text.endsWith("?"));
-const toc = headings.filter(h => h.depth === 2 || (questions && h.depth === 3));
+const questions =
+  headings.some((h) => h.depth === 3) &&
+  headings.filter((h) => h.depth === 3).every((h) => h.text.endsWith("?"));
+const toc = headings.filter((h) => h.depth === 2 || (questions && h.depth === 3));
 
 // Structured data: an article in the docs, and on the FAQ the questions with their answers.
-const plain = s => s.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const plain = (s) =>
+  s
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 const ld = [
-  { "@context": "https://schema.org", "@type": "TechArticle", headline: page.name, description: meta(page.url).description, url: SITE + page.url, inLanguage: "en-US",
-    image: SITE + cardFile(page.url), isPartOf: { "@id": `${SITE}/#website` }, mainEntityOfPage: { "@id": SITE + page.url },
-    author: { "@id": MAKER["@id"] }, publisher: { "@id": MAKER["@id"] }, about: { "@type": "SoftwareApplication", name: "browserfriend", url: `${SITE}/` } },
-  { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-    { "@type": "ListItem", position: 1, name: "browserfriend", item: `${SITE}/` },
-    { "@type": "ListItem", position: 2, name: "Docs", item: SITE + "/docs" },
-    ...(page.url === "/docs" ? [] : [{ "@type": "ListItem", position: 3, name: page.name, item: SITE + page.url }]),
-  ] },
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: page.name,
+    description: meta(page.url).description,
+    url: SITE + page.url,
+    inLanguage: "en-US",
+    image: SITE + cardFile(page.url),
+    isPartOf: { "@id": `${SITE}/#website` },
+    mainEntityOfPage: { "@id": SITE + page.url },
+    author: { "@id": MAKER["@id"] },
+    publisher: { "@id": MAKER["@id"] },
+    about: { "@type": "SoftwareApplication", name: "browserfriend", url: `${SITE}/` },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "browserfriend", item: `${SITE}/` },
+      { "@type": "ListItem", position: 2, name: "Docs", item: SITE + "/docs" },
+      ...(page.url === "/docs"
+        ? []
+        : [{ "@type": "ListItem", position: 3, name: page.name, item: SITE + page.url }]),
+    ],
+  },
 ];
 if (page.path === "docs/faq.md") {
   const qa = [...html.matchAll(/<h3 id="[^"]+">([\s\S]*?)<\/h3>([\s\S]*?)(?=<h[23] |<hr|$)/g)];
-  ld.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa.map(([, q, a]) => ({ "@type": "Question", name: plain(q), acceptedAnswer: { "@type": "Answer", text: plain(a) } })) });
+  ld.push({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: qa.map(([, q, a]) => ({
+      "@type": "Question",
+      name: plain(q),
+      acceptedAnswer: { "@type": "Answer", text: plain(a) },
+    })),
+  });
 }
 const mono = html.includes("<pre");
 ---
+
 <Base path={page.url} ld={ld} current="docs" mono={mono}>
   <div class="docs wrap">
     <nav class="side" aria-label="Docs">
       {GROUPS.map(([group]) => (
         <div>
           <p>{group}</p>
-          <ul>{all.filter(p => p.group === group).map(p => <li><a href={p.url} aria-current={p.path === page.path ? "page" : undefined}>{p.name}</a></li>)}
-            {group === "Help" && <li><a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contributing ↗</a></li>}
+          <ul>
+            {all
+              .filter((p) => p.group === group)
+              .map((p) => (
+                <li>
+                  <a href={p.url} aria-current={p.path === page.path ? "page" : undefined}>
+                    {p.name}
+                  </a>
+                </li>
+              ))}
+            {group === "Help" && (
+              <li>
+                <a href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contributing ↗</a>
+              </li>
+            )}
           </ul>
         </div>
       ))}
     </nav>
     <main id="main" tabindex="-1">
       <!-- On the title's line, at the article's right edge (doc.css). -->
-      <button class="tool copy-page" type="button" data-copy-md={mdPath(page.url)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy page</span></button>
+      <button class="tool copy-page" type="button" data-copy-md={mdPath(page.url)}>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="8" y="8" width="12" height="12" rx="2.5" />
+          <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+        </svg>
+        <span>Copy page</span>
+      </button>
       <article class="prose" data-pagefind-body>
         <Fragment set:html={html} />
       </article>
@@ -57,14 +123,32 @@ const mono = html.includes("<pre");
         <a href={mdPath(page.url)}>This page in Markdown</a>
       </div>
       <nav class="pager" aria-label="Previous and next page">
-        {prev ? <a href={prev.url} rel="prev"><small>Previous</small>{prev.name}</a> : <span />}
-        {next && <a class="next" href={next.url} rel="next"><small>Next</small>{next.name}</a>}
+        {prev ? (
+          <a href={prev.url} rel="prev">
+            <small>Previous</small>
+            {prev.name}
+          </a>
+        ) : (
+          <span />
+        )}
+        {next && (
+          <a class="next" href={next.url} rel="next">
+            <small>Next</small>
+            {next.name}
+          </a>
+        )}
       </nav>
     </main>
     {toc.length > 1 && (
       <aside class="toc" aria-label="On this page">
         <p>On this page</p>
-        <ul>{toc.map(h => <li class={h.depth === 3 ? "sub" : undefined}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
+        <ul>
+          {toc.map((h) => (
+            <li class={h.depth === 3 ? "sub" : undefined}>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
       </aside>
     )}
   </div>
