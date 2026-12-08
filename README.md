@@ -33,7 +33,7 @@ Ranges are the two runs of each competitor: once beside browserfriend at its def
 
 ## Install
 
-As a plugin (needs Node, which runs the small launcher):
+As a plugin, or from npm in any other client (both need Node, which runs the small launcher):
 
 ```sh
 # Claude Code
@@ -44,7 +44,13 @@ codex plugin marketplace add singh-pk/browserfriend
 codex plugin add browserfriend@browserfriend
 ```
 
-On first start the plugin downloads the binary for your platform from this repo's release. It checks the binary against the SHA-256 pinned in `plugin/release.json` and won't run it if they differ. The binary is kept in `~/.browserfriend/bin/`. Set `BF_BIN` to run a binary of your own instead.
+In any other MCP client (Cursor, VS Code, Claude Desktop, Windsurf, Cline...), add it as a server that runs with `npx`:
+
+```json
+{ "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }
+```
+
+On first start the plugin (or the npm package) downloads the binary for your platform from this repo's release. It checks the binary against the SHA-256 pinned in `plugin/release.json` and won't run it if they differ. The binary is kept in `~/.browserfriend/bin/`. Set `BF_BIN` to run a binary of your own instead.
 
 To update, refresh the marketplace and update the plugin, then restart the client:
 
@@ -52,6 +58,8 @@ To update, refresh the marketplace and update the plugin, then restart the clien
 claude plugin marketplace update browserfriend && claude plugin update browserfriend@browserfriend
 codex plugin marketplace upgrade && codex plugin add browserfriend@browserfriend
 ```
+
+With npx, `browserfriend@latest` picks up a new release whenever the client starts it. To stay on one release, name it instead, as in `browserfriend@0.1.0`.
 
 Claude Code can also do this by itself: turn on auto-update for the browserfriend marketplace under `/plugin` → Marketplaces. Each release pins its own binary, so the next start downloads the new one, checks it, and removes the old one. Your profile and settings in `~/.browserfriend` stay as they are.
 

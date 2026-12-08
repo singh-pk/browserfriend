@@ -63,7 +63,7 @@ The benchmark (`go run ./bench/agent`) and the detection run (`mise run detect`)
 
 ## Releases
 
-Maintainers run the `release` workflow with a version (`gh workflow run release.yml -f version=0.2.0`). It runs the tests and builds every platform. It then pins the binaries' SHA-256 hashes into `plugin/release.json`, bumps the plugin version, tags, and publishes the release. Plugin users get it on their next update.
+Maintainers run the `release` workflow with a version (`gh workflow run release.yml -f version=0.2.0`). It runs the tests and builds every platform. It then pins the binaries' SHA-256 hashes into `plugin/release.json`, bumps the plugin and npm versions, tags, publishes the release, and publishes the npm package (through npm trusted publishing, so no token is stored). Plugin users get it on their next update, npx users on their next start.
 
 ## Conduct
 

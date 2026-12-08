@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Starts browserfriend over stdio. The binary is BF_BIN if set; otherwise the release this plugin
-// pins (release.json: its URL and each platform's SHA-256), downloaded once into
-// ~/.browserfriend/bin/<version>/ and checked against the pinned hash before it ever runs. Once a
-// new version is in place, older ones are removed (one still running is left for the next update).
-// Arguments are passed on; stdout belongs to MCP, so every message goes to stderr.
+// Starts browserfriend over stdio: the plugin's MCP command and the npm package's bin. The binary is
+// BF_BIN if set; otherwise the release pinned in release.json (its URL and each platform's SHA-256),
+// downloaded once into ~/.browserfriend/bin/<version>/ and checked against the pinned hash before it
+// ever runs. Once a new version is in place, older ones are removed (one still running is left for the
+// next update). Arguments are passed on; stdout belongs to MCP, so every message goes to stderr.
 'use strict';
 
 const { spawn } = require('node:child_process');

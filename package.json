@@ -1,0 +1,31 @@
+{
+  "name": "browserfriend",
+  "version": "0.1.0",
+  "description": "An MCP server that lets AI agents use a real Chrome the way a person does, in few tokens.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "browser",
+    "chrome",
+    "ai-agents",
+    "claude",
+    "codex"
+  ],
+  "homepage": "https://github.com/singh-pk/browserfriend#readme",
+  "bugs": "https://github.com/singh-pk/browserfriend/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/singh-pk/browserfriend.git"
+  },
+  "license": "Apache-2.0",
+  "bin": {
+    "browserfriend": "plugin/launch.js"
+  },
+  "files": [
+    "plugin/launch.js",
+    "plugin/release.json"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}
