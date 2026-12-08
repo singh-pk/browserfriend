@@ -63,8 +63,18 @@
     // Only the outermost editable element: what is inside it is its value.
     if (element.isContentEditable && !element.parentElement?.isContentEditable) return 'textbox';
 
-    // Anything else that takes a click or the keyboard focus.
-    return element.hasAttribute('onclick') || element.getAttribute('tabindex') === '0' ? 'clickable' : null;
+    // Anything else that takes a click or the keyboard focus, unless it holds controls of its own: a
+    // focusable column or card (X's whole main column is one) is read for what is in it.
+    if (!element.hasAttribute('onclick') && element.getAttribute('tabindex') !== '0') return null;
+    return element.shadowRoot || holdsControls(element) ? null : 'clickable';
+  }
+
+  const INNER_CONTROLS = ['a[href]', 'button', 'input:not([type=hidden])', 'select', 'textarea', 'summary', '[onclick]',
+    '[tabindex="0"]', '[contenteditable=""]', '[contenteditable="true"]', ...[...CONTROL_ROLES].map(role => `[role="${role}"]`)].join(',');
+
+  // Whether root holds a control, in its own tree or a shadow root anywhere in it.
+  function holdsControls(root) {
+    return !!root.querySelector(INNER_CONTROLS) || [...root.querySelectorAll('*')].some(element => element.shadowRoot && holdsControls(element.shadowRoot));
   }
 
   // The text of the elements an aria-labelledby lists.

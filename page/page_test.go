@@ -313,6 +313,48 @@ func TestClickRefInChrome(t *testing.T) {
 	}
 }
 
+// ClickRef in a real Chrome on controls inside a shadow root, as in X's chat: a click focuses the
+// field, the keys reach it, and a click on the button inside the same root sends. Run with BF_CDP_TEST=1.
+func TestClickRefInShadowRootInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<!doctype html><div tabindex="0" aria-label="Messages"><div id="host"></div></div>
+<script>const root = host.attachShadow({mode: "open"});
+root.innerHTML = '<input id="message" placeholder="Message"> <button id="send">Send</button>';
+root.getElementById("send").onclick = () => { document.title = "sent:" + root.getElementById("message").value; };</script>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	var refs []string
+	if err := tab.Eval(ctx, "(() => { "+lib+"const root = document.getElementById('host').shadowRoot; return [pageTools.ref(root.getElementById('message')), pageTools.ref(root.getElementById('send'))]; })()", &refs); err != nil || len(refs) != 2 {
+		t.Fatalf("refs %v: %v", refs, err)
+	}
+
+	if err := ClickRef(ctx, tab, refs[0]); err != nil {
+		t.Fatalf("ClickRef on the field: %v", err)
+	}
+
+	if err := tab.Type(ctx, "hello"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ClickRef(ctx, tab, refs[1]); err != nil {
+		t.Fatalf("ClickRef on the button: %v", err)
+	}
+
+	var title string
+	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "sent:hello" {
+		t.Fatalf("title = %q, %v (the keys or the click did not reach the shadow root)", title, err)
+	}
+}
+
 // ClickCSS and ClickWhere in a real Chrome: the nth visible match is clicked (a hidden one is not
 // counted), so is the match a function picks, and no match reports false. Run with BF_CDP_TEST=1.
 func TestClickCSSInChrome(t *testing.T) {
