@@ -105,6 +105,8 @@ async with stdio_client(StdioServerParameters(command="npx", args=["-y", "browse
 
 The home folder holds the browser profile, its sign-ins, and `settings.json`. Give your project its own, such as `~/.app/browser`. Then its sign-ins stay apart from the person's `bf` browser and from other projects. Processes that point at the same folder share one Chrome and its sign-ins, which is safe: they reuse the browser rather than fight over it.
 
+Go code can check the browser before it acts. `browser.Owned(config)` returns the debugging address of the browser on the session's port. It fails with `browser.ErrNotOpen` when nothing answers there, and with `browser.ErrNotOwned` when what answers is another browser, such as the person's own Chrome. `browser.ProfileInUse(dir)` reports whether a running browser holds a profile folder. Check it, for example, before deleting the folder.
+
 ## Your tool's description
 
 The model reads your tool's description on every turn, so keep it short. Your intro comes first, then browserfriend's, which explains programs, `batch`, `help`, and that page text is untrusted. The catalog of every function follows, one line each.

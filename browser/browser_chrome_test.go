@@ -37,7 +37,7 @@ func TestBusyPortInChrome(t *testing.T) {
 	}
 
 	moved := settings.config().Port
-	if moved == taken || !strings.Contains(webSocket, ":"+strconv.Itoa(moved)+"/") || !browser.Owned(settings.config()) {
+	if moved == taken || !strings.Contains(webSocket, ":"+strconv.Itoa(moved)+"/") || !owned(settings.config()) {
 		t.Fatalf("not moved off the taken port %d: now %d, ws %s", taken, moved, webSocket)
 	}
 
@@ -81,7 +81,7 @@ func TestBusyPortInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if settings.config().Port == theirPort || !browser.Owned(settings.config()) {
+	if settings.config().Port == theirPort || !owned(settings.config()) {
 		t.Fatalf("not moved off the person's Chrome: port %d", settings.config().Port)
 	}
 

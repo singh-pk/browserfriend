@@ -2,7 +2,6 @@ package browser
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"syscall"
 	"time"
@@ -22,26 +21,10 @@ func Close(config Config) error {
 	defer config.lock().unlock()
 
 	profile := config.ProfileDir
-	// inUse: a running browser holds the profile. Chrome on macOS and Linux keeps a SingletonLock link
-	// there naming its host and process while it runs; a link left by a crash names a process that is
-	// gone. Windows keeps a lockfile that cannot be removed while the browser runs.
-	inUse := func() bool {
-		if target := lockTarget(profile); target != "" {
-			pid, ok := lockTargetPID(target)
-			if !ok {
-				return true // unreadable: assume in use
-			}
+	inUse := func() bool { return ProfileInUse(profile) }
 
-			process, err := os.FindProcess(pid)
-
-			return err == nil && process.Signal(syscall.Signal(0)) == nil
-		}
-
-		return lockfileHeld(profile)
-	}
-
-	webSocket := WebSocketURL(config)
-	if webSocket == "" {
+	webSocket, err := Owned(config)
+	if errors.Is(err, ErrNotOpen) {
 		if pid, held := holder(profile); held == ourHolder {
 			return stopProcess(config, pid)
 		}
@@ -53,8 +36,8 @@ func Close(config Config) error {
 		return endHelpers(config)
 	}
 
-	if !ownedWebSocket(config, webSocket) {
-		return fmt.Errorf("the browser on http://127.0.0.1:%d is not %s (another Chrome, or this one started by hand). Close it and start %s again", config.Port, browserName, browserName)
+	if err != nil {
+		return err
 	}
 
 	pid := browserPID(webSocket) // asked first: Chrome frees its port and lock a moment before it exits
@@ -72,4 +55,22 @@ func Close(config Config) error {
 	}
 
 	return errors.New(browserName + " did not close: close its window and try again")
+}
+
+// ProfileInUse reports whether a running browser holds the profile folder. Chrome on macOS and Linux
+// keeps a SingletonLock link there naming its host and process while it runs; a link left by a crash
+// names a process that is gone. Windows keeps a lockfile that cannot be removed while the browser runs.
+func ProfileInUse(profile string) bool {
+	if target := lockTarget(profile); target != "" {
+		pid, ok := lockTargetPID(target)
+		if !ok {
+			return true // unreadable: assume in use
+		}
+
+		process, err := os.FindProcess(pid)
+
+		return err == nil && process.Signal(syscall.Signal(0)) == nil
+	}
+
+	return lockfileHeld(profile)
 }

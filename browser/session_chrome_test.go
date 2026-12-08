@@ -40,7 +40,7 @@ func TestSessionsSamePort(t *testing.T) {
 		t.Fatalf("b did not move off a's port: port %d ws %s / %s", sessionB.config().Port, webSocketA, webSocketB)
 	}
 
-	if !browser.Owned(sessionA.config()) || !browser.Owned(sessionB.config()) {
+	if !owned(sessionA.config()) || !owned(sessionB.config()) {
 		t.Fatal("ownership wrong after the move")
 	}
 
@@ -52,7 +52,7 @@ func TestSessionsSamePort(t *testing.T) {
 		t.Fatalf("b not closed: %v", err)
 	}
 
-	if !answers(port) || !browser.Owned(sessionA.config()) {
+	if !answers(port) || !owned(sessionA.config()) {
 		t.Fatal("closing b touched a")
 	}
 
@@ -98,7 +98,7 @@ func TestSessionPointedAtAnother(t *testing.T) {
 		t.Fatalf("a reused b's browser (%s) or stayed on its port", webSocketA)
 	}
 
-	if browser.WebSocketURL(sessionB.config()) != webSocketB || !browser.Owned(sessionB.config()) || !browser.Owned(sessionA.config()) {
+	if browser.WebSocketURL(sessionB.config()) != webSocketB || !owned(sessionB.config()) || !owned(sessionA.config()) {
 		t.Fatal("b's browser was replaced, or one lost ownership")
 	}
 }
@@ -131,7 +131,7 @@ func TestSessionsStartTogetherOnOnePort(t *testing.T) {
 		t.Fatalf("one browser for both: %s / %s", webSocketA, webSocketB)
 	}
 
-	if !browser.Owned(sessionA.config()) || !browser.Owned(sessionB.config()) {
+	if !owned(sessionA.config()) || !owned(sessionB.config()) {
 		t.Error("a session does not own its browser")
 	}
 }
@@ -159,7 +159,7 @@ func TestSessionsSideBySideInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if webSocketA == webSocketB || !browser.Owned(sessionA.config()) || !browser.Owned(sessionB.config()) {
+	if webSocketA == webSocketB || !owned(sessionA.config()) || !owned(sessionB.config()) {
 		t.Fatalf("each session must own its own browser: %s %s", webSocketA, webSocketB)
 	}
 
@@ -167,7 +167,7 @@ func TestSessionsSideBySideInChrome(t *testing.T) {
 	other := sessionA.config()
 
 	other.Port = sessionB.config().Port
-	if browser.Owned(other) || browser.Close(other) == nil {
+	if owned(other) || browser.Close(other) == nil {
 		t.Fatal("a's session took b's browser for its own")
 	}
 
@@ -175,7 +175,7 @@ func TestSessionsSideBySideInChrome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if answers(sessionA.config().Port) || !answers(sessionB.config().Port) || inUse(profileA) || !inUse(profileB) {
+	if answers(sessionA.config().Port) || !answers(sessionB.config().Port) || browser.ProfileInUse(profileA) || !browser.ProfileInUse(profileB) {
 		t.Fatal("closing a's browser touched b's, or left a's running")
 	}
 }
