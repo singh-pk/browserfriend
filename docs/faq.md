@@ -73,7 +73,7 @@ Detection is an arms race, so no tool can promise never to be flagged. Your IP a
 
 ### Can it solve captchas?
 
-No. When a page shows a captcha, the agent is told, and it can ask you to solve it in the browser window. browserfriend also slows down on that site afterwards (`captcha_gap_ms`).
+No. When a page shows a captcha, the agent is told, and it can ask you to solve it in the browser window (with `features.session` on, it brings that tab to the front for you). browserfriend also slows down on that site afterwards (`captcha_gap_ms`).
 
 ### How do I make it faster?
 

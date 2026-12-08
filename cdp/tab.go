@@ -121,7 +121,7 @@ func (t *Tab) detach(ctx context.Context) error {
 // is restored in place. A tab hidden behind another tab of its window stays hidden (bringing it forward
 // would raise its window over the person's work), and show reports errHidden.
 func (t *Tab) show(ctx context.Context) error {
-	t.unminimize(ctx)
+	t.browser.unminimize(ctx, t.TargetID)
 
 	var state string
 	if err := t.Eval(ctx, `document.visibilityState`, &state); err != nil {
@@ -135,18 +135,27 @@ func (t *Tab) show(ctx context.Context) error {
 	return nil
 }
 
-// unminimize restores the tab's window in place when it is minimised; errors are ignored, as the
+// unminimize restores the window of tab id in place when it is minimised; errors are ignored, as the
 // caller's next step reports a window that still takes no input.
-func (t *Tab) unminimize(ctx context.Context) {
+func (b *Browser) unminimize(ctx context.Context, id target.ID) {
 	var window struct {
 		WindowID int64 `json:"windowId"`
 		Bounds   struct {
 			WindowState string `json:"windowState"`
 		} `json:"bounds"`
 	}
-	if err := t.browser.Call(ctx, "Browser.getWindowForTarget", map[string]any{"targetId": t.TargetID}, &window); err == nil && window.Bounds.WindowState == "minimized" {
-		t.browser.Call(ctx, "Browser.setWindowBounds", map[string]any{"windowId": window.WindowID, "bounds": map[string]any{"windowState": "normal"}}, nil)
+	if err := b.Call(ctx, "Browser.getWindowForTarget", map[string]any{"targetId": id}, &window); err == nil && window.Bounds.WindowState == "minimized" {
+		b.Call(ctx, "Browser.setWindowBounds", map[string]any{"windowId": window.WindowID, "bounds": map[string]any{"windowState": "normal"}}, nil)
 	}
+}
+
+// Park hands tab id to the person: its window comes to the front with the tab showing, and the tab is
+// no longer the process's, so CloseOpened leaves it open.
+func (b *Browser) Park(ctx context.Context, id target.ID) error {
+	b.opened.drop(id)
+	b.unminimize(ctx, id)
+
+	return b.Call(ctx, "Target.activateTarget", map[string]any{"targetId": id}, nil)
 }
 
 func (t *Tab) dispatch() {

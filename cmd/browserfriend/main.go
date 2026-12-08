@@ -57,6 +57,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 
 	flags := flag.NewFlagSet("browserfriend", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	flags.Usage = func() {
+		fmt.Fprint(stderr, "Usage:\n  browserfriend [flags]                 serve MCP on stdin and stdout\n"+
+			"  browserfriend [flags] start [url...]  open the browser for the person, such as to sign in; it stays open\n")
+		flags.PrintDefaults()
+	}
 
 	home := flags.String("home", "", "folder for the browser profile and settings.json (default ~/.browserfriend)")
 
@@ -83,6 +88,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		}
 
 		*home = filepath.Join(userHome, rest)
+	}
+
+	if flags.Arg(0) == "start" {
+		return browserfriend.StartBrowser(*home, flags.Args()[1:])
 	}
 
 	executable, err := os.Executable()

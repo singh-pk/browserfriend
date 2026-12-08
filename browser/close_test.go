@@ -25,7 +25,7 @@ func TestClose(t *testing.T) {
 		t.Fatal("the other browser stopped")
 	}
 
-	recordSession(config, fake.webSocket)
+	recordSession(config, fake.webSocket, false)
 
 	if err := Close(config); err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestCloseWithoutSavePort(t *testing.T) {
 
 	fake := newFakeBrowser(t)
 	config := fake.config(temporaryConfig(t))
-	recordSession(config, fake.webSocket)
+	recordSession(config, fake.webSocket, false)
 	config.SavePort = nil
 
 	if err := Close(config); err != nil || !fake.called("Browser.close") {
@@ -72,7 +72,7 @@ func TestCloseIncompleteConfig(t *testing.T) {
 
 	fake := newFakeBrowser(t)
 	config := fake.config(temporaryConfig(t))
-	recordSession(config, fake.webSocket)
+	recordSession(config, fake.webSocket, false)
 	config.SessionFile = "browser-session"
 
 	if err := Close(config); !incomplete(err) || len(fake.methodsCalled()) != 0 {
@@ -130,7 +130,7 @@ func TestCloseEndsOneThatWillNotClose(t *testing.T) {
 		fake := newFakeBrowser(t)
 		fake.set(func() { fake.hung = true })
 		config := fake.config(temporaryConfig(t))
-		recordSession(config, fake.webSocket)
+		recordSession(config, fake.webSocket, false)
 
 		holding := fakeHolder(t, config.ProfileDir)
 		if err := Close(config); err != nil {
@@ -152,7 +152,7 @@ func TestCloseEndsOneThatWillNotClose(t *testing.T) {
 		fake := newFakeBrowser(t)
 		fake.set(func() { fake.hung = true })
 		config := fake.config(temporaryConfig(t))
-		recordSession(config, fake.webSocket)
+		recordSession(config, fake.webSocket, false)
 
 		if err := Close(config); err == nil || err.Error() != "the browserfriend browser did not close: close its window and try again" {
 			t.Fatalf("got %v", err)
