@@ -142,10 +142,10 @@ func answers(port int) bool {
 // alive reports whether pid runs.
 func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 
-// inUse reports whether a live process holds the profile's SingletonLock.
-func inUse(profile string) bool {
-	pid := lockPID(profile)
-	return pid > 0 && alive(pid)
+// owned reports whether the browser on config's port is the session's own.
+func owned(config browser.Config) bool {
+	_, err := browser.Owned(config)
+	return err == nil
 }
 
 // webSocketPort is the port of a debugging websocket address.

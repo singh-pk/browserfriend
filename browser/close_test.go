@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"errors"
 	"os"
 	"runtime"
 	"strconv"
@@ -46,7 +47,7 @@ func TestCloseRefusesAnother(t *testing.T) {
 	fake := newFakeBrowser(t)
 
 	config := fake.config(temporaryConfig(t))
-	if err := Close(config); err == nil || !strings.HasPrefix(err.Error(), "the browser on http://127.0.0.1:"+strconv.Itoa(config.Port)+" is not the browserfriend browser") || fake.closed.Load() {
+	if err := Close(config); !errors.Is(err, ErrNotOwned) || !strings.Contains(err.Error(), "http://127.0.0.1:"+strconv.Itoa(config.Port)) || fake.closed.Load() {
 		t.Errorf("close of another browser: %v", err)
 	}
 }
@@ -224,7 +225,8 @@ func TestCloseRefusesAnUncheckableHolder(t *testing.T) {
 
 // With nothing answering on the port, a profile is in use while a live process holds Chrome's
 // SingletonLock, or while the lock names no process it can read, or while a lockfile cannot be removed
-// (Chrome on Windows): Close says so. A lock left by a process that is gone, or none, is closed already.
+// (Chrome on Windows): ProfileInUse and Close say so. A lock left by a process that is gone, or none,
+// is closed already.
 func TestCloseWithAProfileLock(t *testing.T) {
 	t.Parallel()
 
@@ -253,6 +255,10 @@ func TestCloseWithAProfileLock(t *testing.T) {
 			config := quietConfig(t)
 			os.MkdirAll(config.ProfileDir, 0o700)
 			test.lock(t, config.ProfileDir)
+
+			if got := ProfileInUse(config.ProfileDir); got != test.refuse {
+				t.Errorf("in use %v, want %v", got, test.refuse)
+			}
 
 			err := Close(config)
 			if test.refuse && (err == nil || err.Error() != refused) || !test.refuse && err != nil {

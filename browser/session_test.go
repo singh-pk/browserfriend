@@ -1,11 +1,11 @@
 package browser
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"strings"
 	"testing"
 )
 
@@ -59,27 +59,27 @@ func TestOwned(t *testing.T) {
 	config := fake.config(temporaryConfig(t))
 	sessionFile := config.SessionFile
 
-	if Owned(config) {
+	if _, err := Owned(config); !errors.Is(err, ErrNotOwned) {
 		t.Error("unrecorded browser owned")
 	}
 
 	recordSession(config, fake.webSocket)
 
-	if !Owned(config) {
+	if _, err := Owned(config); err != nil {
 		t.Error("recorded session not owned")
 	}
 
 	// A stale record does not count.
 	os.WriteFile(sessionFile, []byte("ws://127.0.0.1:1/devtools/browser/old\n"), 0o600)
 
-	if Owned(config) {
+	if _, err := Owned(config); !errors.Is(err, ErrNotOwned) {
 		t.Error("stale session record accepted")
 	}
 
 	// A browser that reports no debugging address is never ours.
 	fake.set(func() { fake.webSocket = "" })
 
-	if Owned(config) {
+	if _, err := Owned(config); !errors.Is(err, ErrNotOpen) {
 		t.Error("no websocket owned")
 	}
 }
@@ -95,13 +95,13 @@ func TestOwnedByTheProfileHolder(t *testing.T) {
 
 	fake.set(func() { fake.pid = holding.Process.Pid })
 
-	if !Owned(config) {
+	if _, err := Owned(config); err != nil {
 		t.Error("the profile's own browser process refused")
 	}
 
 	fake.set(func() { fake.pid = holding.Process.Pid + 1 })
 
-	if Owned(config) {
+	if _, err := Owned(config); !errors.Is(err, ErrNotOwned) {
 		t.Error("another browser process taken for the profile's")
 	}
 }
@@ -138,22 +138,22 @@ func TestSessionsSideBySide(t *testing.T) {
 	recordSession(configA, fakeA.webSocket)
 	recordSession(configB, fakeB.webSocket)
 
-	if !Owned(configA) {
+	if _, err := Owned(configA); err != nil {
 		t.Error("a does not own its browser")
 	}
 
-	if !Owned(configB) {
+	if _, err := Owned(configB); err != nil {
 		t.Error("b does not own its browser")
 	}
 
 	other := configB
 
 	other.Port = fakeA.port // b's session looking at a's port
-	if Owned(other) {
+	if _, err := Owned(other); !errors.Is(err, ErrNotOwned) {
 		t.Error("b took a's browser for its own")
 	}
 
-	if err := Close(other); err == nil || !strings.Contains(err.Error(), "is not the browserfriend browser") || fakeA.called("Browser.close") {
+	if err := Close(other); !errors.Is(err, ErrNotOwned) || fakeA.called("Browser.close") {
 		t.Errorf("b closed a's browser: %v", err)
 	}
 

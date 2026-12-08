@@ -2,6 +2,8 @@ package browser
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,6 +28,29 @@ func recordSession(config Config, webSocket string) error {
 func readSession(config Config) string {
 	contents, _ := os.ReadFile(config.SessionFile)
 	return strings.TrimSpace(string(contents))
+}
+
+// Owned's errors: no browser answers on the session's port, or the one that answers is not the
+// session's own.
+var (
+	ErrNotOpen  = errors.New(browserName + " is not open")
+	ErrNotOwned = errors.New("the browser on the port is not " + browserName)
+)
+
+// Owned returns the debugging websocket of the browser on config's port when it is the session's own
+// (see ownedWebSocket). It returns ErrNotOpen when no browser answers, and ErrNotOwned when the one that
+// answers is another: the person's own Chrome, or another session's browser.
+func Owned(config Config) (string, error) {
+	webSocket := WebSocketURL(config)
+	if webSocket == "" {
+		return "", ErrNotOpen
+	}
+
+	if !ownedWebSocket(config, webSocket) {
+		return "", fmt.Errorf("%w (http://127.0.0.1:%d: another Chrome, or this one started by hand). Close it and start %s again", ErrNotOwned, config.Port, browserName)
+	}
+
+	return webSocket, nil
 }
 
 // ownedWebSocket reports whether the browser at webSocket is the session's own, started with its
