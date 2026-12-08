@@ -17,7 +17,7 @@
   --r-art: 24px; --r-card: 18px; --r-box: 12px;
   --text: var(--font-geist); --mono: var(--font-mono); --serif: var(--font-serif);
   --ease: cubic-bezier(.16, 1, .3, 1); --t1: 120ms; --t2: 200ms; --t3: 600ms;
-  --nav: 60px;
+  --nav: 72px; --ctl: 40px;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -38,8 +38,6 @@ code, kbd, pre { font-family: var(--mono); font-variant-ligatures: none; }
 .skip { position: absolute; z-index: 100; left: 12px; top: -64px; padding: 10px 16px; border-radius: var(--r-box); background: var(--ink); color: #fff; text-decoration: none; transition: top var(--t2); }
 .skip:focus { top: 12px; }
 .wrap { max-width: 1180px; margin: 0 auto; padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px)); }
-.wide .wrap { max-width: 1328px; }
-@media (min-width: 43.75em) { .wrap { padding-inline: 32px; } }
 
 /* Scrollbars: thin and quiet wherever something scrolls inside the page. */
 * { scrollbar-width: thin; scrollbar-color: rgba(var(--tint), .22) transparent; }
@@ -62,35 +60,39 @@ html { scrollbar-color: rgba(var(--tint), .28) var(--bg); }
 .btn:hover .arr { transform: translateX(2px); }
 .btn.quiet { background: var(--surface); color: var(--ink); }
 .btn.quiet:hover { background: var(--well); }
-.btn.sm { min-height: 34px; padding: 0 6px 0 14px; gap: 8px; font-size: 0.875rem; box-shadow: 0 2px 0 var(--edge); }
-.btn.sm:hover { box-shadow: 0 3px 0 var(--edge); }
-.btn.sm .arr { width: 20px; height: 20px; }
+.btn.sm { min-height: var(--ctl); padding: 0 8px 0 16px; font-size: 0.9062rem; }
 
 /* A segmented control: the nav's links, the install tabs. */
-.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); }
 .seg > * { padding: 5px 14px; border-radius: 999px; color: var(--ink2); text-decoration: none; white-space: nowrap; transition: background var(--t2), color var(--t2), box-shadow var(--t2); }
 .seg > *:hover { color: var(--ink); background: var(--well); }
 .seg > [aria-current], .seg > [aria-selected="true"] { color: #fff; background: var(--ink); }
 
-/* Nav: the brand, the page links, search, GitHub and Install. Frosted once the page scrolls. */
-.brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font: 600 1.0312rem var(--text); letter-spacing: -0.02em; text-decoration: none; }
-.brand svg { width: 26px; height: 26px; flex: none; transition: transform var(--t2) var(--ease); }
+/* Nav, as on Interview Magnet: the brand, then one row of controls that are all --ctl tall.
+   Frosted once the page scrolls. */
+.brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font: 600 1.0625rem var(--text); letter-spacing: -0.02em; text-decoration: none; }
+.brand svg { width: 28px; height: 28px; flex: none; transition: transform var(--t2) var(--ease); }
 .brand:hover svg { transform: rotate(-6deg) scale(1.06); }
-.nav { position: sticky; top: 0; z-index: 50; transition: background var(--t2), box-shadow var(--t2); }
-.nav.stuck { background: color-mix(in oklab, var(--bg) 84%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); box-shadow: 0 1px 0 var(--line); }
-.nav .wrap { display: flex; align-items: center; gap: 10px; min-height: var(--nav); font-size: 0.875rem; }
-.nav .seg { margin-left: auto; margin-right: 6px; }
-.nav .seg > * { padding: 4px 12px; }
-.icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--ink2); text-decoration: none; transition: background var(--t2), color var(--t2); }
-.icon-btn:hover { background: var(--well); color: var(--ink); }
-.icon-btn svg { width: 18px; height: 18px; }
-.search-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 5px 0 12px; border-radius: 999px; color: var(--ink3); box-shadow: inset 0 0 0 1px var(--line2); background: var(--surface); transition: color var(--t2), box-shadow var(--t2); }
+.nav { position: sticky; top: 0; z-index: 50; padding-top: env(safe-area-inset-top, 0px); transition: background var(--t2), box-shadow var(--t2); }
+.nav.stuck { background: color-mix(in oklab, var(--bg) 86%, transparent); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); box-shadow: 0 1px 0 var(--line); }
+.nav .wrap { display: flex; align-items: center; gap: 12px; min-height: var(--nav); font-size: 0.9062rem; }
+.nav .links { margin: 0 12px 0 auto; display: flex; gap: 4px; height: var(--ctl); padding: 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink2); }
+.nav .links a { display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; text-decoration: none; white-space: nowrap; transition: background var(--t2), color var(--t2), box-shadow var(--t2); }
+.nav .links a:hover { color: var(--ink); background: var(--well); }
+.nav .links a[aria-current] { color: var(--ink); background: var(--well); box-shadow: inset 0 0 0 1px var(--line2); }
+.icon-btn { display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); border-radius: 50%; color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); text-decoration: none; transition: color var(--t2), background var(--t2), box-shadow var(--t2), transform var(--t2) var(--ease); }
+.icon-btn:hover { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent); transform: translateY(-1px); }
+.icon-btn svg { width: 20px; height: 20px; }
+.search-btn { display: inline-flex; align-items: center; gap: 10px; height: var(--ctl); padding: 0 6px 0 14px; border-radius: 999px; font: inherit; color: var(--ink3); box-shadow: inset 0 0 0 1px var(--line2); background: var(--surface); transition: color var(--t2), box-shadow var(--t2); }
 .search-btn:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
-.search-btn svg { width: 15px; height: 15px; }
-.search-btn span { min-width: 4.5em; text-align: left; }
+.search-btn svg { width: 16px; height: 16px; }
+.search-btn span { min-width: 5em; text-align: left; }
+.search-btn kbd { display: inline-grid; place-items: center; height: 28px; padding: 0 8px; border-radius: 999px; }
 kbd { display: inline-block; font-size: 0.6875rem; line-height: 1; padding: 4px 6px; border-radius: 6px; background: var(--well); color: var(--ink2); box-shadow: inset 0 -1px 0 var(--line2); }
-@media (max-width: 62em) { .nav .seg { display: none; } .search-btn { margin-left: auto; } }
-@media (max-width: 30em) { .search-btn span, .search-btn kbd { display: none; } .search-btn { padding: 0; width: 34px; justify-content: center; } .nav .btn .arr { display: none; } .nav .btn.sm { padding: 0 14px; } .nav .wrap { gap: 6px; } }
+.nav .btn { margin-left: 0; }
+@media (max-width: 64em) { .nav .links { display: none; } .search-btn { margin-left: auto; } }
+@media (max-width: 32.5em) { :root { --nav: 60px; --ctl: 38px; } .search-btn span, .search-btn kbd { display: none; } .search-btn { padding: 0; width: var(--ctl); justify-content: center; } .nav .wrap { gap: 8px; } }
+@media (max-width: 24em) { .nav .brand { font-size: 0.9375rem; } .nav .btn .arr { display: none; } .nav .btn.sm { padding: 0 14px; } }
 
 /* Footer */
 footer { margin-top: clamp(72px, 9vw, 112px); background: var(--well); border-top: 1px solid var(--line); color: var(--ink2); font-size: 0.875rem; }

@@ -32,7 +32,7 @@ if (page.path === "docs/faq.md") {
 }
 const mono = html.includes("<pre");
 ---
-<Base path={page.url} title={title} description={page.description} ld={ld} current="docs" mono={mono} wide>
+<Base path={page.url} title={title} description={page.description} ld={ld} current="docs" mono={mono}>
   <div class="docs wrap">
     <nav class="side" aria-label="Docs">
       {GROUPS.map(([group]) => (

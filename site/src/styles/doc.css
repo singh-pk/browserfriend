@@ -1,5 +1,5 @@
 /* The docs: a sidebar of pages, the article, and "On this page". */
-.docs { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: 56px; padding-top: 36px; align-items: start; }
+.docs { display: grid; grid-template-columns: 200px minmax(0, 1fr) 180px; gap: 48px; padding-top: 36px; align-items: start; }
 .side, .toc { position: sticky; top: calc(var(--nav) + 28px); max-height: calc(100vh - var(--nav) - 56px); overflow-y: auto; overscroll-behavior: contain; font-size: 0.875rem; }
 .side p, .toc p { margin: 0 0 8px; font-size: 0.75rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink3); }
 .side div + div { margin-top: 24px; }
@@ -13,7 +13,7 @@
 .toc a:hover { color: var(--ink); }
 .toc .sub a { padding-left: 26px; font-size: 0.8125rem; }
 .toc a[aria-current] { color: var(--accent-2); border-color: var(--accent); }
-@media (max-width: 75em) { .docs { grid-template-columns: 200px minmax(0, 1fr); gap: 48px; } .toc { display: none; } }
+@media (max-width: 68em) { .docs { grid-template-columns: 190px minmax(0, 1fr); gap: 40px; } .toc { display: none; } }
 @media (max-width: 50em) {
   .docs { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 12px; }
   .side { position: static; max-height: none; display: flex; gap: 6px; overflow-x: auto; margin-inline: -20px; padding: 4px 20px 14px; scrollbar-width: none; }
