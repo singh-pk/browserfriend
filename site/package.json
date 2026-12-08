@@ -21,7 +21,7 @@
     "@biomejs/biome": "2.6.10",
     "@napi-rs/image": "1.16.1",
     "@stylistic/eslint-plugin": "6.1.0",
-    "axe-core": "4.11.0",
+    "axe-core": "4.14.1",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "pagefind": "1.6.0",
