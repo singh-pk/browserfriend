@@ -24,6 +24,11 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
   refRect(ref) { return this.target(this.element(ref)); },
   // cssRect: the nth visible element matching css (and match, a function of an element, when given).
   cssRect(css, nth, match) { return this.target([...document.querySelectorAll(css)].filter(element => element.checkVisibility({ visibilityProperty: true }) && (!match || match(element)))[nth]); },
+  // thumb: where the handle of a range input is now (a press elsewhere on its track would jump it);
+  // null for anything else.
+  thumb(ref) { const element = this.element(ref); if (!element || element.type !== 'range') return null; const rect = element.getBoundingClientRect(),
+    low = element.min === '' ? 0 : +element.min, high = element.max === '' ? 100 : +element.max, share = high > low ? (+element.value - low) / (high - low) : 0;
+    return [rect.left + 8 + share * Math.max(0, rect.width - 16), rect.top + rect.height / 2]; },
   // hit: whether a click at (x, y) lands on the element refRect last measured, not on a cookie
   // banner, sticky footer or overlay drawn over it.
   hit(x, y) { const target = window.__bfTarget; if (!target) return true; let currentDocument = document, element = currentDocument.elementFromPoint(x, y);
@@ -53,6 +58,7 @@ type Tab interface {
 	Eval(ctx context.Context, expr string, out any) error
 	Click(ctx context.Context, x, y float64) error
 	MoveTo(ctx context.Context, x, y float64) error
+	Drag(ctx context.Context, fromX, fromY, toX, toY float64) error
 	Wheel(ctx context.Context, dy float64) error
 	// ScrollEnd waits for the end of a scroll (cdp/wait.go).
 	ScrollEnd(ctx context.Context) error
@@ -130,16 +136,64 @@ func into(ctx context.Context, tab Tab, measure string) (float64, float64, error
 // ClickRef clicks the element a snapshot named ref (e12) like a person: it wheels the page until the
 // element is in view and clear of overlays, then clicks a point inside it.
 func ClickRef(ctx context.Context, tab Tab, ref string) error {
-	x, y, err := into(ctx, tab, js("refRect", ref))
-	if errors.Is(err, errMissing) {
-		return errors.New(ref + " is not on the page now: take a new snapshot")
-	}
-
+	x, y, err := intoRef(ctx, tab, ref)
 	if err != nil {
 		return err
 	}
 
 	return tab.Click(ctx, x, y)
+}
+
+// intoRef is into for the element of ref.
+func intoRef(ctx context.Context, tab Tab, ref string) (float64, float64, error) {
+	x, y, err := into(ctx, tab, js("refRect", ref))
+	if errors.Is(err, errMissing) {
+		return 0, 0, gone(ref)
+	}
+
+	return x, y, err
+}
+
+// gone is the error for a ref whose element is no longer on the page.
+func gone(ref string) error { return errors.New(ref + " is not on the page now: take a new snapshot") }
+
+// DragRef drags the element of ref with the mouse like a person and drops it on the element of to, or
+// dx, dy pixels away when to is empty (a slider's handle, a crop box's corner). It wheels ref into view
+// as ClickRef does; to must be in view already. A range input is pressed on its handle.
+func DragRef(ctx context.Context, tab Tab, ref, to string, dx, dy float64) error {
+	fromX, fromY, err := intoRef(ctx, tab, ref)
+	if err != nil {
+		return err
+	}
+
+	if to == "" {
+		var thumb []float64
+		if err := tab.Eval(ctx, js("thumb", ref), &thumb); err != nil {
+			return err
+		}
+
+		if len(thumb) == 2 {
+			fromX, fromY = thumb[0], thumb[1]
+		}
+
+		return tab.Drag(ctx, fromX, fromY, fromX+dx, fromY+dy)
+	}
+
+	var box []float64
+	if err := tab.Eval(ctx, js("refRect", to), &box); err != nil {
+		return err
+	}
+
+	if len(box) < 6 {
+		return gone(to)
+	}
+
+	toX, toY := land(box[0], box[1], box[2], box[3])
+	if toX < 0 || toY < 0 || toX > box[4] || toY > box[5] {
+		return errors.New(to + " is not in view: scroll so that both " + ref + " and " + to + " show, then drag again")
+	}
+
+	return tab.Drag(ctx, fromX, fromY, toX, toY)
 }
 
 // ClickCSS clicks the nth visible element matching css as ClickRef clicks. It reports false when there

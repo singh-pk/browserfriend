@@ -89,6 +89,10 @@ func (f *fakeTab) MoveTo(ctx context.Context, x, y float64) error {
 	return f.input("move", "")
 }
 
+func (f *fakeTab) Drag(ctx context.Context, fromX, fromY, toX, toY float64) error {
+	return f.input("drag", fmt.Sprintf(":%g,%g>%g,%g", fromX, fromY, toX, toY))
+}
+
 func (f *fakeTab) Wheel(ctx context.Context, dy float64) error {
 	return f.input("wheel", fmt.Sprintf(":%g", dy))
 }
@@ -352,6 +356,60 @@ func TestClickCSSInChrome(t *testing.T) {
 
 	if found, err := ClickWhere(ctx, tab, "button", "element => false"); err != nil || found {
 		t.Fatalf("ClickWhere with no match = %v, %v", found, err)
+	}
+}
+
+// DragRef in a real Chrome: a slider is carried from its handle, and a box is dropped on another
+// element, through the page's own mouse handlers. Run with BF_CDP_TEST=1.
+func TestDragRefInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<!doctype html><input id="slider" type="range" min="0" max="100" value="20" style="width:300px">
+<div id="box" style="position:absolute;left:40px;top:120px;width:60px;height:60px;background:#ccc"></div>
+<div id="bin" style="position:absolute;left:400px;top:300px;width:120px;height:80px;background:#eee"></div>
+<script>
+let held = false;
+box.onmousedown = () => { held = true; };
+addEventListener('mouseup', event => { if (held && document.elementsFromPoint(event.clientX, event.clientY).includes(bin)) document.title = 'dropped'; held = false; });
+</script>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	refs := map[string]string{}
+
+	for _, id := range []string{"slider", "box", "bin"} {
+		var ref string
+		if err := tab.Eval(ctx, "(() => { "+lib+"return pageTools.ref(document.getElementById("+cdp.QuoteJS(id)+")); })()", &ref); err != nil {
+			t.Fatal(id, err)
+		}
+
+		refs[id] = ref
+	}
+
+	if err := DragRef(ctx, tab, refs["slider"], "", 120, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	// 120 px of the 284 px track from 20: about 62.
+	var value float64
+	if err := tab.Eval(ctx, "+document.getElementById('slider').value", &value); err != nil || value < 50 || value > 75 {
+		t.Errorf("slider value %v after dragging its handle right, %v", value, err)
+	}
+
+	if err := DragRef(ctx, tab, refs["box"], refs["bin"], 0, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	var title string
+	if err := tab.Eval(ctx, "document.title", &title); err != nil || title != "dropped" {
+		t.Errorf("title %q, %v: the box was not dropped on the bin", title, err)
 	}
 }
 

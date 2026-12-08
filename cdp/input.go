@@ -65,6 +65,11 @@ func (t *Tab) mouse(ctx context.Context, eventType string, x, y float64, extra m
 // MoveTo moves the pointer along a curved path (cubic Bézier with random control points, eased out)
 // from where it last was.
 func (t *Tab) MoveTo(ctx context.Context, x, y float64) error {
+	return t.moveAlong(ctx, x, y, nil)
+}
+
+// moveAlong is MoveTo with extra on every move event (the button held, for a drag).
+func (t *Tab) moveAlong(ctx context.Context, x, y float64, extra map[string]any) error {
 	startX, startY := t.mouseX, t.mouseY
 	timing := t.browser.currentTiming()
 	distance := math.Hypot(x-startX, y-startY)
@@ -79,7 +84,7 @@ func (t *Tab) MoveTo(ctx context.Context, x, y float64) error {
 		pointX := bezier(startX, control1X, control2X, x, progress)
 		pointY := bezier(startY, control1Y, control2Y, y, progress)
 
-		if err := t.mouse(ctx, "mouseMoved", pointX, pointY, nil); err != nil {
+		if err := t.mouse(ctx, "mouseMoved", pointX, pointY, extra); err != nil {
 			return err
 		}
 
@@ -121,6 +126,38 @@ func (t *Tab) Click(ctx context.Context, x, y float64) error {
 	}
 
 	return t.mouse(ctx, "mouseReleased", x, y, map[string]any{"button": "left", "buttons": 0, "clickCount": 1})
+}
+
+// Drag presses the left button at (fromX, fromY), moves there first as Click does, carries the pointer
+// to (toX, toY) with the button held, and releases it there.
+func (t *Tab) Drag(ctx context.Context, fromX, fromY, toX, toY float64) error {
+	timing := t.browser.currentTiming()
+
+	if err := t.MoveTo(ctx, fromX, fromY); err != nil {
+		return err
+	}
+
+	if err := t.pause(ctx, timing.Hover); err != nil {
+		return err
+	}
+
+	if err := t.mouse(ctx, "mousePressed", fromX, fromY, map[string]any{"button": "left", "buttons": 1, "clickCount": 1}); err != nil {
+		return err
+	}
+
+	if err := t.pause(ctx, timing.ClickHold); err != nil {
+		return err
+	}
+
+	if err := t.moveAlong(ctx, toX, toY, map[string]any{"button": "left", "buttons": 1}); err != nil {
+		return err
+	}
+
+	if err := t.pause(ctx, timing.Hover); err != nil {
+		return err
+	}
+
+	return t.mouse(ctx, "mouseReleased", toX, toY, map[string]any{"button": "left", "buttons": 0, "clickCount": 1})
 }
 
 // Wheel scrolls by deltaY pixels in a few uneven steps at the pointer.
