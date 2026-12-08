@@ -9,7 +9,7 @@ The site shares its approach with its siblings, Interview Magnet and Snowfence: 
 | `--ink` | `#0d1230` | Text, the italic serif words, and every outline |
 | `--ink2`, `--ink3` | `#464b63`, `#63687f` | Secondary and quiet text |
 | `--bg`, `--surface`, `--well` | `#fffcf7`, `#ffffff`, `#f7f4ed` | Cream paper, white cards, insets |
-| `--accent` | `#2b59ff` (bright blue) | The agent acting: the main button, ticks, bars, Pip's scarf, and the one solid panel (the bot-detection score, white on blue) |
+| `--accent` | `#2b59ff` (bright blue) | The agent acting: the main button, ticks, bars, Pip's scarf |
 | `--accent-2` | `#1d3fd6` | Blue text: links, browserfriend's own column |
 | `--you` | `#c2416b` (berry) | Only where the person is needed: "your turn", important callouts |
 | `--scene` | `#e2e9ff` | The faded blue behind drawings |
