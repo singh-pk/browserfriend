@@ -83,7 +83,7 @@ It also runs `seo-audit.mjs`, a search and answer-engine audit, and prints a sco
 
 ## Privacy
 
-The site counts visits with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), which sets no cookies and collects no personal data. Its token is in `src/lib/config.mjs` (`ANALYTICS_TOKEN`); with none, no analytics loads. The site loads nothing else from other servers.
+The site counts visits with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), which sets no cookies and collects no personal data. Its token is in `src/lib/config.mjs` (`ANALYTICS_TOKEN`); with none, no analytics loads. It counts only visits to the site's own address (not previews or local builds) from browsers not driven by automation or running headless, so tests and audits don't count. The site loads nothing else from other servers.
 
 ## Licences
 
