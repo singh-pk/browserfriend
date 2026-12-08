@@ -40,6 +40,7 @@ mise install
 | `mise run site` | The website at http://localhost:4321, rebuilt as you edit |
 | `mise run site-check` | Build the website and check it, as CI does |
 | `mise run manifests` | Copy `package.json`'s version, description and addresses into the plugins and GitHub settings |
+| `mise run installs` | Install counts: each release binary's downloads (the plugins and npx download it once per version per computer) and npm's. The installs workflow records them daily in `installs.csv` on the `stats` branch |
 
 **Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
 

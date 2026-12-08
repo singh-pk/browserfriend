@@ -103,6 +103,33 @@ for f in .github/rulesets/*.json; do
 done
 '''
 
+[tasks.installs]
+description = "count installs: each release binary's downloads (the plugins and npx download it once per version per computer) and npm's downloads"
+usage = 'flag "--record <file>" help="also append the counts to this CSV file, dated today"'
+run = '''
+set -eu
+# browserfriend sends nothing home, so installs are counted where they are downloaded from. A binary download
+# is one computer starting a version: a new install or an update. go install and source builds aren't counted.
+repo=$(jq -r '.repository.url | sub("^git\\+https://github.com/"; "") | sub("\\.git$"; "")' package.json)
+name=$(jq -r .name package.json)
+today=$(date -u +%F)
+yesterday=$(date -u -d yesterday +%F 2>/dev/null || date -u -v-1d +%F)
+assets=$(gh api "repos/$repo/releases" --paginate --jq '.[] | .tag_name as $v | .assets[] | select(.name | startswith("browserfriend-")) | [$v, .name, .download_count] | @tsv')
+npm=$(curl -fsS "https://api.npmjs.org/downloads/point/$yesterday/$name" 2>/dev/null | jq -r '.downloads // empty' || true)
+echo "$assets" | awk -F'\t' '{ by[$1] += $3 } END { for (v in by) printf "%s\t%d binary downloads\n", v, by[v] }' | sort -V
+echo "$assets" | awk -F'\t' '{ all += $3 } END { printf "all\t%d binary downloads\n", all }'
+if [ -n "$npm" ]; then printf 'npm\t%s downloads on %s\n' "$npm" "$yesterday"; else printf 'npm\tno count yet for %s\n' "$yesterday"; fi
+if [ -n "${usage_record:-}" ]; then
+  [ -s "$usage_record" ] || echo "date,source,version,file,count" > "$usage_record"
+  # A second run on the same day replaces that day's rows.
+  grep -v "^$today," "$usage_record" > "$usage_record.new" || true
+  mv "$usage_record.new" "$usage_record"
+  # The release counts are totals so far; the npm count is the previous day's downloads.
+  echo "$assets" | awk -F'\t' -v d="$today" '{ print d ",github," $1 "," $2 "," $3 }' >> "$usage_record"
+  [ -z "$npm" ] || echo "$today,npm,,$yesterday,$npm" >> "$usage_record"
+fi
+'''
+
 [tasks.check]
 description = "the Go checks CI runs, plus the race detector and real Chrome (the site: site-check)"
 depends = ["lint", "test"]

@@ -1,0 +1,34 @@
+name: installs
+# Once a day, records the install counts (mise run installs: each release binary's downloads, and npm's
+# downloads) in installs.csv on the stats branch. GitHub keeps only running totals per file, and npm keeps
+# daily counts for 18 months, so this file is the history. It never touches main.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: installs
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MISE_TASK_RUN_AUTO_INSTALL: "false" # the task needs only gh, jq and curl, which the runner has
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install: false
+      - name: check out the stats branch
+        run: |
+          if git fetch --depth=1 origin stats; then git worktree add stats FETCH_HEAD; else git worktree add --orphan -b stats stats; fi
+      - run: mise run installs --record "$PWD/stats/installs.csv"
+      - name: commit to the stats branch
+        working-directory: stats
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add installs.csv
+          git diff --cached --quiet || git commit -q -m "Install counts, $(date -u +%F)"
+          git push origin HEAD:stats
