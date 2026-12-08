@@ -73,10 +73,10 @@ func TestDistance(t *testing.T) {
 // The catalog's signature is compact; help's spells out every enum value and nested object.
 func TestSignature(t *testing.T) {
 	t.Parallel()
-	schema := S{"type": "object", "required": []any{"b", "a"}, "properties": S{
-		"a": S{"type": "string"}, "b": S{"type": "integer"}, "c": S{"type": "string", "enum": []string{"1", "2", "3", "4", "5", "6"}},
-		"d": S{"type": []string{"number", "null"}}, "e": S{"type": "array", "items": S{"type": "object", "properties": S{"x": S{"type": "boolean"}}}},
-		"f": S{"type": "array", "items": S{}}, "g": S{"enum": []string{"x", "y"}}, "h": S{"type": "object"},
+	schema := Object{"type": "object", "required": []any{"b", "a"}, "properties": Object{
+		"a": Object{"type": "string"}, "b": Object{"type": "integer"}, "c": Object{"type": "string", "enum": []string{"1", "2", "3", "4", "5", "6"}},
+		"d": Object{"type": []string{"number", "null"}}, "e": Object{"type": "array", "items": Object{"type": "object", "properties": Object{"x": Object{"type": "boolean"}}}},
+		"f": Object{"type": "array", "items": Object{}}, "g": Object{"enum": []string{"x", "y"}}, "h": Object{"type": "object"},
 	}}
 	for full, want := range map[bool]string{
 		false: "{b: int, a, c?: 1|2|3|..., d?: number, e?: [{...}], f?: [string], g?: x|y, h?: {...}}",
@@ -86,7 +86,7 @@ func TestSignature(t *testing.T) {
 			t.Errorf("signature(full %v) = %s, want %s", full, got, want)
 		}
 	}
-	if signature(S{"type": "object"}, true) != "" {
+	if signature(Object{"type": "object"}, true) != "" {
 		t.Error("no properties")
 	}
 }
@@ -94,12 +94,12 @@ func TestSignature(t *testing.T) {
 // Parameter notes cover nested objects and the objects in lists, by their path, sorted.
 func TestParamNotes(t *testing.T) {
 	t.Parallel()
-	schema := S{"type": "object", "properties": S{
-		"z":    S{"type": "string", "description": "Last."},
-		"rows": S{"type": "array", "description": "Rows.", "items": S{"type": "object", "properties": S{"id": S{"type": "string", "description": "Row id."}}}},
-		"opts": S{"type": "object", "properties": S{"deep": S{"type": "object", "properties": S{"on": S{"type": "boolean", "description": "On."}}}}},
-		"tags": S{"type": "array", "items": S{"type": "string", "description": "not a parameter"}},
-		"bare": S{"type": "string"},
+	schema := Object{"type": "object", "properties": Object{
+		"z":    Object{"type": "string", "description": "Last."},
+		"rows": Object{"type": "array", "description": "Rows.", "items": Object{"type": "object", "properties": Object{"id": Object{"type": "string", "description": "Row id."}}}},
+		"opts": Object{"type": "object", "properties": Object{"deep": Object{"type": "object", "properties": Object{"on": Object{"type": "boolean", "description": "On."}}}}},
+		"tags": Object{"type": "array", "items": Object{"type": "string", "description": "not a parameter"}},
+		"bare": Object{"type": "string"},
 	}}
 	want := "- opts.deep.on: On.\n- rows: Rows.\n- rows[].id: Row id.\n- z: Last."
 	if got := strings.Join(paramNotes(schema, ""), "\n"); got != want {
@@ -110,12 +110,12 @@ func TestParamNotes(t *testing.T) {
 // Required names come as []string from Go and []any from decoded JSON.
 func TestRequired(t *testing.T) {
 	t.Parallel()
-	for _, s := range []S{{"required": []string{"a", "b"}}, {"required": []any{"a", "b"}}} {
+	for _, s := range []Object{{"required": []string{"a", "b"}}, {"required": []any{"a", "b"}}} {
 		if got := strings.Join(required(s), ","); got != "a,b" {
 			t.Errorf("required(%v) = %s", s, got)
 		}
 	}
-	if required(S{}) != nil {
+	if required(Object{}) != nil {
 		t.Error("required of none")
 	}
 }

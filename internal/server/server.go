@@ -33,20 +33,20 @@ type Options struct {
 
 // args are every function's arguments: each function's schema says which it takes.
 type args struct {
-	Tab    string   `json:"tab"`
-	Ref    string   `json:"ref"`
-	URL    string   `json:"url"`
-	JS     string   `json:"js"`
-	Text   string   `json:"text"`
-	Option string   `json:"option"`
-	Key    string   `json:"key"`
-	Files  []string `json:"files"`
-	Clear  bool     `json:"clear"`
-	Submit bool     `json:"submit"`
-	Full   bool     `json:"full"`
-	Links  bool     `json:"links"`
-	Dy     *float64 `json:"dy"`
-	Ms     int      `json:"ms"`
+	Tab          string   `json:"tab"`
+	Ref          string   `json:"ref"`
+	URL          string   `json:"url"`
+	Script       string   `json:"js"`
+	Text         string   `json:"text"`
+	Option       string   `json:"option"`
+	Key          string   `json:"key"`
+	Files        []string `json:"files"`
+	Clear        bool     `json:"clear"`
+	Submit       bool     `json:"submit"`
+	Full         bool     `json:"full"`
+	Links        bool     `json:"links"`
+	DeltaY       *float64 `json:"dy"`
+	Milliseconds int      `json:"ms"`
 }
 
 // Server is one agent's session on the browser.
@@ -102,18 +102,18 @@ var (
 	refArg = str("A control's ref from the snapshot, e.g. e12.")
 )
 
-func str(desc string) mcptool.S { return mcptool.S{"type": "string", "description": desc} }
+func str(desc string) mcptool.Object { return mcptool.Object{"type": "string", "description": desc} }
 
 // obj is an object schema with props, every one taking a tab (tabArg unless props has one), and req
 // required.
-func obj(req []string, props mcptool.S) mcptool.S {
+func obj(req []string, props mcptool.Object) mcptool.Object {
 	if props == nil {
-		props = mcptool.S{}
+		props = mcptool.Object{}
 	}
 	if props["tab"] == nil {
 		props["tab"] = tabArg
 	}
-	o := mcptool.S{"type": "object", "properties": props}
+	o := mcptool.Object{"type": "object", "properties": props}
 	if len(req) > 0 {
 		o["required"] = req
 	}

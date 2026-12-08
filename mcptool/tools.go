@@ -17,8 +17,8 @@ import (
 // Register adds the tool to m, with the catalog of the functions in its description. Register after
 // every function is added.
 func (t *Tool) Register(m *mcp.Server) {
-	schema := S{"type": "object", "required": []string{"code"}, "properties": S{
-		"code": S{"type": "string", "minLength": 1, "description": "JavaScript: a function body that returns the result, e.g. " + t.cfg.Example},
+	schema := Object{"type": "object", "required": []string{"code"}, "properties": Object{
+		"code": Object{"type": "string", "minLength": 1, "description": "JavaScript: a function body that returns the result, e.g. " + t.cfg.Example},
 	}}
 	mcp.AddTool(m, &mcp.Tool{Name: t.cfg.Global, Description: t.describe(), InputSchema: schema},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in codeIn) (*mcp.CallToolResult, any, error) {

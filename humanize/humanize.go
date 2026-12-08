@@ -27,13 +27,13 @@ func Global() Source { return Source{rand.Float64, rand.NormFloat64, rand.ExpFlo
 // Range is a span of milliseconds, low and high.
 type Range [2]float64
 
-// Ms is n milliseconds.
-func Ms(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
+// Milliseconds is n milliseconds.
+func Milliseconds(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
 
 // Span draws a pause meant to fall mostly between lo and hi: log-normal with its median at their
 // geometric mean and about 90% of draws inside, right-skewed, never below lo/2 or above hi*2.
 func Span(src Source, r Range) time.Duration {
-	lo, hi := Ms(r[0]), Ms(r[1])
+	lo, hi := Milliseconds(r[0]), Milliseconds(r[1])
 	if hi <= lo {
 		return lo
 	}

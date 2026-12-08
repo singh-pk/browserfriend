@@ -29,7 +29,7 @@ var ErrHidden = errors.New("the browser did not take the input: another tab is i
 // once more.
 func (t *Tab) input(ctx context.Context, method string, params any) error {
 	for try := 0; ; try++ {
-		ictx, cancel := context.WithTimeout(ctx, humanize.Ms(t.b.Timing().InputAckMs))
+		ictx, cancel := context.WithTimeout(ctx, humanize.Milliseconds(t.b.Timing().InputAckMs))
 		err := t.Call(ictx, method, params, nil)
 		cancel()
 		if err == nil || ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {

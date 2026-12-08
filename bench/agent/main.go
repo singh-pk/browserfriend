@@ -28,15 +28,15 @@ import (
 const system = "You are a browser agent. Do the task with the browser tools only, then reply with just the answer."
 
 type result struct {
-	Config, Task string
-	Run          int
-	OK           bool
-	Why          string
-	In, Out      int // tokens: every input token the model read (cache included), and output
-	Turns        int
-	Seconds      float64
-	Cost         float64
-	Answer       string
+	Config, Task              string
+	Run                       int
+	OK                        bool
+	Why                       string
+	InputTokens, OutputTokens int // tokens: every input token the model read (cache included), and output
+	Turns                     int
+	Seconds                   float64
+	Cost                      float64
+	Answer                    string
 }
 
 func main() {
@@ -98,7 +98,7 @@ func main() {
 			f.Write(append(b, '\n'))
 			all = append(all, r)
 			mu.Unlock()
-			log.Printf("%-14s %-10s run %d: ok=%v in=%d out=%d turns=%d %.0fs %s", r.Config, r.Task, r.Run, r.OK, r.In, r.Out, r.Turns, r.Seconds, r.Why)
+			log.Printf("%-14s %-10s run %d: ok=%v in=%d out=%d turns=%d %.0fs %s", r.Config, r.Task, r.Run, r.OK, r.InputTokens, r.OutputTokens, r.Turns, r.Seconds, r.Why)
 		}()
 	}
 	wg.Wait()
@@ -160,10 +160,10 @@ func runOne(config string, t task, run int, model, bin, headless string, pace fl
 		Cost    float64 `json:"total_cost_usd"`
 		IsError bool    `json:"is_error"`
 		Usage   struct {
-			In  int `json:"input_tokens"`
-			CC  int `json:"cache_creation_input_tokens"`
-			CR  int `json:"cache_read_input_tokens"`
-			Out int `json:"output_tokens"`
+			InputTokens         int `json:"input_tokens"`
+			CacheCreationTokens int `json:"cache_creation_input_tokens"`
+			CacheReadTokens     int `json:"cache_read_input_tokens"`
+			OutputTokens        int `json:"output_tokens"`
 		} `json:"usage"`
 	}
 	if jerr := json.Unmarshal(stdout.Bytes(), &out); jerr != nil {
@@ -171,7 +171,7 @@ func runOne(config string, t task, run int, model, bin, headless string, pace fl
 		return r
 	}
 	r.Answer, r.Turns, r.Cost = out.Result, out.Turns, out.Cost
-	r.In, r.Out = out.Usage.In+out.Usage.CC+out.Usage.CR, out.Usage.Out
+	r.InputTokens, r.OutputTokens = out.Usage.InputTokens+out.Usage.CacheCreationTokens+out.Usage.CacheReadTokens, out.Usage.OutputTokens
 	r.OK, r.Why = t.Check(out.Result, st)
 	return r
 }
@@ -203,8 +203,8 @@ func summary(all []result) {
 		if r.OK {
 			a.ok++
 		}
-		a.in += r.In
-		a.out += r.Out
+		a.in += r.InputTokens
+		a.out += r.OutputTokens
 		a.turns += r.Turns
 		a.sec += r.Seconds
 		a.cost += r.Cost

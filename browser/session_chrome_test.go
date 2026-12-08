@@ -79,7 +79,7 @@ func TestSessionPointedAtAnother(t *testing.T) {
 	if wsA == wsB || a.config().Port == pB {
 		t.Fatalf("a reused b's browser (%s) or stayed on its port", wsA)
 	}
-	if browser.WSURL(b.config()) != wsB || !browser.Owned(b.config()) || !browser.Owned(a.config()) {
+	if browser.WebSocketURL(b.config()) != wsB || !browser.Owned(b.config()) || !browser.Owned(a.config()) {
 		t.Fatal("b's browser was replaced, or one lost ownership")
 	}
 }

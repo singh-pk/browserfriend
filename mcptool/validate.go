@@ -10,7 +10,7 @@ import (
 
 // resolve prepares a function's input schema for checking arguments. The schemas are the server's
 // own, so one that does not resolve is a programming error, found by any test that registers it.
-func resolve(name string, schema S) *jsonschema.Resolved {
+func resolve(name string, schema Object) *jsonschema.Resolved {
 	r, err := func() (*jsonschema.Resolved, error) {
 		b, err := json.Marshal(schema)
 		if err != nil {

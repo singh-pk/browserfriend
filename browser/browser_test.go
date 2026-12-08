@@ -72,7 +72,7 @@ func TestIsRunning(t *testing.T) {
 	t.Parallel()
 	f := newFakeBrowser(t)
 	c := f.config(Config{})
-	if r := IsRunning(c); !r.Running || r.Version != "Chrome/142.0.0.0" || r.ws != f.ws || WSURL(c) != f.ws {
+	if r := IsRunning(c); !r.Running || r.Version != "Chrome/142.0.0.0" || r.ws != f.ws || WebSocketURL(c) != f.ws {
 		t.Errorf("running browser: %+v", r)
 	}
 	f.set(func() { f.status = 500 })
@@ -80,7 +80,7 @@ func TestIsRunning(t *testing.T) {
 		t.Error("a 500 is not a browser")
 	}
 	gone := Config{Port: closedPort(t)}
-	if r := IsRunning(gone); r.Running || WSURL(gone) != "" {
+	if r := IsRunning(gone); r.Running || WebSocketURL(gone) != "" {
 		t.Errorf("nothing on the port: %+v", r)
 	}
 }

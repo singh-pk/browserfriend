@@ -80,10 +80,10 @@ func TestMisuse(t *testing.T) {
 	tool := New(good)
 	none := func(context.Context, struct{}) (any, error) { return nil, nil }
 	for _, bad := range []string{"", "ex.a", "A", "1a", "a-b", "_a"} {
-		panics(t, "Add "+bad, func() { Add(tool, Func{Name: bad, Schema: S{"type": "object"}}, none) })
+		panics(t, "Add "+bad, func() { Add(tool, Func{Name: bad, Schema: Object{"type": "object"}}, none) })
 	}
-	Add(tool, Func{Name: "a_1", Schema: S{"type": "object"}}, none)
-	panics(t, "Add twice", func() { Add(tool, Func{Name: "a_1", Schema: S{"type": "object"}}, none) })
+	Add(tool, Func{Name: "a_1", Schema: Object{"type": "object"}}, none)
+	panics(t, "Add twice", func() { Add(tool, Func{Name: "a_1", Schema: Object{"type": "object"}}, none) })
 	if res := tool.withEvents(tool.call(t.Context(), "a_1", nil)); res.IsError || len(res.Content) != 1 || Text(res) != "null" {
 		t.Errorf("no events, nil result: %+v", res.Content)
 	}

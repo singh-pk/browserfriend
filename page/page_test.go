@@ -129,7 +129,7 @@ func TestClickRef(t *testing.T) {
 	t.Run("scrolls a far element into view and clicks inside it", func(t *testing.T) {
 		ft := newFake()
 		ft.h["refRect"] = box(2000, 2000, 1300, 600)
-		ok, err := Driver{T: ft}.ClickRef(ctx, "e1")
+		ok, err := Driver{Tab: ft}.ClickRef(ctx, "e1")
 		if err != nil || !ok {
 			t.Fatal(ok, err)
 		}
@@ -150,7 +150,7 @@ func TestClickRef(t *testing.T) {
 	t.Run("no such element", func(t *testing.T) {
 		ft := newFake()
 		ft.h["refRect"] = func([]any) any { return nil }
-		if ok, err := (Driver{T: ft}).ClickRef(ctx, "e3"); ok || err != nil || len(ft.inputs()) != 0 {
+		if ok, err := (Driver{Tab: ft}).ClickRef(ctx, "e3"); ok || err != nil || len(ft.inputs()) != 0 {
 			t.Errorf("%v %v %v", ok, err, ft.inputs())
 		}
 	})
@@ -163,7 +163,7 @@ func TestClickRef(t *testing.T) {
 			}
 			return inView
 		}
-		if ok, err := (Driver{T: ft}).ClickRef(ctx, "e1"); ok || err == nil || err.Error() != "the element went away" {
+		if ok, err := (Driver{Tab: ft}).ClickRef(ctx, "e1"); ok || err == nil || err.Error() != "the element went away" {
 			t.Errorf("%v %v", ok, err)
 		}
 	})
@@ -171,7 +171,7 @@ func TestClickRef(t *testing.T) {
 		ft := newFake()
 		hits := 0
 		ft.h["hit"] = func([]any) any { hits++; return hits > 1 }
-		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err != nil {
+		if _, err := (Driver{Tab: ft}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
 		}
 		// cy=315 is in the top half, so it is moved towards 70% of the window: 315-560.
@@ -182,7 +182,7 @@ func TestClickRef(t *testing.T) {
 	t.Run("gives up on an overlay after three tries", func(t *testing.T) {
 		ft := newFake()
 		ft.h["hit"] = func([]any) any { return false }
-		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err != nil {
+		if _, err := (Driver{Tab: ft}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
 		}
 		if n := len(ft.inputs()); n != 4 {
@@ -192,14 +192,14 @@ func TestClickRef(t *testing.T) {
 	t.Run("never comes into view", func(t *testing.T) {
 		ft := newFake()
 		ft.h["refRect"] = box(5000)
-		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err == nil || err.Error() != "could not scroll it into view" {
+		if _, err := (Driver{Tab: ft}).ClickRef(ctx, "e1"); err == nil || err.Error() != "could not scroll it into view" {
 			t.Errorf("err = %v", err)
 		}
 	})
 	t.Run("wide boxes are hit near the left", func(t *testing.T) {
 		ft := newFake()
 		ft.h["refRect"] = func([]any) any { return []float64{0, 300, 1000, 100, 1200, 800} }
-		if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); err != nil {
+		if _, err := (Driver{Tab: ft}).ClickRef(ctx, "e1"); err != nil {
 			t.Fatal(err)
 		}
 		var x, y float64
@@ -221,7 +221,7 @@ func TestClickRef(t *testing.T) {
 		} {
 			ft := newFake()
 			c.set(ft)
-			if _, err := (Driver{T: ft}).ClickRef(ctx, "e1"); !errors.Is(err, boom) {
+			if _, err := (Driver{Tab: ft}).ClickRef(ctx, "e1"); !errors.Is(err, boom) {
 				t.Errorf("%s: %v", c.name, err)
 			}
 		}
@@ -229,7 +229,7 @@ func TestClickRef(t *testing.T) {
 		cancel()
 		ft := newFake()
 		ft.h["refRect"] = box(2000)
-		if _, err := (Driver{T: ft}).ClickRef(cctx, "e1"); !errors.Is(err, context.Canceled) {
+		if _, err := (Driver{Tab: ft}).ClickRef(cctx, "e1"); !errors.Is(err, context.Canceled) {
 			t.Errorf("a cancelled scroll: %v", err)
 		}
 	})
@@ -253,7 +253,7 @@ func TestClickRefInChrome(t *testing.T) {
 	if err := tab.Eval(ctx, "(() => { "+lib+"return PG.ref(document.getElementById('r')); })()", &ref); err != nil {
 		t.Fatal(err)
 	}
-	d := Driver{T: tab}
+	d := Driver{Tab: tab}
 	if ok, err := d.ClickRef(ctx, ref); err != nil || !ok {
 		t.Fatalf("ClickRef = %v, %v", ok, err)
 	}

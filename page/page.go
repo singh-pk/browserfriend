@@ -42,7 +42,7 @@ const lib = `const PG = window.__bfPage || (window.__bfPage = (() => {
 func js(call string, args ...any) string {
 	enc := make([]string, len(args))
 	for i, a := range args {
-		enc[i] = cdp.JS(a)
+		enc[i] = cdp.QuoteJS(a)
 	}
 	return "(() => { " + lib + "return PG." + call + "(" + strings.Join(enc, ", ") + "); })()"
 }
@@ -62,7 +62,7 @@ var _ Tab = (*cdp.Tab)(nil)
 
 // Driver acts on the page in one tab.
 type Driver struct {
-	T Tab
+	Tab Tab
 }
 
 // into scrolls with the mouse wheel until the box rectJS returns ([left, top, width, height, innerWidth,
@@ -72,7 +72,7 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 	covered := 0
 	for try := 0; try < 24; try++ {
 		var r []float64
-		if err := d.T.Eval(ctx, rectJS, &r); err != nil {
+		if err := d.Tab.Eval(ctx, rectJS, &r); err != nil {
 			return 0, 0, err
 		}
 		if len(r) < 6 {
@@ -83,7 +83,7 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 		if cy > vh*0.15 && cy < vh*0.85 || y >= 0 && y+h <= vh && h > 0 {
 			px, py := land(x, y, w, h, salt)
 			var hit bool
-			if covered < 3 && d.T.Eval(ctx, js("hit", px, py), &hit) == nil && !hit {
+			if covered < 3 && d.Tab.Eval(ctx, js("hit", px, py), &hit) == nil && !hit {
 				// Something is drawn over it (a cookie banner, a sticky bar): move it towards the
 				// other end of the window.
 				covered++
@@ -91,10 +91,10 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 				if cy < vh/2 {
 					dy = cy - vh*0.7
 				}
-				if err := d.T.Wheel(ctx, max(-700, min(700, dy))); err != nil {
+				if err := d.Tab.Wheel(ctx, max(-700, min(700, dy))); err != nil {
 					return 0, 0, err
 				}
-				if err := d.T.ScrollEnd(ctx); err != nil {
+				if err := d.Tab.ScrollEnd(ctx); err != nil {
 					return 0, 0, err
 				}
 				continue
@@ -102,16 +102,16 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 			return px, py, nil
 		}
 		if try == 0 {
-			if err := d.T.MoveTo(ctx, vw*(0.4+0.2*frac(salt, 3)), vh*0.5); err != nil {
+			if err := d.Tab.MoveTo(ctx, vw*(0.4+0.2*frac(salt, 3)), vh*0.5); err != nil {
 				return 0, 0, err
 			}
 		}
 		dy := max(-700, min(700, cy-vh/2))
-		if err := d.T.Wheel(ctx, dy); err != nil {
+		if err := d.Tab.Wheel(ctx, dy); err != nil {
 			return 0, 0, err
 		}
 		// Smooth scrolling keeps moving after the wheel event: measure again once it has stopped.
-		if err := d.T.ScrollEnd(ctx); err != nil {
+		if err := d.Tab.ScrollEnd(ctx); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -124,14 +124,14 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 func (d Driver) ClickRef(ctx context.Context, ref string) (bool, error) {
 	rect := js("refRect", ref)
 	var r []float64
-	if err := d.T.Eval(ctx, rect, &r); err != nil || len(r) < 6 {
+	if err := d.Tab.Eval(ctx, rect, &r); err != nil || len(r) < 6 {
 		return false, err
 	}
 	x, y, err := d.into(ctx, rect, ref+strconv.Itoa(rand.IntN(1<<30))) // a new spot on the element each call
 	if err != nil {
 		return false, err
 	}
-	return true, d.T.Click(ctx, x, y)
+	return true, d.Tab.Click(ctx, x, y)
 }
 
 // land is a point inside the box a little off centre, as a hand would land; the same box and key land

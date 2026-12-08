@@ -116,10 +116,10 @@ func savePort(home string, port int) error {
 func (s *Server) addSettings(sf *mcptool.Tool) {
 	mcptool.Add(sf, mcptool.Func{
 		Name: "settings", Summary: "read or change the settings",
-		Desc: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
+		Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 			"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
 			"Program limits and the browser take effect on the next start.",
-		Schema: mcptool.S{"type": "object", "additionalProperties": true},
+		Schema: mcptool.Object{"type": "object", "additionalProperties": true},
 	}, s.settings)
 }
 

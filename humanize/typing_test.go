@@ -239,7 +239,7 @@ func TestFieldFirstKeyHasNoWait(t *testing.T) {
 		if k := ty.Next('a'); k.Before != 0 {
 			t.Errorf("first key waits %v", k.Before)
 		}
-		if k := ty.Next('b'); k.Before < Ms(Default.MinUpMs) || k.Hold < Ms(Default.Hold[0]) || k.Hold > Ms(Default.Hold[1]) {
+		if k := ty.Next('b'); k.Before < Milliseconds(Default.MinUpMs) || k.Hold < Milliseconds(Default.Hold[0]) || k.Hold > Milliseconds(Default.Hold[1]) {
 			t.Errorf("second key %+v", k)
 		}
 	}

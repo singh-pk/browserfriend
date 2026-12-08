@@ -31,13 +31,13 @@ func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int
 	p := &proxy{out: &sender{w: out}, waiting: map[int64]chan message{}}
 	rd := newLines(in, 0)
 	start, err := rd.next()
-	if err != nil || start.Op != opStart || start.Limits == nil {
+	if err != nil || start.Operation != opStart || start.Limits == nil {
 		fmt.Fprintln(os.Stderr, "codemode-worker: no program to run:", err)
 		return 2
 	}
 	if start.Version != version {
 		msg := fmt.Sprintf("the server was updated: restart the session (this session runs %s, the installed server is %s)", start.Version, version)
-		p.out.send(message{Op: opDone, Text: msg, Failed: true})
+		p.out.send(message{Operation: opDone, Text: msg, Failed: true})
 		return 1
 	}
 	timers := &exitTimers{exit: exit}
@@ -48,9 +48,9 @@ func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int
 		timers.after(grace, "the server closed the pipe")
 	})
 	res, err := Run(ctx, p.env(ctx, start.Global, start.Names), *start.Limits, start.Code)
-	done := message{Op: opDone, Text: string(res)} // a string, so the server gets the JSON byte for byte
+	done := message{Operation: opDone, Text: string(res)} // a string, so the server gets the JSON byte for byte
 	if err != nil {
-		done = message{Op: opDone, Text: err.Error(), Failed: true}
+		done = message{Operation: opDone, Text: err.Error(), Failed: true}
 	}
 	if p.out.send(done) != nil {
 		return 1
@@ -173,7 +173,7 @@ func (p *proxy) env(ctx context.Context, global string, names []string) Env {
 			if slices.Contains(names, name) {
 				return nil
 			}
-			text, err := p.ask(ctx, message{Op: opLookup, Name: name})
+			text, err := p.ask(ctx, message{Operation: opLookup, Name: name})
 			switch {
 			case err != nil:
 				return err
@@ -182,9 +182,9 @@ func (p *proxy) env(ctx context.Context, global string, names []string) Env {
 			}
 			return nil
 		},
-		Help: func(name string) (string, error) { return p.ask(ctx, message{Op: opHelp, Name: name}) },
+		Help: func(name string) (string, error) { return p.ask(ctx, message{Operation: opHelp, Name: name}) },
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
-			return p.ask(ctx, message{Op: opCall, Name: name, Args: args})
+			return p.ask(ctx, message{Operation: opCall, Name: name, Args: args})
 		},
 	}
 }

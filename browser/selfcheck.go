@@ -66,17 +66,17 @@ func CheckAt(ctx context.Context, ws string, tabs *cdp.Tabs) (BrowserCheck, erro
 
 func judgeSigns(raw string) (BrowserCheck, error) {
 	var v struct {
-		UA      string   `json:"ua"`
-		WD      bool     `json:"wd"`
-		Plugins int      `json:"plugins"`
-		Langs   []string `json:"langs"`
-		Chrome  bool     `json:"chrome"`
+		UserAgent string   `json:"ua"`
+		Webdriver bool     `json:"wd"`
+		Plugins   int      `json:"plugins"`
+		Langs     []string `json:"langs"`
+		Chrome    bool     `json:"chrome"`
 	}
 	if err := json.Unmarshal([]byte(raw), &v); err != nil {
 		return BrowserCheck{}, err
 	}
-	c := BrowserCheck{UserAgent: v.UA, Webdriver: v.WD, Plugins: v.Plugins, Languages: v.Langs, HasChrome: v.Chrome}
-	c.Headless = strings.Contains(strings.ToLower(v.UA), "headless")
+	c := BrowserCheck{UserAgent: v.UserAgent, Webdriver: v.Webdriver, Plugins: v.Plugins, Languages: v.Langs, HasChrome: v.Chrome}
+	c.Headless = strings.Contains(strings.ToLower(v.UserAgent), "headless")
 	if c.Webdriver {
 		c.Problems = append(c.Problems, "navigator.webdriver is true: the browser was started with automation flags. Close it and start it again without them.")
 	}

@@ -120,8 +120,8 @@ func (t *Typist) Next(r rune) Key {
 	if t.hasPrev {
 		// The interval runs key down to key down; the previous key's hold already used part of it.
 		before = t.interval(t.prev, r) - t.held
-		if before < Ms(t.s.MinUpMs) {
-			before = Ms(t.s.MinUpMs) + time.Duration(t.src.exp()*float64(10*time.Millisecond))
+		if before < Milliseconds(t.s.MinUpMs) {
+			before = Milliseconds(t.s.MinUpMs) + time.Duration(t.src.exp()*float64(10*time.Millisecond))
 		}
 		before += t.think(t.prev, r)
 	}
@@ -141,7 +141,7 @@ func (t *Typist) Next(r rune) Key {
 func (t *Typist) interval(prev, r rune) time.Duration {
 	m := t.mean * t.keyFactor(prev, r) * t.drift()
 	ms := m*t.s.Mu + m*t.s.Sigma*t.src.norm() + m*t.s.Tau*t.src.exp()
-	return clamp(Ms(ms), Ms(t.s.Interval[0]), Ms(t.s.Interval[1]))
+	return clamp(Milliseconds(ms), Milliseconds(t.s.Interval[0]), Milliseconds(t.s.Interval[1]))
 }
 
 // keyFactor is how much slower (above 1) or faster the step from prev to r is than plain letters.
@@ -209,15 +209,15 @@ func (t *Typist) think(prev, r rune) time.Duration {
 	if t.src.float() >= p {
 		return 0
 	}
-	return logNormal(t.src, Ms(t.s.ThinkMs), t.s.ThinkSigma)
+	return logNormal(t.src, Milliseconds(t.s.ThinkMs), t.s.ThinkSigma)
 }
 
 func (t *Typist) hold(r rune) time.Duration {
-	m := Ms(t.s.HoldMs)
+	m := Milliseconds(t.s.HoldMs)
 	if shifted(r) {
 		m = time.Duration(float64(m) * t.s.HoldShift)
 	}
-	return clamp(logNormal(t.src, m, t.s.HoldSigma), Ms(t.s.Hold[0]), Ms(t.s.Hold[1]))
+	return clamp(logNormal(t.src, m, t.s.HoldSigma), Milliseconds(t.s.Hold[0]), Milliseconds(t.s.Hold[1]))
 }
 
 // shifted reports whether r needs Shift on a US keyboard.

@@ -15,10 +15,10 @@ func TestLines(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 200<<10) // past the reader's 64 KB buffer
 	rd := newLines(strings.NewReader(`{"op":"call","id":7,"name":"echo","args":{"a":1}}`+"\n"+`{"op":"done","text":"`+long+`"}`+"\n"), 0)
-	if m, err := rd.next(); err != nil || m.Op != opCall || m.ID != 7 || m.Name != "echo" || string(m.Args) != `{"a":1}` {
+	if m, err := rd.next(); err != nil || m.Operation != opCall || m.ID != 7 || m.Name != "echo" || string(m.Args) != `{"a":1}` {
 		t.Errorf("first: %+v, %v", m, err)
 	}
-	if m, err := rd.next(); err != nil || m.Op != opDone || m.Text != long {
+	if m, err := rd.next(); err != nil || m.Operation != opDone || m.Text != long {
 		t.Errorf("long line: %d bytes, %v", len(m.Text), err)
 	}
 	if _, err := rd.next(); err != io.EOF {
@@ -46,7 +46,7 @@ func TestSender(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Go(func() {
-			if err := s.send(message{Op: opReply, ID: int64(i + 1), Text: text}); err != nil {
+			if err := s.send(message{Operation: opReply, ID: int64(i + 1), Text: text}); err != nil {
 				t.Error(err)
 			}
 		})
@@ -68,10 +68,10 @@ func TestSender(t *testing.T) {
 		t.Errorf("%d of %d messages", len(seen), n)
 	}
 
-	if err := s.send(message{Op: opCall, Args: json.RawMessage("{")}); err == nil {
+	if err := s.send(message{Operation: opCall, Args: json.RawMessage("{")}); err == nil {
 		t.Error("sent arguments that are not JSON")
 	}
-	if err := s.send(message{Op: opDone}); !errors.Is(err, io.ErrClosedPipe) {
+	if err := s.send(message{Operation: opDone}); !errors.Is(err, io.ErrClosedPipe) {
 		t.Errorf("send on a closed pipe: %v", err)
 	}
 }

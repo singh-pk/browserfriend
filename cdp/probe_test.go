@@ -60,18 +60,18 @@ func TestMainWorldAndRuntimeProbe(t *testing.T) {
 	}
 }
 
-func TestJS(t *testing.T) {
+func TestQuoteJS(t *testing.T) {
 	t.Parallel()
 	// HTML-escaped, so the code cannot close the script element it is put in.
-	if JS(`a"b</script>`) != `"a\"b\u003c/script\u003e"` || JS([]any{1, "x"}) != `[1,"x"]` {
-		t.Errorf("JS %s", JS(`a"b</script>`))
+	if QuoteJS(`a"b</script>`) != `"a\"b\u003c/script\u003e"` || QuoteJS([]any{1, "x"}) != `[1,"x"]` {
+		t.Errorf("JS %s", QuoteJS(`a"b</script>`))
 	}
 	defer func() {
 		if recover() == nil {
 			t.Error("JS of a value JSON can't hold did not panic")
 		}
 	}()
-	JS(make(chan int))
+	QuoteJS(make(chan int))
 }
 
 // Against a real Chrome: the server's own tab does not look watched, its isolated world is invisible to

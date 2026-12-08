@@ -20,65 +20,65 @@ import (
 func (s *Server) addActs(sf *mcptool.Tool) {
 	mcptool.Add(sf, mcptool.Func{
 		Name: "open", Summary: "load a URL",
-		Desc:   "Loads url in tab, or in a new tab (its own window) when tab is left out. Returns {tab, url, title}.",
-		Schema: obj([]string{"url"}, mcptool.S{"url": str("http(s) address; https:// is added when it has no scheme.")}),
+		Description: "Loads url in tab, or in a new tab (its own window) when tab is left out. Returns {tab, url, title}.",
+		Schema:      obj([]string{"url"}, mcptool.Object{"url": str("http(s) address; https:// is added when it has no scheme.")}),
 	}, s.open)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "click", Summary: "click a control",
-		Desc:   "Clicks the control like a person: scrolls it into view, clear of overlays. Returns {tab, url, title}.",
-		Schema: obj([]string{"ref"}, mcptool.S{"ref": refArg}),
+		Description: "Clicks the control like a person: scrolls it into view, clear of overlays. Returns {tab, url, title}.",
+		Schema:      obj([]string{"ref"}, mcptool.Object{"ref": refArg}),
 	}, s.click)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "type", Summary: "type into a field",
-		Desc: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title}.",
-		Schema: obj([]string{"ref", "text"}, mcptool.S{
+		Description: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title}.",
+		Schema: obj([]string{"ref", "text"}, mcptool.Object{
 			"ref": refArg, "text": str("What to type; a newline is Shift+Enter."),
-			"clear":  mcptool.S{"type": "boolean", "description": "Empty the field first."},
-			"submit": mcptool.S{"type": "boolean", "description": "Press Enter after."},
+			"clear":  mcptool.Object{"type": "boolean", "description": "Empty the field first."},
+			"submit": mcptool.Object{"type": "boolean", "description": "Press Enter after."},
 		}),
 	}, s.typeText)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "select", Summary: "pick an option in a dropdown",
-		Desc:   "Picks the option of a dropdown (a select) by its text, typing it as a person would on the focused dropdown. Returns {tab, url, title}.",
-		Schema: obj([]string{"ref", "option"}, mcptool.S{"ref": refArg, "option": str("The option's text, or its start.")}),
+		Description: "Picks the option of a dropdown (a select) by its text, typing it as a person would on the focused dropdown. Returns {tab, url, title}.",
+		Schema:      obj([]string{"ref", "option"}, mcptool.Object{"ref": refArg, "option": str("The option's text, or its start.")}),
 	}, s.selectOption)
 
 	keys := []string{"Enter", "Tab", "Backspace", "Escape", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"}
 	mcptool.Add(sf, mcptool.Func{
 		Name: "press", Summary: "press a key",
-		Desc:   "Presses a named key in the focused element. Returns {tab, url, title}.",
-		Schema: obj([]string{"key"}, mcptool.S{"key": mcptool.S{"type": "string", "enum": keys}}),
+		Description: "Presses a named key in the focused element. Returns {tab, url, title}.",
+		Schema:      obj([]string{"key"}, mcptool.Object{"key": mcptool.Object{"type": "string", "enum": keys}}),
 	}, s.press)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "scroll", Summary: "scroll the page",
-		Desc:   "Scrolls with the mouse wheel by dy pixels (negative is up). Returns {tab, url, title}.",
-		Schema: obj(nil, mcptool.S{"dy": mcptool.S{"type": "number", "description": "Pixels; 600 when left out."}}),
+		Description: "Scrolls with the mouse wheel by dy pixels (negative is up). Returns {tab, url, title}.",
+		Schema:      obj(nil, mcptool.Object{"dy": mcptool.Object{"type": "number", "description": "Pixels; 600 when left out."}}),
 	}, s.scroll)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "back", Summary: "go back a page",
-		Desc: "Goes back one page, as the back button does. Returns {tab, url, title}.", Schema: obj(nil, nil),
+		Description: "Goes back one page, as the back button does. Returns {tab, url, title}.", Schema: obj(nil, nil),
 	}, s.back)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "wait", Summary: "wait for text or time",
-		Desc:   "Waits until the page shows text (up to 30 s), or for ms milliseconds. Returns {tab, url, title}.",
-		Schema: obj(nil, mcptool.S{"text": str("Text to wait for."), "ms": mcptool.S{"type": "integer", "minimum": 0, "maximum": 30000}}),
+		Description: "Waits until the page shows text (up to 30 s), or for ms milliseconds. Returns {tab, url, title}.",
+		Schema:      obj(nil, mcptool.Object{"text": str("Text to wait for."), "ms": mcptool.Object{"type": "integer", "minimum": 0, "maximum": 30000}}),
 	}, s.wait)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "upload", Summary: "put files on a file input",
-		Desc:   "Puts local files on the file input, as choosing them in the file picker does. Returns {tab, url, title}.",
-		Schema: obj([]string{"ref", "files"}, mcptool.S{"ref": refArg, "files": mcptool.S{"type": "array", "items": mcptool.S{"type": "string"}, "description": "Absolute paths."}}),
+		Description: "Puts local files on the file input, as choosing them in the file picker does. Returns {tab, url, title}.",
+		Schema:      obj([]string{"ref", "files"}, mcptool.Object{"ref": refArg, "files": mcptool.Object{"type": "array", "items": mcptool.Object{"type": "string"}, "description": "Absolute paths."}}),
 	}, s.upload)
 
 	mcptool.Add(sf, mcptool.Func{
 		Name: "close", Summary: "close a tab",
-		Desc: "Closes the tab.", Schema: obj([]string{"tab"}, mcptool.S{"tab": str("The tab to close (t1...).")}),
+		Description: "Closes the tab.", Schema: obj([]string{"tab"}, mcptool.Object{"tab": str("The tab to close (t1...).")}),
 	}, s.close)
 }
 
@@ -136,7 +136,7 @@ func (s *Server) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, e
 	if err != nil {
 		return nil, "", err
 	}
-	ok, err := page.Driver{T: t}.ClickRef(ctx, ref)
+	ok, err := page.Driver{Tab: t}.ClickRef(ctx, ref)
 	if err == nil && !ok {
 		err = mcptool.Shown(ref + " is not on the page now: take a new snapshot")
 	}
@@ -190,8 +190,8 @@ func (s *Server) selectOption(ctx context.Context, in args) (any, error) {
 		Type, Text string
 		Options    []string
 	}
-	raw, err := page.Query(ctx, t, `const e = PG.el(`+cdp.JS(in.Ref)+`); if (!e || e.tagName !== 'SELECT') return null;
-const opts = [...e.options].map(o => o.text.trim()), want = `+cdp.JS(strings.ToLower(in.Option))+`;
+	raw, err := page.Query(ctx, t, `const e = PG.el(`+cdp.QuoteJS(in.Ref)+`); if (!e || e.tagName !== 'SELECT') return null;
+const opts = [...e.options].map(o => o.text.trim()), want = `+cdp.QuoteJS(strings.ToLower(in.Option))+`;
 let i = opts.findIndex(o => o.toLowerCase() === want); if (i < 0) i = opts.findIndex(o => o.toLowerCase().startsWith(want));
 if (i < 0) return {options: opts};
 const lo = opts.map(o => o.toLowerCase()); let n = 1;
@@ -213,7 +213,7 @@ e.focus(); return {type: opts[i].slice(0, n), text: opts[i]};`)
 	if err := t.Type(ctx, pick.Type); err != nil {
 		return nil, err
 	}
-	got, err := page.Query(ctx, t, `return PG.el(`+cdp.JS(in.Ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
+	got, err := page.Query(ctx, t, `return PG.el(`+cdp.QuoteJS(in.Ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
 	if err == nil && string(got) != strconv.Quote(pick.Text) {
 		err = mcptool.Shown(fmt.Sprintf("typing %q did not pick %q (the dropdown shows %s)", pick.Type, pick.Text, got))
 	}
@@ -240,8 +240,8 @@ func (s *Server) scroll(ctx context.Context, in args) (any, error) {
 		return nil, err
 	}
 	dy := 600.0
-	if in.Dy != nil {
-		dy = *in.Dy
+	if in.DeltaY != nil {
+		dy = *in.DeltaY
 	}
 	if err := t.Wheel(ctx, dy); err != nil {
 		return nil, err
@@ -269,7 +269,7 @@ func (s *Server) wait(ctx context.Context, in args) (any, error) {
 		return nil, err
 	}
 	if in.Text == "" {
-		if err := clock.Sleep(ctx, time.Duration(in.Ms)*time.Millisecond); err != nil {
+		if err := clock.Sleep(ctx, time.Duration(in.Milliseconds)*time.Millisecond); err != nil {
 			return nil, err
 		}
 		return s.status(ctx, t, id)
@@ -277,7 +277,7 @@ func (s *Server) wait(ctx context.Context, in args) (any, error) {
 
 	wctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	ok, err := t.WaitFor(wctx, "document.body && document.body.innerText.includes("+cdp.JS(in.Text)+")", nil)
+	ok, err := t.WaitFor(wctx, "document.body && document.body.innerText.includes("+cdp.QuoteJS(in.Text)+")", nil)
 	if err == nil && !ok {
 		err = mcptool.Shown(fmt.Sprintf("%q did not appear within 30 s", in.Text))
 	}

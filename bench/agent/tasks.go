@@ -84,7 +84,7 @@ var tasks = []task{
 			n := map[string]int{}
 			best := ""
 			for _, c := range cityRows {
-				if c.Pop > 5_000_000 {
+				if c.Population > 5_000_000 {
 					n[c.Country]++
 					if best == "" || n[c.Country] > n[best] {
 						best = c.Country

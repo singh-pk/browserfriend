@@ -68,9 +68,9 @@ func TestBadSchemaPanics(t *testing.T) {
 	t.Parallel()
 	tool := newFixture(t).tool
 	none := func(context.Context, struct{}) (any, error) { return nil, nil }
-	for name, schema := range map[string]S{
+	for name, schema := range map[string]Object{
 		"a_type_not_a_name": {"type": 3},
-		"a_bad_default":     {"type": "object", "properties": S{"n": S{"type": "integer", "default": "x"}}},
+		"a_bad_default":     {"type": "object", "properties": Object{"n": Object{"type": "integer", "default": "x"}}},
 		"not_json":          {"type": "object", "x": func() {}},
 	} {
 		panics(t, name, func() { Add(tool, Func{Name: name, Schema: schema}, none) })

@@ -19,15 +19,15 @@ import (
 	"github.com/singh-pk/browserfriend/codemode"
 )
 
-// S is a JSON Schema fragment.
-type S = map[string]any
+// Object is a JSON Schema fragment.
+type Object = map[string]any
 
 // Func is one function the model can call, as it sees it.
 type Func struct {
-	Name    string // e.g. snapshot: lowercase letters, digits and _
-	Summary string // one line for the catalog
-	Desc    string // the full description, in its help
-	Schema  S      // the input schema: an object
+	Name        string // e.g. snapshot: lowercase letters, digits and _
+	Summary     string // one line for the catalog
+	Description string // the full description, in its help
+	Schema      Object // the input schema: an object
 }
 
 // Config sets up the tool.

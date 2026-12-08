@@ -29,7 +29,7 @@ func startStuck(t *testing.T, l Limits) (*exec.Cmd, func() error, *bytes.Buffer)
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cmd.Process.Kill() })
-	if err := (&sender{w: in}).send(message{Op: opStart, Version: testVersion, Code: stuck, Limits: &l, Global: "rf", Names: []string{"echo"}}); err != nil {
+	if err := (&sender{w: in}).send(message{Operation: opStart, Version: testVersion, Code: stuck, Limits: &l, Global: "rf", Names: []string{"echo"}}); err != nil {
 		t.Fatal(err)
 	}
 	return cmd, in.Close, &stderr
@@ -125,18 +125,18 @@ func fakeServer(rd *lines, out *sender, hung chan<- message) {
 		if err != nil {
 			return
 		}
-		r := message{Op: opReply, ID: m.ID}
+		r := message{Operation: opReply, ID: m.ID}
 		switch {
-		case m.Op == opLookup && m.Name == "send":
+		case m.Operation == opLookup && m.Name == "send":
 			r.Text = "send is not available"
-		case m.Op == opHelp:
+		case m.Operation == opHelp:
 			r.Text = "help for " + m.Name
 		case m.Name == "fail":
 			r.Text, r.Failed = "it failed", true
 		case m.Name == "hang":
 			hung <- m
 			continue
-		case m.Op == opCall:
+		case m.Operation == opCall:
 			r.Text = string(m.Args)
 		}
 		out.send(r)

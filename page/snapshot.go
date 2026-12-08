@@ -55,7 +55,7 @@ func TakeSnapshot(ctx context.Context, t Tab, full bool) (Snapshot, error) {
 		scope = "full"
 	}
 	var s Snapshot
-	err := t.Eval(ctx, "(() => { "+lib+"return ("+snapshotJS+")("+cdp.JS(scope)+"); })()", &s)
+	err := t.Eval(ctx, "(() => { "+lib+"return ("+snapshotJS+")("+cdp.QuoteJS(scope)+"); })()", &s)
 	return s, err
 }
 

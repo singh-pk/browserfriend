@@ -96,7 +96,7 @@ func start(t *testing.T) (*session, string) {
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	home := t.TempDir()
-	set, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": browsertest.Exe(t)}, "timing": map[string]any{"pace": 0}})
+	set, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": browsertest.FakeBrowser(t)}, "timing": map[string]any{"pace": 0}})
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), set, 0o600); err != nil {
 		t.Fatal(err)
 	}

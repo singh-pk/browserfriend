@@ -59,7 +59,7 @@ func testSession(t *testing.T, port int) (*session, string) {
 		Name:        "the test browser",
 		ProfileDir:  filepath.Join(home, "chrome-profile"),
 		SessionFile: filepath.Join(home, "browser-session"),
-		Executable:  browsertest.Exe(t),
+		Executable:  browsertest.FakeBrowser(t),
 		SavePort:    func(p int) error { s.setPort(p); return nil },
 	}
 	dir := s.base.ProfileDir

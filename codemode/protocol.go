@@ -23,17 +23,17 @@ const (
 )
 
 type message struct {
-	Op      string          `json:"op"`
-	ID      int64           `json:"id,omitempty"`
-	Version string          `json:"version,omitempty"` // start: the server's version, which the worker must be
-	Code    string          `json:"code,omitempty"`
-	Limits  *Limits         `json:"limits,omitempty"`
-	Global  string          `json:"global,omitempty"`
-	Names   []string        `json:"names,omitempty"`
-	Name    string          `json:"name,omitempty"`
-	Args    json.RawMessage `json:"args,omitempty"`
-	Text    string          `json:"text,omitempty"`
-	Failed  bool            `json:"failed,omitempty"` // Text is an error message
+	Operation string          `json:"op"`
+	ID        int64           `json:"id,omitempty"`
+	Version   string          `json:"version,omitempty"` // start: the server's version, which the worker must be
+	Code      string          `json:"code,omitempty"`
+	Limits    *Limits         `json:"limits,omitempty"`
+	Global    string          `json:"global,omitempty"`
+	Names     []string        `json:"names,omitempty"`
+	Name      string          `json:"name,omitempty"`
+	Args      json.RawMessage `json:"args,omitempty"`
+	Text      string          `json:"text,omitempty"`
+	Failed    bool            `json:"failed,omitempty"` // Text is an error message
 }
 
 // maxLine is the longest message the server reads from a worker: a call's arguments (maxArgs, counted

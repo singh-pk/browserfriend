@@ -65,10 +65,10 @@ func Throwaway(t testing.TB) string {
 	return ws
 }
 
-// Exe writes a stand-in for the browser executable that starts the installed Chrome headless with the
+// FakeBrowser writes a stand-in for the browser executable that starts the installed Chrome headless with the
 // arguments it is given, for tests that launch through browser.Ensure. The test is skipped when no
 // Chrome is installed.
-func Exe(t testing.TB) string {
+func FakeBrowser(t testing.TB) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script stands in for the browser")

@@ -32,10 +32,10 @@ func TestMain(m *testing.M) {
 			rd := newLines(os.Stdin, 0)
 			rd.next()
 			out := &sender{w: os.Stdout}
-			out.send(message{Op: opCall, ID: 1, Name: "send", Args: json.RawMessage(`{}`)})
+			out.send(message{Operation: opCall, ID: 1, Name: "send", Args: json.RawMessage(`{}`)})
 			r, _ := rd.next()
 			b, _ := json.Marshal(r.Text)
-			out.send(message{Op: opDone, Text: string(b)})
+			out.send(message{Operation: opDone, Text: string(b)})
 			os.Exit(0)
 		}
 	}

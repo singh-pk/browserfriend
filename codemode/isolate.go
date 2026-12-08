@@ -66,7 +66,7 @@ func Isolated(ctx context.Context, env Env, lim Limits, code string, w Worker) (
 
 	e := &serverSide{env: env, lim: lim, out: &sender{w: stdin}, sem: make(chan struct{}, max(1, lim.Parallel))}
 	var res json.RawMessage
-	err = e.out.send(message{Op: opStart, Version: w.Version, Code: code, Limits: &lim, Global: env.Global, Names: env.Names})
+	err = e.out.send(message{Operation: opStart, Version: w.Version, Code: code, Limits: &lim, Global: env.Global, Names: env.Names})
 	if err == nil {
 		res, err = e.serve(ctx, newLines(stdout, maxLine))
 	}
@@ -174,7 +174,7 @@ func (e *serverSide) serve(ctx context.Context, rd *lines) (json.RawMessage, err
 			}
 			return nil, fmt.Errorf("it ended without a result (%v)", err)
 		}
-		switch m.Op {
+		switch m.Operation {
 		case opDone:
 			if m.Failed {
 				return nil, &Error{Msg: m.Text}
@@ -198,7 +198,7 @@ func (e *serverSide) serve(ctx context.Context, rd *lines) (json.RawMessage, err
 		case opCall:
 			e.call(ctx, m)
 		default:
-			return nil, fmt.Errorf("%w: a message %q", errGarbled, m.Op)
+			return nil, fmt.Errorf("%w: a message %q", errGarbled, m.Operation)
 		}
 	}
 }
@@ -244,7 +244,7 @@ func (e *serverSide) count(name string) error {
 
 // reply answers message id; a worker that is gone no longer hears it.
 func (e *serverSide) reply(id int64, text string, err error) {
-	m := message{Op: opReply, ID: id, Text: text}
+	m := message{Operation: opReply, ID: id, Text: text}
 	if err != nil {
 		m.Text, m.Failed = err.Error(), true
 	}

@@ -21,7 +21,7 @@ func (t *Tab) MainWorld(ctx context.Context, code string) (string, error) {
   const v = root.getAttribute(%q);
   root.removeAttribute(%q);
   return v;
-})()`, JS(src), attr, attr)
+})()`, QuoteJS(src), attr, attr)
 	var out *string
 	if err := t.Eval(ctx, js, &out); err != nil {
 		return "", err
@@ -32,12 +32,12 @@ func (t *Tab) MainWorld(ctx context.Context, code string) (string, error) {
 	return *out, nil
 }
 
-// JS is v as a JavaScript literal (its JSON), to put a value into a script: no string can break out of
+// QuoteJS is v as a JavaScript literal (its JSON), to put a value into a script: no string can break out of
 // its quotes, and "</script>" is escaped.
-func JS(v any) string {
+func QuoteJS(v any) string {
 	b, err := json.Marshal(v)
 	if err != nil {
-		panic(fmt.Sprintf("cdp.JS: %v", err)) // a caller passed a value JSON can't hold
+		panic(fmt.Sprintf("cdp.QuoteJS: %v", err)) // a caller passed a value JSON can't hold
 	}
 	return string(b)
 }

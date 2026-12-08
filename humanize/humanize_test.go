@@ -32,8 +32,8 @@ func TestSpan(t *testing.T) {
 func TestSpanEmptyRange(t *testing.T) {
 	t.Parallel()
 	for _, r := range []Range{{500, 500}, {500, 200}} {
-		if d := Span(Seeded(1, 2), r); d != Ms(r[0]) {
-			t.Errorf("Span(%v) = %v, want %v", r, d, Ms(r[0]))
+		if d := Span(Seeded(1, 2), r); d != Milliseconds(r[0]) {
+			t.Errorf("Span(%v) = %v, want %v", r, d, Milliseconds(r[0]))
 		}
 	}
 }
@@ -54,9 +54,9 @@ func TestGlobal(t *testing.T) {
 	}
 }
 
-func TestMs(t *testing.T) {
+func TestMilliseconds(t *testing.T) {
 	t.Parallel()
-	if got := Ms(1.5); got != 1500*time.Microsecond {
-		t.Errorf("Ms(1.5) = %v", got)
+	if got := Milliseconds(1.5); got != 1500*time.Microsecond {
+		t.Errorf("Milliseconds(1.5) = %v", got)
 	}
 }

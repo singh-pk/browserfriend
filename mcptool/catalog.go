@@ -19,7 +19,7 @@ func (t *Tool) Help(name string) (string, error) {
 }
 
 func (t *Tool) help(f *function) string {
-	text := t.cfg.Global + "." + f.Name + "(" + signature(f.Schema, true) + ")\n" + f.Desc
+	text := t.cfg.Global + "." + f.Name + "(" + signature(f.Schema, true) + ")\n" + f.Description
 	if notes := paramNotes(f.Schema, ""); len(notes) > 0 {
 		text += "\nParameters:\n" + strings.Join(notes, "\n")
 	}
@@ -96,8 +96,8 @@ func distance(a, b string) int {
 // signature renders an object schema's properties as {a, b?: int, c?: x|y}: required first in their
 // order, then the optional ones by name. Strings have no type. full spells out every enum value and
 // nested object; the catalog's compact form shortens long enums and writes nested objects as {...}.
-func signature(schema S, full bool) string {
-	props, _ := schema["properties"].(S)
+func signature(schema Object, full bool) string {
+	props, _ := schema["properties"].(Object)
 	if len(props) == 0 {
 		return ""
 	}
@@ -116,7 +116,7 @@ func signature(schema S, full bool) string {
 		if !slices.Contains(req, k) {
 			name += "?"
 		}
-		p, _ := props[k].(S)
+		p, _ := props[k].(Object)
 		if t := typeOf(p, full); t != "" {
 			name += ": " + t
 		}
@@ -126,7 +126,7 @@ func signature(schema S, full bool) string {
 }
 
 // required are the schema's required properties, written in Go ([]string) or decoded from JSON ([]any).
-func required(schema S) []string {
+func required(schema Object) []string {
 	switch r := schema["required"].(type) {
 	case []string:
 		return r
@@ -141,7 +141,7 @@ func required(schema S) []string {
 }
 
 // typeOf renders one property's type: "" for a plain string.
-func typeOf(p S, full bool) string {
+func typeOf(p Object, full bool) string {
 	if e, ok := p["enum"].([]string); ok {
 		if !full && len(e) > 5 {
 			return strings.Join(e[:3], "|") + "|..."
@@ -160,7 +160,7 @@ func typeOf(p S, full bool) string {
 	case "boolean":
 		return "bool"
 	case "array":
-		items, _ := p["items"].(S)
+		items, _ := p["items"].(Object)
 		return "[" + cmp.Or(typeOf(items, full), "string") + "]"
 	case "object":
 		if _, ok := p["properties"]; ok && full {
@@ -172,15 +172,15 @@ func typeOf(p S, full bool) string {
 }
 
 // paramNotes are the parameters' own descriptions, nested ones by their path (a.b, list[].c).
-func paramNotes(schema S, prefix string) []string {
-	props, _ := schema["properties"].(S)
+func paramNotes(schema Object, prefix string) []string {
+	props, _ := schema["properties"].(Object)
 	var out []string
 	for _, k := range slices.Sorted(maps.Keys(props)) {
-		p, _ := props[k].(S)
+		p, _ := props[k].(Object)
 		if d, _ := p["description"].(string); d != "" {
 			out = append(out, "- "+prefix+k+": "+d)
 		}
-		if items, ok := p["items"].(S); ok && items["type"] == "object" {
+		if items, ok := p["items"].(Object); ok && items["type"] == "object" {
 			out = append(out, paramNotes(items, prefix+k+"[].")...)
 		} else if p["type"] == "object" {
 			out = append(out, paramNotes(p, prefix+k+".")...)

@@ -56,8 +56,8 @@ func byName(n string) product {
 }
 
 type cities struct {
-	City, Country string
-	Pop, Area     int
+	City, Country    string
+	Population, Area int
 }
 
 var cityRows = func() []cities {
@@ -185,7 +185,7 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var b strings.Builder
 		b.WriteString("<h1>Large cities</h1><table border=1><tr><th>City</th><th>Country</th><th>Population</th><th>Area (km²)</th></tr>")
 		for _, c := range cityRows {
-			fmt.Fprintf(&b, "<tr><td>%s</td><td>%s</td><td>%d</td><td>%d</td></tr>", c.City, c.Country, c.Pop, c.Area)
+			fmt.Fprintf(&b, "<tr><td>%s</td><td>%s</td><td>%d</td><td>%d</td></tr>", c.City, c.Country, c.Population, c.Area)
 		}
 		page(w, "Cities", b.String()+"</table>")
 	case p == "/article":

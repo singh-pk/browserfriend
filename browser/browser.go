@@ -100,15 +100,15 @@ func IsRunning(c Config) Running {
 		return Running{}
 	}
 	var v struct {
-		Browser string `json:"Browser"`
-		WS      string `json:"webSocketDebuggerUrl"`
+		Browser      string `json:"Browser"`
+		WebSocketURL string `json:"webSocketDebuggerUrl"`
 	}
 	json.NewDecoder(res.Body).Decode(&v)
-	return Running{Running: true, Version: v.Browser, ws: v.WS}
+	return Running{Running: true, Version: v.Browser, ws: v.WebSocketURL}
 }
 
-// WSURL is the debugging websocket of the browser on the session's port, or "" when none answers.
-func WSURL(c Config) string { return IsRunning(c).ws }
+// WebSocketURL is the debugging websocket of the browser on the session's port, or "" when none answers.
+func WebSocketURL(c Config) string { return IsRunning(c).ws }
 
 // Ensure makes sure the session's browser runs on its port, deciding by what is on the port
 // (DecidePort), and returns its debugging websocket. One call at a time per profile in this process.

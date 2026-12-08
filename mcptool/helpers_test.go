@@ -55,13 +55,13 @@ func newFixture(t *testing.T) *fixture {
 		Worker: testWorker,
 		Events: func() []any { f.mu.Lock(); defer f.mu.Unlock(); ev := f.events; f.events = nil; return ev },
 	})
-	Add(f.tool, Func{Name: "status", Summary: "how things are", Desc: "The status.", Schema: S{"type": "object", "properties": S{}}},
+	Add(f.tool, Func{Name: "status", Summary: "how things are", Description: "The status.", Schema: Object{"type": "object", "properties": Object{}}},
 		func(context.Context, struct{}) (any, error) { return map[string]any{"ok": true}, nil })
-	Add(f.tool, Func{Name: "note", Summary: "repeat a note", Desc: "Repeats text.", Schema: S{"type": "object", "required": []string{"text"}, "properties": S{
-		"text":  S{"type": "string", "description": "What to repeat."},
-		"times": S{"type": "integer", "minimum": 1, "default": 1},
+	Add(f.tool, Func{Name: "note", Summary: "repeat a note", Description: "Repeats text.", Schema: Object{"type": "object", "required": []string{"text"}, "properties": Object{
+		"text":  Object{"type": "string", "description": "What to repeat."},
+		"times": Object{"type": "integer", "minimum": 1, "default": 1},
 	}}}, func(_ context.Context, in noteIn) (any, error) { return strings.Repeat(in.Text, in.Times), nil })
-	Add(f.tool, Func{Name: "fails", Summary: "fails", Desc: "Fails.", Schema: S{"type": "object", "properties": S{"how": S{"type": "string", "enum": []string{"said", "plain", "panic"}}}}},
+	Add(f.tool, Func{Name: "fails", Summary: "fails", Description: "Fails.", Schema: Object{"type": "object", "properties": Object{"how": Object{"type": "string", "enum": []string{"said", "plain", "panic"}}}}},
 		func(_ context.Context, in struct {
 			How string `json:"how"`
 		},
@@ -74,8 +74,8 @@ func newFixture(t *testing.T) *fixture {
 			}
 			return nil, errors.New("plain")
 		})
-	Add(f.tool, Func{Name: "page_click", Summary: "click an element", Desc: "Clicks.", Schema: S{"type": "object", "required": []string{"ref"}, "properties": S{
-		"ref": S{"type": "string"}, "opts": S{"type": "object", "properties": S{"double": S{"type": "boolean", "description": "Twice."}}},
+	Add(f.tool, Func{Name: "page_click", Summary: "click an element", Description: "Clicks.", Schema: Object{"type": "object", "required": []string{"ref"}, "properties": Object{
+		"ref": Object{"type": "string"}, "opts": Object{"type": "object", "properties": Object{"double": Object{"type": "boolean", "description": "Twice."}}},
 	}}}, func(_ context.Context, in struct {
 		Ref  string `json:"ref"`
 		Opts struct {
