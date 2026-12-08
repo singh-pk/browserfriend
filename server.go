@@ -1,9 +1,11 @@
-// Package server is browserfriend's MCP server: an agent's functions on the server's own browser
-// (open, snapshot, query, click, type...), offered as one MCP tool through mcptool.
+// Package browserfriend is an agent's functions on its own browser (open, snapshot, query, click,
+// type...), added to one MCP tool through mcptool. The browserfriend command serves them as the bf tool;
+// a project adds them to its own tool, next to its own functions (see Session.AddTo and
+// docs/embedding.md).
 //
 // The functions live by what they do: read.go reads pages, act.go acts on them, settings.go holds the
 // settings and the function that changes them, screen.go runs the guard over what a page returns.
-package server
+package browserfriend
 
 import (
 	"context"
@@ -16,7 +18,6 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/target"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
@@ -51,8 +52,8 @@ type args struct {
 	Milliseconds int      `json:"ms"`
 }
 
-// Server is one agent's session on the browser.
-type Server struct {
+// Session is one agent's session on the browser.
+type Session struct {
 	options         Options
 	registry        *cdp.Tabs
 	mutex           sync.Mutex
@@ -68,31 +69,36 @@ type Server struct {
 }
 
 // New reads the settings in options.Home and returns the server.
-func New(options Options) (*Server, error) {
+func New(options Options) (*Session, error) {
 	settings, err := load(options.Home)
 	if err != nil {
 		return nil, err
 	}
 
-	return &Server{
+	return &Session{
 		options: options, registry: &cdp.Tabs{}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
 		nextLoad: map[string]time.Time{}, captchaSites: map[string]bool{},
 	}, nil
 }
 
-// Register adds browserfriend's tool, with every function, to mcpServer.
-func (s *Server) Register(mcpServer *mcp.Server) {
+// Config is the tool configuration for functions on global: browserfriend's intro and example, the
+// program limits in settings.json, the worker, and the notes the functions leave for the next result. A
+// project that adds browserfriend to its own tool starts from it, and puts its own words before Intro.
+func (s *Session) Config(global string) mcptool.Config {
 	program := s.sessionSettings.Program
-	tool := mcptool.New(mcptool.Config{
-		Global: "bf", Intro: intro, Example: `return bf.snapshot()`,
+
+	return mcptool.Config{
+		Global: global, Intro: strings.ReplaceAll(intro, "bf.", global+"."), Example: "return " + global + ".snapshot()",
 		Limits: codemode.Limits{Time: time.Duration(program.TimeMs) * time.Millisecond, Calls: program.Calls, Result: program.Result, Parallel: program.Parallel},
 		Worker: s.options.Worker, Events: s.events,
-	})
+	}
+}
 
+// AddTo adds every browserfriend function to tool.
+func (s *Session) AddTo(tool *mcptool.Tool) {
 	s.addReads(tool)
 	s.addActs(tool)
 	s.addSettings(tool)
-	tool.Register(mcpServer)
 }
 
 const intro = "Use a real Chrome like a person. Run a JavaScript function body that calls bf.<name>({...}) and returns only what you need: " +
@@ -123,7 +129,7 @@ func objectSchema(required []string, properties mcptool.Object) mcptool.Object {
 }
 
 // Close closes the tabs the server opened. The browser keeps running, signed in, for the next session.
-func (s *Server) Close() {
+func (s *Session) Close() {
 	s.mutex.Lock()
 	connection := s.connection
 	s.mutex.Unlock()
@@ -137,7 +143,7 @@ func (s *Server) Close() {
 	}
 }
 
-func (s *Server) config() browser.Config {
+func (s *Session) browserConfig() browser.Config {
 	s.mutex.Lock()
 	browserSettings := s.sessionSettings.Browser
 	s.mutex.Unlock()
@@ -162,11 +168,11 @@ func CloseBrowser(home string) error {
 		return err
 	}
 
-	return browser.Close((&Server{options: Options{Home: home}, sessionSettings: settings}).config())
+	return browser.Close((&Session{options: Options{Home: home}, sessionSettings: settings}).browserConfig())
 }
 
 // browser is the connection to the server's browser, starting the browser when it is not running.
-func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
+func (s *Session) browser(ctx context.Context) (*cdp.Browser, error) {
 	s.mutex.Lock()
 	connection := s.connection
 	s.mutex.Unlock()
@@ -175,7 +181,7 @@ func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 		return connection, nil
 	}
 
-	webSocketURL, err := browser.Ensure(s.config())
+	webSocketURL, err := browser.Ensure(s.browserConfig())
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +201,7 @@ func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 }
 
 // tab is the tab id names (the current one for ""), attached, and makes it the current one.
-func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
+func (s *Session) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 	s.mutex.Lock()
 	if id == "" {
 		id = s.currentTab
@@ -215,7 +221,7 @@ func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 }
 
 // attach is the tab with the short id, attached on the current connection.
-func (s *Server) attach(ctx context.Context, id string) (*cdp.Tab, error) {
+func (s *Session) attach(ctx context.Context, id string) (*cdp.Tab, error) {
 	s.mutex.Lock()
 	targetID := s.targetIDs[id]
 	s.mutex.Unlock()
@@ -251,13 +257,13 @@ func (s *Server) attach(ctx context.Context, id string) (*cdp.Tab, error) {
 }
 
 // note adds a line to the next result.
-func (s *Server) note(format string, args ...any) {
+func (s *Session) note(format string, args ...any) {
 	s.mutex.Lock()
 	s.notes = append(s.notes, fmt.Sprintf(format, args...))
 	s.mutex.Unlock()
 }
 
-func (s *Server) events() []any {
+func (s *Session) events() []any {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
@@ -274,7 +280,7 @@ type status struct {
 	Title string `json:"title"`
 }
 
-func (s *Server) status(ctx context.Context, tab *cdp.Tab, id string) (status, error) {
+func (s *Session) status(ctx context.Context, tab *cdp.Tab, id string) (status, error) {
 	for _, dialog := range tab.Dialogs() {
 		s.note("%s: the page showed a dialog: %q", id, dialog)
 	}
@@ -290,13 +296,13 @@ func (s *Server) status(ctx context.Context, tab *cdp.Tab, id string) (status, e
 }
 
 // settle waits for the page to react to an action and returns where the tab is.
-func (s *Server) settle(ctx context.Context, tab *cdp.Tab, id string) (any, error) {
+func (s *Session) settle(ctx context.Context, tab *cdp.Tab, id string) (any, error) {
 	tab.Settle(ctx, 500*time.Millisecond)
 	return s.status(ctx, tab, id)
 }
 
 // pace waits until a page load on address's site is due, then sets when the next one is.
-func (s *Server) pace(ctx context.Context, address string) error {
+func (s *Session) pace(ctx context.Context, address string) error {
 	host := siteOf(address)
 
 	s.mutex.Lock()
@@ -322,7 +328,7 @@ func (s *Server) pace(ctx context.Context, address string) error {
 }
 
 // sawCaptcha makes page loads on address's site wait the captcha gap from now on.
-func (s *Server) sawCaptcha(address string) {
+func (s *Session) sawCaptcha(address string) {
 	s.mutex.Lock()
 	s.captchaSites[siteOf(address)] = true
 	s.mutex.Unlock()

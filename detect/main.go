@@ -27,8 +27,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/singh-pk/browserfriend"
 	"github.com/singh-pk/browserfriend/browser"
-	"github.com/singh-pk/browserfriend/internal/server"
 )
 
 // Result is one site's verdict: human (nothing flagged), bot (something flagged: see Flags), unknown
@@ -130,7 +130,7 @@ func main() {
 	})
 
 	os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600)
-	defer server.CloseBrowser(home)
+	defer browserfriend.CloseBrowser(home)
 
 	ctx := context.Background()
 

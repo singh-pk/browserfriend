@@ -1,4 +1,4 @@
-package server
+package browserfriend
 
 import (
 	"encoding/json"

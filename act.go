@@ -1,4 +1,4 @@
-package server
+package browserfriend
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 
 // addActs adds the functions that act on a page as a person would, each returning where the tab is
 // after.
-func (s *Server) addActs(tool *mcptool.Tool) {
+func (s *Session) addActs(tool *mcptool.Tool) {
 	mcptool.Add(tool, mcptool.Func{
 		Name: "open", Summary: "load a URL",
 		Description: "Loads url in tab, or in a new tab (its own window) when tab is left out. Returns {tab, url, title}.",
@@ -83,7 +83,7 @@ func (s *Server) addActs(tool *mcptool.Tool) {
 	}, s.close)
 }
 
-func (s *Server) open(ctx context.Context, arguments args) (any, error) {
+func (s *Session) open(ctx context.Context, arguments args) (any, error) {
 	address := arguments.URL
 	if !strings.Contains(address, "://") {
 		address = "https://" + address
@@ -120,7 +120,7 @@ func (s *Server) open(ctx context.Context, arguments args) (any, error) {
 }
 
 // newTab opens a tab in a window of its own and makes it the current one.
-func (s *Server) newTab(ctx context.Context) (*cdp.Tab, string, error) {
+func (s *Session) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 	connection, err := s.browser(ctx)
 	if err != nil {
 		return nil, "", err
@@ -142,7 +142,7 @@ func (s *Server) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 }
 
 // on clicks ref like a person (scrolled into view, clear of overlays) and returns the tab.
-func (s *Server) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, error) {
+func (s *Session) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, error) {
 	tab, id, err := s.tab(ctx, tabID)
 	if err != nil {
 		return nil, "", err
@@ -151,7 +151,7 @@ func (s *Server) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, e
 	return tab, id, page.ClickRef(ctx, tab, ref)
 }
 
-func (s *Server) click(ctx context.Context, arguments args) (any, error) {
+func (s *Session) click(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.on(ctx, arguments.Tab, arguments.Ref)
 	if err != nil {
 		return nil, err
@@ -161,7 +161,7 @@ func (s *Server) click(ctx context.Context, arguments args) (any, error) {
 }
 
 // typeText is the type function (type is a Go keyword).
-func (s *Server) typeText(ctx context.Context, arguments args) (any, error) {
+func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.on(ctx, arguments.Tab, arguments.Ref)
 	if err != nil {
 		return nil, err
@@ -194,7 +194,7 @@ func (s *Server) typeText(ctx context.Context, arguments args) (any, error) {
 // click (a click opens the list on some systems and not others, and an Enter on a closed list submits
 // its form), then types the shortest start of the option's text no other option shares: the dropdown
 // picks it as it is typed.
-func (s *Server) selectOption(ctx context.Context, arguments args) (any, error) {
+func (s *Session) selectOption(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -244,7 +244,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 	return s.settle(ctx, tab, id)
 }
 
-func (s *Server) press(ctx context.Context, arguments args) (any, error) {
+func (s *Session) press(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -257,7 +257,7 @@ func (s *Server) press(ctx context.Context, arguments args) (any, error) {
 	return s.settle(ctx, tab, id)
 }
 
-func (s *Server) scroll(ctx context.Context, arguments args) (any, error) {
+func (s *Session) scroll(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -274,7 +274,7 @@ func (s *Server) scroll(ctx context.Context, arguments args) (any, error) {
 	return s.status(ctx, tab, id)
 }
 
-func (s *Server) back(ctx context.Context, arguments args) (any, error) {
+func (s *Session) back(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -287,7 +287,7 @@ func (s *Server) back(ctx context.Context, arguments args) (any, error) {
 	return s.status(ctx, tab, id)
 }
 
-func (s *Server) wait(ctx context.Context, arguments args) (any, error) {
+func (s *Session) wait(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -316,7 +316,7 @@ func (s *Server) wait(ctx context.Context, arguments args) (any, error) {
 	return s.status(ctx, tab, id)
 }
 
-func (s *Server) upload(ctx context.Context, arguments args) (any, error) {
+func (s *Session) upload(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -329,7 +329,7 @@ func (s *Server) upload(ctx context.Context, arguments args) (any, error) {
 	return s.status(ctx, tab, id)
 }
 
-func (s *Server) close(ctx context.Context, arguments args) (any, error) {
+func (s *Session) close(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
