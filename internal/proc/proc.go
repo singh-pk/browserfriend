@@ -4,13 +4,9 @@
 package proc
 
 import (
-	"errors"
 	"os"
 	"strings"
 )
-
-// ErrNoLookup: this system gives no process's arguments (neither macOS, Linux nor Windows).
-var ErrNoLookup = errors.New("no process lookup on this system")
 
 // On lists the live processes with an argument that names the profile folder directory (zombies
 // excluded), or nil on a system with no process lookup. A folder whose path only begins the same

@@ -101,12 +101,8 @@ func (d darwin) state(pid int) (processState, error) {
 	}
 
 	// Without its user the process cannot be told apart from ours: an error, never "another user's".
-	if len(fields) < 2 {
-		return processState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, output)
-	}
-
-	uid, err := strconv.Atoi(fields[1])
-	if err != nil {
+	var uid int
+	if _, err := fmt.Sscan(string(output), new(string), &uid); err != nil {
 		return processState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, output)
 	}
 

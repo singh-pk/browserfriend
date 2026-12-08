@@ -1,7 +1,7 @@
 // Package proctest starts a test's own Chrome so that its cleanup leaves nothing behind: the browser
 // runs in a process group of its own, the whole group is killed when the test ends, and the cleanup
 // waits until no process still uses the profile folder, so the test's temporary folder can be removed.
-// It is imported only by tests and depends only on proc (cdp's own tests use it).
+// It is imported only by tests and depends only on proc.
 package proctest
 
 import (
