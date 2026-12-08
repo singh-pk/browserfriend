@@ -9,7 +9,9 @@
 //      exactly that Mermaid source (src/diagrams/<name>.mmd), so the two never disagree.
 //   6. The overview's table of pages becomes a card for each page.
 //   7. Code blocks get a bar naming the language, which holds the copy button.
-//   8. Wide tables scroll in their own box, and each section heading links to itself.
+//   8. A table cell of function signatures, like `type({ref, text, clear?})`, is set as a reference:
+//      the name in bold, each parameter marked, the optional ones quieter.
+//   9. Wide tables scroll in their own box, and each section heading links to itself.
 // Anything else is shown as GitHub would show it.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -134,6 +136,31 @@ function framedCode(html) {
   });
 }
 
+// A signature's bracketed parameters: each name (an optional one ends in ?) in a <var>, the brackets
+// and commas between them in a quieter span.
+function parameters(list) {
+  return list.replace(/(\w+\??)|([^\w]+)/g, (_, name, punctuation) => {
+    if (punctuation) return `<span class="p">${punctuation}</span>`;
+
+    return name.endsWith("?") ? `<var class="optional">${name}</var>` : `<var>${name}</var>`;
+  });
+}
+
+// A cell that holds only signatures, like <code>tabs()</code>, <code>close({tab})</code>, sets each on
+// its own line.
+function signatures(html) {
+  const signature = /<code>(\w+)\(([^<]*)\)<\/code>/;
+  const cell = new RegExp(`<td>(${signature.source}(?:, ${signature.source})*)</td>`, "g");
+
+  return html.replace(cell, (_, codes) => {
+    const lines = [...codes.matchAll(new RegExp(signature, "g"))].map(
+      ([, name, list]) => `<code class="signature"><b>${name}</b>${parameters(`(${list})`)}</code>`,
+    );
+
+    return `<td class="signatures">${lines.join("")}</td>`;
+  });
+}
+
 // A table's empty corner cell is a plain cell, not a header with no name.
 function scrollingTables(html) {
   return html
@@ -160,6 +187,7 @@ export function docHTML(html, from, title) {
   if (from === "docs/README.md") page = overviewToCards(page);
 
   page = framedCode(page);
+  page = signatures(page);
   page = scrollingTables(page);
 
   return linkedHeadings(page);
