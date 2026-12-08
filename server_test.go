@@ -1,4 +1,4 @@
-package server
+package browserfriend
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/humanize"
+	"github.com/singh-pk/browserfriend/mcptool"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/description.golden")
@@ -135,7 +136,7 @@ func TestConfig(t *testing.T) {
 	home := t.TempDir()
 	server := newServer(t, home)
 
-	config := server.config()
+	config := server.browserConfig()
 	if config.ProfileDir != filepath.Join(home, "profile") || config.Port != 9230 || config.Browser != "chrome" {
 		t.Fatalf("config: %+v", config)
 	}
@@ -144,7 +145,7 @@ func TestConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if server.config().Port != 9333 {
+	if server.browserConfig().Port != 9333 {
 		t.Error("the session kept the old port")
 	}
 
@@ -183,4 +184,27 @@ func TestTabsInChrome(t *testing.T) {
 
 	out := session.code(`bf.open({url: `+fmt.Sprintf("%q", site)+`}); const ref = /\[Next page\]\((e\d+)\)/.exec(bf.snapshot())[1]; bf.click({ref}); return bf.snapshot()`, false)
 	has(t, "one program", out, "Second page")
+}
+
+// A project adds every browserfriend function to its own tool, next to its own functions: one program
+// calls both, on the project's global.
+func TestAddToAProjectsTool(t *testing.T) {
+	session := newServer(t, t.TempDir())
+
+	config := session.Config("app")
+	config.Intro = "A project's tool. " + config.Intro
+	tool := mcptool.New(config)
+	session.AddTo(tool)
+	mcptool.Add(tool, mcptool.Func{Name: "greet", Summary: "Says hello.", Schema: mcptool.Object{"type": "object"}},
+		func(ctx context.Context, in struct{}) (any, error) { return "hello", nil })
+
+	result := tool.RunProgram(t.Context(), `return [app.greet({}), app.tabs()]`)
+	if text := result.Content[0].(*mcp.TextContent).Text; result.IsError || text != `["hello",[]]` {
+		t.Errorf("program: %s", text)
+	}
+
+	help, err := tool.Help("open")
+	if err != nil || !strings.Contains(config.Intro, "app.batch(") || strings.Contains(config.Intro, "bf.") || help == "" {
+		t.Errorf("intro %q, help %q %v", config.Intro, help, err)
+	}
 }

@@ -1,4 +1,4 @@
-package server
+package browserfriend
 
 import (
 	"encoding/json"
@@ -17,6 +17,7 @@ import (
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/browser/browsertest"
 	"github.com/singh-pk/browserfriend/codemode"
+	"github.com/singh-pk/browserfriend/mcptool"
 )
 
 // The test binary is the worker programs run in.
@@ -44,7 +45,7 @@ const shop = `<!doctype html><title>Shop</title><form action="/next">
 <div style="height:3000px"></div><p>Footer</p>`
 
 // newServer is a server with a home of its own and the test binary as its worker; it starts no browser.
-func newServer(t *testing.T, home string) *Server {
+func newServer(t *testing.T, home string) *Session {
 	t.Helper()
 
 	executable, _ := os.Executable()
@@ -58,11 +59,13 @@ func newServer(t *testing.T, home string) *Server {
 }
 
 // connect registers server on an MCP server and returns a client connected to it.
-func connect(t *testing.T, server *Server) *mcp.ClientSession {
+func connect(t *testing.T, server *Session) *mcp.ClientSession {
 	t.Helper()
 
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend"}, nil)
-	server.Register(mcpServer)
+	tool := mcptool.New(server.Config("bf"))
+	server.AddTo(tool)
+	tool.Register(mcpServer)
 
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()
 	if _, err := mcpServer.Connect(t.Context(), serverTransport, nil); err != nil {
@@ -120,7 +123,7 @@ func start(t *testing.T) (*session, string) {
 	t.Cleanup(func() {
 		server.Close()
 
-		if err := browser.Close(server.config()); err != nil {
+		if err := browser.Close(server.browserConfig()); err != nil {
 			t.Error(err)
 		}
 	})

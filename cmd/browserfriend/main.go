@@ -15,8 +15,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/singh-pk/browserfriend"
 	"github.com/singh-pk/browserfriend/codemode"
-	"github.com/singh-pk/browserfriend/internal/server"
+	"github.com/singh-pk/browserfriend/mcptool"
 )
 
 // version is set at release (-ldflags "-X main.version=v1.2.3").
@@ -79,14 +80,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	session, err := server.New(server.Options{Home: *home, Worker: codemode.Command(executable, version)})
+	session, err := browserfriend.New(browserfriend.Options{Home: *home, Worker: codemode.Command(executable, version)})
 	if err != nil {
 		return err
 	}
 	defer session.Close()
 
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
-	session.Register(mcpServer)
+	tool := mcptool.New(session.Config("bf"))
+	session.AddTo(tool)
+	tool.Register(mcpServer)
 
 	// The plugin's launcher passes on SIGTERM and SIGHUP too: each ends the server so its tabs close.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)

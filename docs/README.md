@@ -9,6 +9,7 @@
 | [Settings](settings.md) | Change the pace, per-site gaps, the prompt-injection guard and program limits |
 | [How it works](how-it-works.md) | Understand why it looks human and why it uses few tokens |
 | [Bot detection](bot-detection.md) | See how it's tested against 9 bot-detection sites, and why it passes |
+| [Embedding](embedding.md) | Add browserfriend's functions to your own project's MCP tool, in Go |
 | [Comparison](comparison.md) | Compare it with Playwright MCP and Chrome DevTools MCP on the same tasks |
 | [FAQ](faq.md) | Find quick answers to common questions |
 

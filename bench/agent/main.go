@@ -21,8 +21,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/singh-pk/browserfriend"
 	"github.com/singh-pk/browserfriend/browser"
-	"github.com/singh-pk/browserfriend/internal/server"
 )
 
 const system = "You are a browser agent. Do the task with the browser tools only, then reply with just the answer."
@@ -205,7 +205,7 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 	outcome.Seconds = time.Since(start).Seconds()
 
 	if config == "browserfriend" {
-		server.CloseBrowser(home)
+		browserfriend.CloseBrowser(home)
 	}
 
 	var out struct {

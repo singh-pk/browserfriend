@@ -12,6 +12,7 @@ Install in any MCP client: `{"mcpServers": {"browserfriend": {"command": "npx", 
 - [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): pace, timing, per-site gaps, prompt-injection guard, program limits
 - [How it works](https://github.com/singh-pk/browserfriend/blob/main/docs/how-it-works.md): why it looks human and why it uses few tokens
 - [Bot detection](https://github.com/singh-pk/browserfriend/blob/main/docs/bot-detection.md): results against 9 public bot-detection sites, how they're tested, why it passes
+- [Embedding](https://github.com/singh-pk/browserfriend/blob/main/docs/embedding.md): add browserfriend's functions to your own Go project's MCP tool
 - [Comparison](https://github.com/singh-pk/browserfriend/blob/main/docs/comparison.md): benchmark against Playwright MCP and Chrome DevTools MCP
 - [FAQ](https://github.com/singh-pk/browserfriend/blob/main/docs/faq.md): common questions
 - [Security](https://github.com/singh-pk/browserfriend/blob/main/SECURITY.md): prompt injection, reporting a vulnerability

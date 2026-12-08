@@ -1,4 +1,4 @@
-package server
+package browserfriend
 
 import (
 	"context"
@@ -125,7 +125,7 @@ func savePort(home string, port int) error {
 }
 
 // addSettings adds the function that reads the settings and changes them for the session.
-func (s *Server) addSettings(tool *mcptool.Tool) {
+func (s *Session) addSettings(tool *mcptool.Tool) {
 	mcptool.Add(tool, mcptool.Func{
 		Name: "settings", Summary: "read or change the settings",
 		Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
@@ -135,7 +135,7 @@ func (s *Server) addSettings(tool *mcptool.Tool) {
 	}, s.settings)
 }
 
-func (s *Server) settings(_ context.Context, change json.RawMessage) (any, error) {
+func (s *Session) settings(_ context.Context, change json.RawMessage) (any, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 

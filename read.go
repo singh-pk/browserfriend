@@ -1,4 +1,4 @@
-package server
+package browserfriend
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 )
 
 // addReads adds the functions that read: the tabs, a page's text and controls, its DOM, and the browser.
-func (s *Server) addReads(tool *mcptool.Tool) {
+func (s *Session) addReads(tool *mcptool.Tool) {
 	none := mcptool.Object{"type": "object", "properties": mcptool.Object{}}
 
 	mcptool.Add(tool, mcptool.Func{
@@ -44,7 +44,7 @@ func (s *Server) addReads(tool *mcptool.Tool) {
 }
 
 // tabs lists the session's tabs in order, dropping those that are gone.
-func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
+func (s *Session) tabs(ctx context.Context, _ struct{}) (any, error) {
 	s.mutex.Lock()
 	count := s.tabCount
 	s.mutex.Unlock()
@@ -71,7 +71,7 @@ func (s *Server) tabs(ctx context.Context, _ struct{}) (any, error) {
 	return out, nil
 }
 
-func (s *Server) snapshot(ctx context.Context, arguments args) (any, error) {
+func (s *Session) snapshot(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (s *Server) snapshot(ctx context.Context, arguments args) (any, error) {
 	return s.screen(id, text)
 }
 
-func (s *Server) query(ctx context.Context, arguments args) (any, error) {
+func (s *Session) query(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
@@ -109,8 +109,8 @@ func (s *Server) query(ctx context.Context, arguments args) (any, error) {
 	return s.screen(id, result)
 }
 
-func (s *Server) check(ctx context.Context, _ struct{}) (any, error) {
-	webSocketURL, err := browser.Ensure(s.config())
+func (s *Session) check(ctx context.Context, _ struct{}) (any, error) {
+	webSocketURL, err := browser.Ensure(s.browserConfig())
 	if err != nil {
 		return nil, err
 	}

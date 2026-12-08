@@ -104,6 +104,7 @@ The same 10 browser tasks, 3 runs each, by a Claude Sonnet agent ([full results]
 | [Settings](docs/settings.md) | Pace, timing, per-site gaps, the guard, program limits |
 | [How it works](docs/how-it-works.md) | Why it looks human, and why it needs few tokens |
 | [Bot detection](docs/bot-detection.md) | How the sites are tested, why it passes, how to rerun it |
+| [Embedding](docs/embedding.md) | browserfriend as a feature of your own Go project, in your own tool |
 | [Comparison](docs/comparison.md) | The benchmark against Playwright MCP and Chrome DevTools MCP |
 | [FAQ](docs/faq.md) | Common questions |
 | [Security](SECURITY.md) | Prompt injection, what isn't hidden, reporting a vulnerability |
