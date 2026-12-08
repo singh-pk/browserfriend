@@ -33,7 +33,6 @@ func TestScreen(t *testing.T) {
 		},
 		{"stop", "injected JSON", json.RawMessage(`["` + injected + `"]`), "stopped", true, ""},
 		{"off", "injected JSON", json.RawMessage(`["` + injected + `"]`), `["` + injected + `"]`, false, ""},
-		{"cut", "bad JSON", json.RawMessage(`{"a":`), "unexpected EOF", true, ""},
 	} {
 		t.Run(testCase.mode+" "+testCase.name, func(t *testing.T) {
 			server := newServer(t, t.TempDir())

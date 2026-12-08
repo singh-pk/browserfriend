@@ -7,14 +7,12 @@ import (
 	"syscall"
 )
 
-const (
-	detachedProcess       = 0x00000008
-	createNewProcessGroup = 0x00000200
-)
+// detachedProcess is Windows' DETACHED_PROCESS, which package syscall does not name.
+const detachedProcess = 0x00000008
 
 // detach starts the browser detached from this process's console so it outlives it.
 func detach(command *exec.Cmd) {
-	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | syscall.CREATE_NEW_PROCESS_GROUP}
 }
 
 // killGroup ends the process; Chrome's helpers on Windows end with it.

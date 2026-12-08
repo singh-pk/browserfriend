@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -24,16 +23,13 @@ import (
 // Tab is one page target the server opened, on its own flat session.
 type Tab struct {
 	browser  *Browser
-	Session  target.SessionID
+	session  target.SessionID
 	TargetID target.ID
 	events   *queue
 
-	mutex    sync.Mutex
-	handlers []func(method string, params jsonv2.Value)
-	world    runtime.ExecutionContextID // isolated world in the current document, 0 when unknown
-	frame    cdp.FrameID
-	loaded   chan struct{} // the load event
-	ready    chan struct{} // DOMContentLoaded or load, whichever comes first: the document can be read
+	mutex sync.Mutex
+	world runtime.ExecutionContextID // isolated world in the current document, 0 when unknown
+	ready chan struct{}              // DOMContentLoaded: the document can be read
 
 	mouseX, mouseY float64          // where the pointer was left: the next path starts there
 	typing         *humanize.Typist // typing session, see typist
@@ -50,7 +46,7 @@ func (b *Browser) NewTab(ctx context.Context, background bool) (*Tab, error) {
 		params["focus"] = false
 	}
 
-	return b.create(ctx, params, !background)
+	return b.create(ctx, params)
 }
 
 // NewWindow opens a blank tab in a window of its own and attaches to it, without raising the window or
@@ -58,56 +54,10 @@ func (b *Browser) NewTab(ctx context.Context, background bool) (*Tab, error) {
 // even while another window is in front (the browser is launched so covered windows are not treated as
 // hidden), where a background tab would not.
 func (b *Browser) NewWindow(ctx context.Context) (*Tab, error) {
-	return b.create(ctx, map[string]any{"url": "about:blank", "newWindow": true, "focus": false}, true)
+	return b.create(ctx, map[string]any{"url": "about:blank", "newWindow": true, "focus": false})
 }
 
-// NewPage opens a tab to work in: in the browser's current window when the server is working in no other
-// tab, else in a window of its own. Chrome cannot say which window a new tab joins (the last active), and
-// a tab covered by another takes no input, so a second page in use never shares a window.
-func (b *Browser) NewPage(ctx context.Context) (*Tab, error) {
-	if b.working(ctx) {
-		return b.NewWindow(ctx)
-	}
-
-	return b.NewTab(ctx, false)
-}
-
-// Target is one of the browser's targets: a page tab, a worker, an extension's page and so on.
-type Target struct {
-	ID   target.ID `json:"targetId"`
-	Type string    `json:"type"` // "page" for a tab
-	URL  string    `json:"url"`
-}
-
-// Targets lists the browser's targets.
-func (b *Browser) Targets(ctx context.Context) ([]Target, error) {
-	var result struct {
-		TargetInfos []Target `json:"targetInfos"`
-	}
-	if err := b.Call(ctx, "Target.getTargets", map[string]any{}, &result); err != nil {
-		return nil, err
-	}
-
-	return result.TargetInfos, nil
-}
-
-// working reports whether a tab the server opened to work in is still open (tabs closed by the person
-// are forgotten). When the browser cannot say, it answers true, so the caller keeps to its own window.
-func (b *Browser) working(ctx context.Context) bool {
-	targets, err := b.Targets(ctx)
-	if err != nil {
-		return true
-	}
-
-	alive := map[target.ID]bool{}
-	for _, listed := range targets {
-		alive[listed.ID] = true
-	}
-
-	return b.opened.busy(b.address, alive)
-}
-
-func (b *Browser) create(ctx context.Context, params map[string]any, work bool) (*Tab, error) {
+func (b *Browser) create(ctx context.Context, params map[string]any) (*Tab, error) {
 	var created struct {
 		TargetID target.ID `json:"targetId"`
 	}
@@ -115,7 +65,7 @@ func (b *Browser) create(ctx context.Context, params map[string]any, work bool) 
 		return nil, err
 	}
 
-	b.opened.add(b.address, created.TargetID, false)
+	b.opened.add(b.address, created.TargetID)
 
 	tab, err := b.Attach(ctx, created.TargetID)
 	if err != nil {
@@ -123,10 +73,6 @@ func (b *Browser) create(ctx context.Context, params map[string]any, work bool) 
 		b.Call(ctx, "Target.closeTarget", map[string]any{"targetId": created.TargetID}, nil)
 
 		return nil, err
-	}
-
-	if work {
-		b.opened.add(b.address, created.TargetID, true)
 	}
 
 	return tab, nil
@@ -142,7 +88,7 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 		return nil, err
 	}
 
-	tab := &Tab{browser: b, Session: attached.SessionID, TargetID: id, events: newQueue(), loaded: make(chan struct{}, 1), ready: make(chan struct{}, 1), mouseX: 200, mouseY: 200}
+	tab := &Tab{browser: b, session: attached.SessionID, TargetID: id, events: newQueue(), ready: make(chan struct{}, 1), mouseX: 200, mouseY: 200}
 	b.mutex.Lock()
 	b.tabs[attached.SessionID] = tab
 	b.mutex.Unlock()
@@ -150,7 +96,7 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	go tab.dispatch()
 
 	if err := tab.Call(ctx, "Page.enable", nil, nil); err != nil {
-		tab.Detach(ctx)
+		tab.detach(ctx)
 		return nil, err
 	}
 
@@ -158,23 +104,23 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	// that is not focused. This makes the page act focused, as it would with its window in front. It
 	// lasts only as long as this session, so every attach sets it.
 	if err := tab.Call(ctx, "Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true}, nil); err != nil {
-		tab.Detach(ctx)
+		tab.detach(ctx)
 		return nil, err
 	}
 
 	return tab, nil
 }
 
-// Detach drops the session and leaves the tab open.
-func (t *Tab) Detach(ctx context.Context) error {
+// detach drops the session and leaves the tab open.
+func (t *Tab) detach(ctx context.Context) error {
 	t.forget()
-	return t.browser.Call(ctx, "Target.detachFromTarget", map[string]any{"sessionId": t.Session}, nil)
+	return t.browser.Call(ctx, "Target.detachFromTarget", map[string]any{"sessionId": t.session}, nil)
 }
 
-// Show makes the tab render, so it takes input, without taking the person's focus: a minimised window
+// show makes the tab render, so it takes input, without taking the person's focus: a minimised window
 // is restored in place. A tab hidden behind another tab of its window stays hidden (bringing it forward
-// would raise its window over the person's work), and Show reports ErrHidden.
-func (t *Tab) Show(ctx context.Context) error {
+// would raise its window over the person's work), and show reports errHidden.
+func (t *Tab) show(ctx context.Context) error {
 	t.unminimize(ctx)
 
 	var state string
@@ -183,17 +129,10 @@ func (t *Tab) Show(ctx context.Context) error {
 	}
 
 	if state != "visible" {
-		return ErrHidden
+		return errHidden
 	}
 
 	return nil
-}
-
-// Front brings the tab and its window to the front for the person: only for a step they asked to do
-// now (clearing a check), never for the server's own work.
-func (t *Tab) Front(ctx context.Context) error {
-	t.unminimize(ctx)
-	return t.Call(ctx, "Page.bringToFront", nil, nil)
 }
 
 // unminimize restores the tab's window in place when it is minimised; errors are ignored, as the
@@ -218,48 +157,32 @@ func (t *Tab) dispatch() {
 		}
 
 		switch received.Method {
-		case "Page.loadEventFired":
-			select {
-			case t.loaded <- struct{}{}:
-			default:
-			}
-
-			signal(t.ready)
 		case "Page.domContentEventFired":
+			// Not the load event too: an Open that returned at DOMContentLoaded would leave the load
+			// event that follows as a signal the next document is ready.
 			signal(t.ready)
 		case "Page.javascriptDialogOpening":
 			// A dialog blocks the page until answered. Alerts are acknowledged; confirm, prompt and
 			// "leave site?" are declined, so nothing is agreed to on the person's behalf.
-			var dialog struct {
-				Message string `json:"message"`
-				Type    string `json:"type"`
-			}
-			Decode(received.Params, &dialog)
+			var dialog page.EventJavascriptDialogOpening
+			jsonv2.Unmarshal(received.Params, &dialog, chromedp.DefaultUnmarshalOptions)
 			t.mutex.Lock()
-			t.dialogs = append(t.dialogs, dialog.Type+": "+dialog.Message)
+			t.dialogs = append(t.dialogs, dialog.Type.String()+": "+dialog.Message)
 			t.mutex.Unlock()
 
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
 
-				t.Call(ctx, "Page.handleJavaScriptDialog", map[string]any{"accept": dialog.Type == "alert"}, nil)
+				t.Call(ctx, "Page.handleJavaScriptDialog", map[string]any{"accept": dialog.Type == page.DialogTypeAlert}, nil)
 			}()
 		case "Page.frameNavigated":
 			var navigation page.EventFrameNavigated
 			if jsonv2.Unmarshal(received.Params, &navigation, chromedp.DefaultUnmarshalOptions) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
 				t.mutex.Lock()
-				t.world, t.frame = 0, navigation.Frame.ID // a new document: the old isolated world is gone
+				t.world = 0 // a new document: the old isolated world is gone
 				t.mutex.Unlock()
 			}
-		}
-
-		t.mutex.Lock()
-		handlers := append([]func(string, jsonv2.Value){}, t.handlers...)
-		t.mutex.Unlock()
-
-		for _, handler := range handlers {
-			handler(received.Method, received.Params)
 		}
 	}
 }
@@ -267,7 +190,7 @@ func (t *Tab) dispatch() {
 // forget stops routing the session's events to the tab and ends its dispatch goroutine.
 func (t *Tab) forget() {
 	t.browser.mutex.Lock()
-	delete(t.browser.tabs, t.Session)
+	delete(t.browser.tabs, t.session)
 	t.browser.mutex.Unlock()
 	t.events.close()
 }
@@ -286,22 +209,9 @@ func (t *Tab) Dialogs() []string {
 	return dialogs
 }
 
-// On adds an event handler. Handlers run one at a time on the tab's event goroutine; one that needs to
-// call the browser must do so in its own goroutine.
-func (t *Tab) On(handler func(method string, params jsonv2.Value)) {
-	t.mutex.Lock()
-	t.handlers = append(t.handlers, handler)
-	t.mutex.Unlock()
-}
-
-// Decode unmarshals event params.
-func Decode(params jsonv2.Value, value any) error {
-	return jsonv2.Unmarshal(params, value, chromedp.DefaultUnmarshalOptions)
-}
-
 // Call sends a command on the tab's session.
 func (t *Tab) Call(ctx context.Context, method string, params, result any) error {
-	return t.browser.call(ctx, t.Session, method, params, result)
+	return t.browser.call(ctx, t.session, method, params, result)
 }
 
 // Close closes the tab (only this tab; the browser keeps running).
@@ -312,27 +222,14 @@ func (t *Tab) Close(ctx context.Context) error {
 	return t.browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": t.TargetID}, nil)
 }
 
-// Navigate loads pageURL and waits for the load event (or ctx to end, which is not an error once the page
-// has committed: slow third-party resources should not fail a read).
-func (t *Tab) Navigate(ctx context.Context, pageURL string) error {
-	return t.navigate(ctx, pageURL, t.loaded)
-}
-
-// Open loads pageURL and waits only until the document can be read (DOMContentLoaded): ads, trackers and
-// images that hold the load event back for many seconds are not waited for. The caller then waits for
-// the page to draw itself (Settle).
+// Open loads pageURL and waits only until the document can be read (DOMContentLoaded), or ctx ends,
+// which is not an error once the page has committed: ads, trackers and images that hold the load event
+// back for many seconds are not waited for. The caller then waits for the page to draw itself (Settle).
 func (t *Tab) Open(ctx context.Context, pageURL string) error {
-	return t.navigate(ctx, pageURL, t.ready)
-}
-
-func (t *Tab) navigate(ctx context.Context, pageURL string, until chan struct{}) error {
-	pageURL = t.browser.opened.url(pageURL) // from the dev sandbox while it is on
-	drain(t.loaded)
 	drain(t.ready)
 
 	var result struct {
-		FrameID   cdp.FrameID `json:"frameId"`
-		ErrorText string      `json:"errorText"`
+		ErrorText string `json:"errorText"`
 	}
 	if err := t.Call(ctx, "Page.navigate", map[string]any{"url": pageURL}, &result); err != nil {
 		return err
@@ -342,17 +239,9 @@ func (t *Tab) navigate(ctx context.Context, pageURL string, until chan struct{})
 		return fmt.Errorf("navigating to %s: %s", pageURL, result.ErrorText)
 	}
 
-	t.mutex.Lock()
-	t.frame = result.FrameID
-	t.mutex.Unlock()
-
 	select {
-	case <-until:
+	case <-t.ready:
 	case <-ctx.Done():
-	}
-
-	if until == t.loaded {
-		drain(t.ready) // this document's DOMContentLoaded: not a signal for the next navigation
 	}
 
 	return nil
@@ -372,33 +261,6 @@ func drain(slot chan struct{}) {
 	case <-slot:
 	default:
 	}
-}
-
-func (t *Tab) mainFrame(ctx context.Context) (cdp.FrameID, error) {
-	t.mutex.Lock()
-	frame := t.frame
-	t.mutex.Unlock()
-
-	if frame != "" {
-		return frame, nil
-	}
-
-	var tree struct {
-		FrameTree struct {
-			Frame struct {
-				ID cdp.FrameID `json:"id"`
-			} `json:"frame"`
-		} `json:"frameTree"`
-	}
-	if err := t.Call(ctx, "Page.getFrameTree", nil, &tree); err != nil {
-		return "", err
-	}
-
-	t.mutex.Lock()
-	t.frame = tree.FrameTree.Frame.ID
-	t.mutex.Unlock()
-
-	return tree.FrameTree.Frame.ID, nil
 }
 
 func randomName() string {
@@ -429,13 +291,9 @@ func (t *Tab) isolatedWorld(ctx context.Context) (runtime.ExecutionContextID, er
 		return world, nil
 	}
 
-	frame, err := t.mainFrame(ctx)
-	if err != nil {
-		return 0, err
-	}
-
+	// A tab's main frame has the tab's id, across every navigation.
 	var result page.CreateIsolatedWorldResult
-	if err := t.Call(ctx, "Page.createIsolatedWorld", map[string]any{"frameId": frame, "worldName": t.worldName()}, &result); err != nil {
+	if err := t.Call(ctx, "Page.createIsolatedWorld", map[string]any{"frameId": cdp.FrameID(t.TargetID), "worldName": t.worldName()}, &result); err != nil {
 		return 0, err
 	}
 
@@ -459,9 +317,9 @@ func (t *Tab) Eval(ctx context.Context, expression string, out any) error {
 
 		err = t.Call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "contextId": world, "returnByValue": true, "awaitPromise": true}, &result)
 		if err != nil {
-			if attempt == 0 && strings.Contains(err.Error(), "context") {
+			if attempt == 0 && navigated(err) {
 				t.mutex.Lock()
-				t.world, t.frame = 0, "" // navigated meanwhile: make a new world
+				t.world = 0 // navigated meanwhile: make a new world
 				t.mutex.Unlock()
 
 				continue
@@ -509,23 +367,6 @@ func (t *Tab) SetFiles(ctx context.Context, expression string, files []string) e
 	defer t.Call(ctx, "Runtime.releaseObject", map[string]any{"objectId": result.Result.ObjectID}, nil)
 
 	return t.Call(ctx, "DOM.setFileInputFiles", map[string]any{"files": files, "objectId": result.Result.ObjectID}, nil)
-}
-
-// ErrTabGone: the tab asked for by id no longer exists.
-var ErrTabGone = errors.New("is gone (closed?)")
-
-// Tab attaches to tabID, or opens a new page when tabID is empty.
-func (b *Browser) Tab(ctx context.Context, tabID string) (*Tab, error) {
-	if tabID == "" {
-		return b.NewPage(ctx)
-	}
-
-	tab, err := b.Attach(ctx, target.ID(tabID))
-	if err != nil {
-		return nil, fmt.Errorf("tab %s %w", tabID, ErrTabGone)
-	}
-
-	return tab, nil
 }
 
 // Back goes one step back in the tab's history, as the browser's back button does, and waits for the

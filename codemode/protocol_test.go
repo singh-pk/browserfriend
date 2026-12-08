@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// lines reads one message a line, of any length up to its max, and tells a clean end from one cut
-// short or garbled.
+// lines reads one message a line, of any length up to its max, and tells a clean end from a line cut
+// short, garbled or too long.
 func TestLines(t *testing.T) {
 	t.Parallel()
 
@@ -30,7 +30,7 @@ func TestLines(t *testing.T) {
 	}
 
 	for in, want := range map[string]error{
-		`{"op":"done"`:                 io.ErrUnexpectedEOF,
+		`{"op":"done"`:                 errGarbled, // cut short
 		"not json\n":                   errGarbled,
 		`{"op":"done","text":"` + long: errGarbled, // over max before its end
 	} {

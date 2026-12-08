@@ -22,7 +22,7 @@ var (
 // one returns the value unchanged and adds up the fewest bytes each one can take and how deep it is, so a
 // huge or deeply nested value stops early instead of filling memory, overflowing the stack or running
 // past the time limit.
-func (r *run) stringify(value goja.Value, limit int) (string, error) {
+func (r *execution) stringify(value goja.Value, limit int) (string, error) {
 	size, root := 0, true
 
 	var stop error
@@ -97,7 +97,7 @@ func (r *run) stringify(value goja.Value, limit int) (string, error) {
 // jsonBytes is the fewest bytes JSON.stringify writes for value under key in holder: the comma, the key
 // and the value's own text (a string's characters and quotes; an object or array only its brackets, as
 // its members come one by one).
-func (r *run) jsonBytes(holder, key, value goja.Value, root bool) int {
+func (r *execution) jsonBytes(holder, key, value goja.Value, root bool) int {
 	_, isFunction := goja.AssertFunction(value)
 	_, isSymbol := value.(*goja.Symbol)
 	omitted := value == nil || goja.IsUndefined(value) || isFunction || isSymbol

@@ -63,7 +63,8 @@ func (s *Server) screen(id string, content any) (any, error) {
 	return content, nil
 }
 
-// mapStrings is the JSON raw with change applied to every string value (not keys), in the same order.
+// mapStrings is the JSON raw, one whole value (as Eval decodes it), with change applied to every string
+// value (not keys), in the same order.
 func mapStrings(raw json.RawMessage, change func(string) string) (json.RawMessage, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
@@ -82,10 +83,6 @@ func mapStrings(raw json.RawMessage, change func(string) string) (json.RawMessag
 
 	for {
 		token, err := decoder.Token()
-		if err == io.EOF && len(stack) > 0 {
-			err = io.ErrUnexpectedEOF // Token ends a cut-off value with a bare EOF
-		}
-
 		if err == io.EOF {
 			return bytes.TrimSpace(buffer.Bytes()), nil
 		}

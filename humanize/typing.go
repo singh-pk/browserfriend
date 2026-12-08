@@ -82,7 +82,6 @@ var digraphs = func() map[string]bool {
 type Typist struct {
 	source       Source
 	style        Style
-	WPM          float64
 	mean         float64 // mean interval in ms at the session speed
 	field        int     // keys typed in the current field
 	total        int     // keys typed in the session
@@ -96,7 +95,7 @@ type Typist struct {
 // New starts a session typing in style, at a speed drawn from style.WPM.
 func New(source Source, style Style) *Typist {
 	wpm := style.WPM[0] + source.float()*(style.WPM[1]-style.WPM[0])
-	return &Typist{source: source, style: style, WPM: wpm, mean: 60000 / (wpm * 5)}
+	return &Typist{source: source, style: style, mean: 60000 / (wpm * 5)}
 }
 
 // Style is the style the session types in.

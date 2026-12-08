@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -42,7 +43,7 @@ func (c exitCode) Error() string { return "exit status " + strconv.Itoa(int(c)) 
 // run serves MCP on stdin and stdout, or runs one program as the worker (codemode.WorkerCommand).
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if len(args) > 0 && args[0] == codemode.WorkerCommand {
-		if code := codemode.Serve(stdin, stdout, version, os.Exit); code != 0 {
+		if code := codemode.Serve(stdin, stdout, version); code != 0 {
 			return exitCode(code)
 		}
 
@@ -87,7 +88,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
 	session.Register(mcpServer)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// The plugin's launcher passes on SIGTERM and SIGHUP too: each ends the server so its tabs close.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
 	return mcpServer.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})

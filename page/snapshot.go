@@ -52,14 +52,9 @@ type Snapshot struct {
 
 // TakeSnapshot reads the page in the tab: only what is in the viewport unless full.
 func TakeSnapshot(ctx context.Context, tab Tab, full bool) (Snapshot, error) {
-	scope := "view"
-	if full {
-		scope = "full"
-	}
-
 	var snapshot Snapshot
 
-	err := tab.Eval(ctx, "(() => { "+lib+"return ("+snapshotJS+")("+cdp.QuoteJS(scope)+"); })()", &snapshot)
+	err := tab.Eval(ctx, "(() => { "+lib+"return ("+snapshotJS+")("+cdp.QuoteJS(full)+"); })()", &snapshot)
 
 	return snapshot, err
 }

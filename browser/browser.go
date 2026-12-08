@@ -9,12 +9,10 @@
 package browser
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,10 +20,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/singh-pk/browserfriend/cdp"
+	"github.com/singh-pk/browserfriend/internal/safefile"
 )
 
 func candidates() map[string][]string {
@@ -53,9 +51,8 @@ func candidates() map[string][]string {
 				`C:\Program Files (x86)\Google\Chrome\Application\chrome.exe`,
 				filepath.Join(home, `AppData\Local\Google\Chrome\Application\chrome.exe`),
 			},
-			"edge":     {`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`, `C:\Program Files\Microsoft\Edge\Application\msedge.exe`},
-			"brave":    {`C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe`},
-			"chromium": {},
+			"edge":  {`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`, `C:\Program Files\Microsoft\Edge\Application\msedge.exe`},
+			"brave": {`C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe`},
 		}
 	}
 
@@ -78,51 +75,36 @@ func Find(config Config) string {
 	return ""
 }
 
-// URL is the browser's local debugging address.
-func URL(config Config) string {
-	return fmt.Sprintf("http://127.0.0.1:%d", config.Port)
-}
-
-// Running is what the debugging port answered.
-type Running struct {
-	Running   bool   `json:"running"`
-	Version   string `json:"version,omitempty"`
-	webSocket string
-}
-
-// IsRunning asks the session's debugging port for the browser's version, briefly.
-func IsRunning(config Config) Running {
+// WebSocketURL asks the session's debugging port for the browser's debugging websocket, briefly: "" when
+// no browser answers.
+func WebSocketURL(config Config) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
 
-	request, _ := http.NewRequestWithContext(ctx, "GET", URL(config)+"/json/version", nil)
+	request, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/json/version", config.Port), nil)
 
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return Running{}
+		return ""
 	}
 	defer response.Body.Close()
 
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return Running{}
+		return ""
 	}
 
 	var version struct {
-		Browser      string `json:"Browser"`
 		WebSocketURL string `json:"webSocketDebuggerUrl"`
 	}
 	json.NewDecoder(response.Body).Decode(&version)
 
-	return Running{Running: true, Version: version.Browser, webSocket: version.WebSocketURL}
+	return version.WebSocketURL
 }
 
-// WebSocketURL is the debugging websocket of the browser on the session's port, or "" when none answers.
-func WebSocketURL(config Config) string { return IsRunning(config).webSocket }
-
 // Ensure makes sure the session's browser runs on its port, deciding by what is on the port
-// (DecidePort), and returns its debugging websocket. One call at a time per profile in this process.
+// (decidePort), and returns its debugging websocket. One call at a time per profile in this process.
 func Ensure(config Config) (string, error) {
-	if err := config.Validate(); err != nil {
+	if err := config.validate(true); err != nil {
 		return "", err
 	}
 
@@ -134,18 +116,18 @@ func Ensure(config Config) (string, error) {
 	for range 3 { // closing a stale browser frees the port or the profile; then decide again
 		state := probePort(config)
 
-		switch DecidePort(state) {
-		case Reuse:
+		switch decidePort(state) {
+		case reuse:
 			return state.webSocket, nil
-		case CloseStale:
+		case closeStale:
 			if err := stopProcess(config, state.holderPID); err != nil {
 				return "", err
 			}
 
 			continue
-		case Refuse:
-			return "", errors.New(config.title() + " is open but does not answer. Quit it and try again.")
-		case MovePort:
+		case refuse:
+			return "", fmt.Errorf("%s is open but does not answer. Quit it and try again", browserTitle)
+		case movePort:
 			if Find(config) == "" {
 				break // reported below, before anything is changed
 			}
@@ -161,7 +143,7 @@ func Ensure(config Config) (string, error) {
 			}
 
 			lock.from, lock.to = oldPort, config.Port
-			note = fmt.Sprintf("Port %d is taken by another program, so %s now uses port %d (saved in settings). ", oldPort, config.name(), config.Port)
+			note = fmt.Sprintf("Port %d is taken by another program, so %s now uses port %d (saved in settings). ", oldPort, browserName, config.Port)
 		}
 
 		webSocket, again, err := launchFor(config)
@@ -174,7 +156,7 @@ func Ensure(config Config) (string, error) {
 		}
 	}
 
-	return "", errors.New(config.title() + " would not start cleanly. Quit it and try again.")
+	return "", fmt.Errorf("%s would not start cleanly. Quit it and try again", browserTitle)
 }
 
 // launchFor launches the browser on the session's port. again reports a browser that came up somewhere
@@ -186,11 +168,11 @@ func launchFor(config Config) (webSocket string, again bool, err error) {
 		return "", false, fmt.Errorf("could not find %s: set the browser's executable in settings", config.browserKind())
 	}
 
-	if err := config.ensureDir(config.ProfileDir); err != nil { // EnsureDir may refuse: Chrome would recreate deleted data
+	if err := safefile.MkdirAll(config.ProfileDir, 0o700); err != nil {
 		return "", false, errors.New("Could not prepare the browser profile: " + err.Error())
 	}
 
-	webSocket, failure := launch(executable, LaunchArgs(config), 10*time.Second)
+	webSocket, failure := launch(executable, config.ProfileDir, LaunchArgs(config), 10*time.Second)
 	if failure != "" {
 		return "", false, errors.New(failure)
 	}
@@ -215,33 +197,9 @@ func onPort(webSocket string, port int) bool {
 }
 
 // control connects to the browser at webSocket only to control it (close it, ask its process id): it
-// opens no pages, so it needs neither the process's tab registry nor its sandbox.
+// opens no pages, so it needs no tab registry of the process's.
 func control(ctx context.Context, webSocket string) (*cdp.Browser, error) {
 	return cdp.Connect(ctx, webSocket, &cdp.Tabs{})
-}
-
-// ReadDevToolsURL reads a browser's stderr for "DevTools listening on ws://..." and sends that address
-// once; the channel closes without one when the stream ends first. The rest of the stream is drained,
-// so the browser never blocks on a full pipe.
-func ReadDevToolsURL(stderr io.ReadCloser) <-chan string {
-	ready := make(chan string, 1)
-
-	go func() {
-		defer stderr.Close()
-
-		scanner := bufio.NewScanner(stderr)
-		for scanner.Scan() {
-			if _, webSocket, ok := strings.Cut(scanner.Text(), "DevTools listening on "); ok {
-				ready <- strings.TrimSpace(webSocket)
-				break
-			}
-		}
-
-		close(ready)
-		io.Copy(io.Discard, stderr)
-	}()
-
-	return ready
 }
 
 // LaunchArgs starts the person's own installed browser as a normal browser with the session's profile.

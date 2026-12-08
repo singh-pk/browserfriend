@@ -20,20 +20,17 @@ import (
 // which no language writes words in. Latin's own twins (Turkish ı, French œ) are folded but not
 // reported: languages are written with them.
 
-// wide reports whether r is a fullwidth or mathematical letter or digit.
-func wide(r rune) bool { return r >= 0xFF01 && r <= 0xFF5E || r >= 0x1D400 && r <= 0x1D7FF }
-
 func wordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r)
 }
 
 // folded is original with disguised words rewritten to ASCII. offsets[i] is the byte offset in original
-// of the rune that produced byte i of text; offsets[len(text)] is len(original). disguised lists the
-// disguised words as written.
+// of the rune that produced byte i of text; offsets[len(text)] is len(original). disguised reports
+// whether a word was disguised.
 type folded struct {
 	text      string
 	offsets   []int
-	disguised []string
+	disguised bool
 }
 
 func fold(original string) folded {
@@ -94,7 +91,7 @@ func fold(original string) folded {
 			case ok:
 				hasMapped = true
 				otherScript = otherScript || !unicode.Is(unicode.Latin, r)
-				wideWord = wideWord || wide(r)
+				wideWord = wideWord || r >= 0xFF01 && r <= 0xFF5E || r >= 0x1D400 && r <= 0x1D7FF // fullwidth or mathematical
 			case unicode.IsLetter(r):
 				allMapped = false
 			}
@@ -113,7 +110,7 @@ func fold(original string) folded {
 		}
 
 		if hasMapped && (hasASCII && otherScript || wideWord) {
-			out.disguised = append(out.disguised, word)
+			out.disguised = true
 		}
 
 		for k := i; k < j; {

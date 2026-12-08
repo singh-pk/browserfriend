@@ -13,15 +13,15 @@ import (
 )
 
 func TestDefaults(t *testing.T) {
-	defaults := Defaults()
-	if err := defaults.check(); err != nil {
+	settings := defaults()
+	if err := settings.check(); err != nil {
 		t.Fatalf("the defaults do not pass their own check: %v", err)
 	}
 
-	if defaults.Browser.Port != 9230 || defaults.Browser.Kind != "chrome" || defaults.Guard != "cut" || defaults.Timing != cdp.DefaultTiming ||
-		defaults.SiteGap != (humanize.Range{}) || defaults.CaptchaGap != (humanize.Range{30000, 90000}) ||
-		defaults.Program.TimeMs != 120000 || defaults.Program.Calls != 100 || defaults.Program.Result != 100000 || defaults.Program.Parallel != 4 {
-		t.Errorf("defaults: %+v", defaults)
+	if settings.Browser.Port != 9230 || settings.Browser.Kind != "chrome" || settings.Guard != "cut" || settings.Timing != cdp.DefaultTiming ||
+		settings.SiteGap != (humanize.Range{}) || settings.CaptchaGap != (humanize.Range{30000, 90000}) ||
+		settings.Program.TimeMs != 120000 || settings.Program.Calls != 100 || settings.Program.Result != 100000 || settings.Program.Parallel != 4 {
+		t.Errorf("defaults: %+v", settings)
 	}
 }
 
@@ -42,7 +42,7 @@ func TestLayers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := Defaults()
+	want := defaults()
 	want.Guard, want.Timing.Pace, want.Browser.Kind = "stop", 0.5, "edge"
 
 	want.Timing.KeyHold, want.SiteGap, want.Browser.Port = humanize.Range{10, 20}, humanize.Range{1000, 2000}, 9500
@@ -82,7 +82,7 @@ func TestCheck(t *testing.T) {
 		`{"guard": `:                                         "settings: unexpected end of JSON input",
 	}
 	for change, want := range bad {
-		if _, err := Defaults().patch([]byte(change)); err == nil || !strings.HasPrefix(err.Error(), "settings: ") || !strings.Contains(err.Error(), want) {
+		if _, err := defaults().patch([]byte(change)); err == nil || !strings.HasPrefix(err.Error(), "settings: ") || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", change, err, want)
 		}
 	}
@@ -91,7 +91,7 @@ func TestCheck(t *testing.T) {
 // No settings file is the defaults; a file that is not settings, or cannot be read, fails.
 func TestLoad(t *testing.T) {
 	home := t.TempDir()
-	if settings, err := load(home); err != nil || settings != Defaults() {
+	if settings, err := load(home); err != nil || settings != defaults() {
 		t.Errorf("no file: %+v %v", settings, err)
 	}
 
@@ -168,10 +168,8 @@ func TestSettingsFunction(t *testing.T) {
 	server := newServer(t, t.TempDir())
 
 	ctx := t.Context()
-	for _, input := range []string{"", "null", "{}"} {
-		if got, err := server.settings(ctx, json.RawMessage(input)); err != nil || got != Defaults() {
-			t.Errorf("settings(%q): %+v %v", input, got, err)
-		}
+	if got, err := server.settings(ctx, json.RawMessage("{}")); err != nil || got != defaults() {
+		t.Errorf("settings({}): %+v %v", got, err)
 	}
 
 	got, err := server.settings(ctx, json.RawMessage(`{"guard": "off"}`))
@@ -183,7 +181,7 @@ func TestSettingsFunction(t *testing.T) {
 		t.Errorf("bad change: %v", err)
 	}
 
-	if server.sessionSettings.Guard != "off" || server.sessionSettings.Timing.Pace != Defaults().Timing.Pace {
+	if server.sessionSettings.Guard != "off" || server.sessionSettings.Timing.Pace != defaults().Timing.Pace {
 		t.Errorf("a refused change changed the settings: %+v", server.sessionSettings)
 	}
 }

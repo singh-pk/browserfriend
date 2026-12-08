@@ -1,20 +1,9 @@
 package server
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 )
-
-func TestSorted(t *testing.T) {
-	if got := fmt.Sprint(sorted([]string{"t10", "t2", "t1", "t9"})); got != "[t1 t2 t9 t10]" {
-		t.Errorf("sorted: %s", got)
-	}
-
-	if got := sorted([]string{}); len(got) != 0 {
-		t.Errorf("sorted empty: %v", got)
-	}
-}
 
 // The reads against a real (headless) Chrome: the snapshot (with the guard cutting injected text),
 // CSV query results, the tabs and the browser check.
@@ -50,5 +39,11 @@ func TestReadInChrome(t *testing.T) {
 	has(t, "query error", session.code(`return bf.query({js: "return nope.x"})`, true), "nope")
 
 	has(t, "tabs", session.code(`return bf.tabs()`, false), "t1", "Shop")
+
+	// Listing the tabs leaves the current one: a call naming no tab stays on the last one used.
+	session.function("open", map[string]any{"url": site + "/next"}, false)
+	session.function("wait", map[string]any{"tab": "t1"}, false)
+	has(t, "tabs of two", session.code(`return bf.tabs()`, false), "t1", "t2")
+	has(t, "current after tabs", session.function("wait", map[string]any{}, false), `"tab":"t1"`)
 	has(t, "check", session.code(`return bf.check()`, false), `"webdriver":false`, `"runtime_watched":false`)
 }

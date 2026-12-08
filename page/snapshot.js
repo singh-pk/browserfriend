@@ -1,10 +1,8 @@
 // The page snapshot, run in the isolated world: the page's visible text in reading order, as lines of
 // strings and controls ({ref, role, name, value, state, href}). Hidden content (display, visibility,
 // opacity, zero-size clipped boxes such as sr-only text) never appears. Refs stay the same for an
-// element as long as the document lives (pageTools.ref). scope is 'view' (only what is in the viewport) or
-// 'full'.
-(scope => {
-  const viewOnly = scope === 'view';
+// element as long as the document lives (pageTools.ref). Only what is in the viewport unless full.
+(full => {
   const viewWidth = innerWidth;
   const viewHeight = innerHeight;
 
@@ -27,7 +25,7 @@
   // Controls that hold a value, shown after their name.
   const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'slider', 'spinbutton']);
 
-  // Buttons whose value is their caption, and the caption an input shows when it has no value.
+  // Button inputs whose value is their caption, and the caption one shows when it has no value.
   const CAPTIONED_INPUTS = new Set(['submit', 'button', 'reset']);
   const DEFAULT_CAPTIONS = { submit: 'Submit', reset: 'Reset' };
 
@@ -97,16 +95,19 @@
         || clean(element.querySelector('img[alt]')?.alt)
         || clean(element.querySelector('[title]')?.title))
       || clean(element.placeholder)
-      || clean(element.title);
+      || clean(element.title)
+      || (element.tagName === 'BUTTON' ? clean(element.value) : ''); // an empty button's one clue
 
     return name.slice(0, MAX_NAME);
   }
 
   // The words a button input shows: its value, else the browser's own caption; an image shows its alt.
+  // A <button> shows its content, not its value.
   function caption(element) {
-    if (element.tagName === 'INPUT' && element.type === 'image') return clean(element.alt);
+    if (element.tagName !== 'INPUT') return '';
+    if (element.type === 'image') return clean(element.alt);
     if (!CAPTIONED_INPUTS.has(element.type)) return '';
-    return clean(element.value) || (element.tagName === 'INPUT' && DEFAULT_CAPTIONS[element.type]) || '';
+    return clean(element.value) || DEFAULT_CAPTIONS[element.type] || '';
   }
 
   function valueOf(element) {
@@ -197,7 +198,7 @@
   }
 
   function walkText(node) {
-    if (viewOnly) {
+    if (!full) {
       const range = document.createRange();
       range.selectNodeContents(node);
       if (!inView(range.getBoundingClientRect())) return;
@@ -243,7 +244,7 @@
     // A control is one part, named from its text; anything else is read for its children.
     const role = visible && roleOf(element);
     if (role) {
-      if (!viewOnly || inView(box)) add(control(element, role));
+      if (full || inView(box)) add(control(element, role));
     } else {
       for (const child of element.shadowRoot?.childNodes || []) walk(child, visible);
       for (const child of element.childNodes) walk(child, visible);
@@ -261,6 +262,6 @@
     title: document.title,
     lines,
     captcha: !!document.querySelector(CAPTCHA_FRAMES) || CHALLENGE_TITLE.test(document.title),
-    more: viewOnly && scrollY + viewHeight < document.documentElement.scrollHeight - 4,
+    more: !full && scrollY + viewHeight < document.documentElement.scrollHeight - 4,
   };
 })

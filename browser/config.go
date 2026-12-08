@@ -1,15 +1,10 @@
 package browser
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
-	"unicode"
-	"unicode/utf8"
-
-	"github.com/singh-pk/browserfriend/internal/safefile"
 )
 
 // Config is one session's browser: where its profile and launch record live, its port, which browser
@@ -17,9 +12,6 @@ import (
 // SavePort is in the next Config. Each session has its own Config, profile folder, session file and
 // port.
 type Config struct {
-	// Name is how messages name this browser, starting lower case: "the browser for account a".
-	// Empty: "the browser".
-	Name string
 	// ProfileDir is the browser's own profile (Chrome's user data folder). Absolute; required.
 	ProfileDir string
 	// SessionFile is where the debugging address of each launch is recorded, so the browser on the port
@@ -37,38 +29,22 @@ type Config struct {
 	// next call find the session's own browser on a port its settings do not name, and close it as
 	// stale. It runs with the session's lock held (see below).
 	SavePort func(port int) error
-	// EnsureDir makes a folder the browser writes to (the profile, the session file's folder) with the
-	// permissions given (always private to the person, 0700) when it is missing. It may
-	// refuse, e.g. once the person deleted its data: Chrome would recreate it. Nil: the folder is made
-	// with os.MkdirAll; a relative path is refused.
-	EnsureDir func(folder string, permissions os.FileMode) error
 }
 
 // Ensure and Close of one session hold a lock on its profile folder in this process while they run, and
-// call SavePort and EnsureDir with it held: those must not call Ensure or Close for the same session
-// (it would wait for itself forever).
+// call SavePort with it held: it must not call Ensure or Close for the same session (it would wait for
+// itself forever).
 
-// ErrBadConfig is wrapped by every error about an incomplete Config.
-var ErrBadConfig = errors.New("browser: incomplete session config")
+// Messages name the browser with these.
+const (
+	browserName  = "the browserfriend browser"
+	browserTitle = "The browserfriend browser"
+)
 
-// Validate reports what Ensure needs and the Config lacks: an absolute profile folder and session file,
-// a port from 1 to 65535, and SavePort (it may launch the browser and move its port). Close needs only
-// the folder, the file and the port.
-func (c Config) Validate() error {
-	if err := c.validateUse(); err != nil {
-		return err
-	}
-
-	if c.SavePort == nil {
-		return fmt.Errorf("%w: no SavePort", ErrBadConfig)
-	}
-
-	return nil
-}
-
-// validateUse reports what Close needs: the profile folder, the session file and
-// the port.
-func (c Config) validateUse() error {
+// validate reports what the Config lacks: an absolute profile folder and session file, a port from 1
+// to 65535, and SavePort when needSavePort (Ensure may launch the browser and move its port; Close
+// needs only the folder, the file and the port).
+func (c Config) validate(needSavePort bool) error {
 	var why string
 
 	switch {
@@ -81,28 +57,13 @@ func (c Config) validateUse() error {
 		why = fmt.Sprintf("SessionFile %q is not an absolute path", c.SessionFile)
 	case c.Port < 1 || c.Port > 65535:
 		why = fmt.Sprintf("Port %d is not 1 to 65535", c.Port)
+	case needSavePort && c.SavePort == nil:
+		why = "no SavePort"
 	default:
 		return nil
 	}
 
-	return fmt.Errorf("%w: %s", ErrBadConfig, why)
-}
-
-// name is Config.Name, or "the browser".
-func (c Config) name() string {
-	if c.Name == "" {
-		return "the browser"
-	}
-
-	return c.Name
-}
-
-// title is the name starting with a capital, to begin a sentence.
-func (c Config) title() string {
-	name := c.name()
-	first, size := utf8.DecodeRuneInString(name)
-
-	return string(unicode.ToUpper(first)) + name[size:]
+	return fmt.Errorf("browser: incomplete session config: %s", why)
 }
 
 // browserKind is Config.Browser, or chrome.
@@ -112,25 +73,6 @@ func (c Config) browserKind() string {
 	}
 
 	return c.Browser
-}
-
-// ensureDir makes folder private to the person (0700) when missing, with EnsureDir when set.
-func (c Config) ensureDir(folder string) error {
-	if c.EnsureDir != nil {
-		return c.EnsureDir(folder, 0o700)
-	}
-
-	return safefile.MkdirAll(folder, 0o700)
-}
-
-// writeFile writes data to file atomically (a crash mid-write never leaves half a file), through a
-// temporary file of its own, making its folder first (private, with the Config's EnsureDir).
-func (c Config) writeFile(file string, data []byte, perm os.FileMode) error {
-	if err := c.ensureDir(filepath.Dir(file)); err != nil {
-		return err
-	}
-
-	return safefile.Write(file, data, perm)
 }
 
 // exists reports whether path exists.

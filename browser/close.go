@@ -1,14 +1,11 @@
 package browser
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
 	"syscall"
 	"time"
-
-	"github.com/singh-pk/browserfriend/internal/clock"
 )
 
 // Close shuts the session's browser and waits until it has exited: its port closed, its profile lock
@@ -19,7 +16,7 @@ import (
 // that does not close within 15 seconds of being asked; helpers left on the profile by a browser that
 // is gone are ended too.
 func Close(config Config) error {
-	if err := config.validateUse(); err != nil {
+	if err := config.validate(false); err != nil {
 		return err
 	}
 	defer config.lock().unlock()
@@ -29,7 +26,7 @@ func Close(config Config) error {
 	// there naming its host and process while it runs; a link left by a crash names a process that is
 	// gone. Windows keeps a lockfile that cannot be removed while the browser runs.
 	inUse := func() bool {
-		if target, ok := lockTarget(profile); ok {
+		if target := lockTarget(profile); target != "" {
 			pid, ok := lockTargetPID(target)
 			if !ok {
 				return true // unreadable: assume in use
@@ -43,47 +40,36 @@ func Close(config Config) error {
 		return lockfileHeld(profile)
 	}
 
-	running := IsRunning(config)
-	if !running.Running {
+	webSocket := WebSocketURL(config)
+	if webSocket == "" {
 		if pid, held := holder(profile); held == ourHolder {
 			return stopProcess(config, pid)
 		}
 
 		if inUse() { // held, but not by a process checked to run on it (Windows, no process table)
-			return errors.New(config.name() + " does not answer: quit it and try again")
+			return errors.New(browserName + " does not answer: quit it and try again")
 		}
 
 		return endHelpers(config)
 	}
 
-	if running.webSocket == "" || !ownedWebSocket(config, running.webSocket) {
-		return fmt.Errorf("the browser on %s is not %s (another Chrome, or this one started by hand). Close it and start %s again", URL(config), config.name(), config.name())
+	if !ownedWebSocket(config, webSocket) {
+		return fmt.Errorf("the browser on http://127.0.0.1:%d is not %s (another Chrome, or this one started by hand). Close it and start %s again", config.Port, browserName, browserName)
 	}
 
-	pid := browserPID(running.webSocket) // asked first: Chrome frees its port and lock a moment before it exits
+	pid := browserPID(webSocket) // asked first: Chrome frees its port and lock a moment before it exits
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-
-	if askToClose(ctx, running.webSocket) {
-		for {
-			if !IsRunning(config).Running && !inUse() && exited(pid, profile) {
-				return nil
-			}
-
-			if clock.Sleep(ctx, 250*time.Millisecond) != nil {
-				break
-			}
-		}
+	if closeBrowser(webSocket) && waitFor(15*time.Second, func() bool { return WebSocketURL(config) == "" && !inUse() && exited(pid, profile) }) {
+		return nil
 	}
 
 	if holderPID, held := holder(profile); held == ourHolder {
 		return stopProcess(config, holderPID)
 	}
 
-	if !IsRunning(config).Running && !inUse() {
+	if WebSocketURL(config) == "" && !inUse() {
 		return endHelpers(config)
 	}
 
-	return errors.New(config.name() + " did not close: close its window and try again")
+	return errors.New(browserName + " did not close: close its window and try again")
 }

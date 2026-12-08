@@ -14,7 +14,7 @@ import (
 	"github.com/singh-pk/browserfriend/mcptool"
 )
 
-// Settings are everything a person or an agent can change. Defaults holds them all; the settings file
+// Settings are everything a person or an agent can change. defaults holds them all; the settings file
 // in the home folder, then the settings action, change any part.
 type Settings struct {
 	Browser struct {
@@ -34,8 +34,8 @@ type Settings struct {
 	} `json:"program"`
 }
 
-// Defaults: a person's pace, no wait between pages on a site until it shows a captcha.
-func Defaults() Settings {
+// defaults: a person's pace, no wait between pages on a site until it shows a captcha.
+func defaults() Settings {
 	var settings Settings
 
 	settings.Browser.Port = 9230
@@ -86,18 +86,18 @@ func (s Settings) check() error {
 	return nil
 }
 
-// load is Defaults with the settings file over them; no file is no change.
+// load is the defaults with the settings file over them; no file is no change.
 func load(home string) (Settings, error) {
 	data, err := os.ReadFile(filepath.Join(home, "settings.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return Defaults(), nil
+		return defaults(), nil
 	}
 
 	if err != nil {
 		return Settings{}, err
 	}
 
-	return Defaults().patch(data)
+	return defaults().patch(data)
 }
 
 // savePort keeps the browser's new port in the settings file, changing nothing else in it.
@@ -139,17 +139,15 @@ func (s *Server) settings(_ context.Context, change json.RawMessage) (any, error
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	if len(change) > 0 && string(change) != "null" && string(change) != "{}" {
-		changed, err := s.sessionSettings.patch(change)
-		if err != nil {
-			return nil, err
-		}
-
-		s.sessionSettings = changed
-		if s.connection != nil {
-			s.connection.SetTiming(changed.Timing)
-		}
+	changed, err := s.sessionSettings.patch(change)
+	if err != nil {
+		return nil, err
 	}
 
-	return s.sessionSettings, nil
+	s.sessionSettings = changed
+	if s.connection != nil {
+		s.connection.SetTiming(changed.Timing)
+	}
+
+	return changed, nil
 }

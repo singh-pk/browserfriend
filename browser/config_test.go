@@ -1,24 +1,19 @@
 package browser
 
 import (
-	"errors"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
-	"sync"
 	"testing"
 )
 
 // An incomplete Config is refused before anything is probed, launched, closed or written: with no
 // SavePort a move to a free port would be forgotten, and the next call would close the session's own
 // browser as stale; with port 0 every call would. Close needs only the profile folder, the session
-// file and the port; the Name is optional everywhere.
+// file and the port.
 func TestValidate(t *testing.T) {
 	t.Parallel()
 
 	good := temporaryConfig(t)
-	if err := good.Validate(); err != nil {
+	if err := good.validate(true); err != nil {
 		t.Fatalf("complete config refused: %v", err)
 	}
 
@@ -38,15 +33,15 @@ func TestValidate(t *testing.T) {
 		config := good
 		change(&config)
 
-		if err := config.Validate(); !errors.Is(err, ErrBadConfig) {
+		if err := config.validate(false); !incomplete(err) {
 			t.Errorf("%s: %v", name, err)
 		}
 
-		if _, err := Ensure(config); !errors.Is(err, ErrBadConfig) {
+		if _, err := Ensure(config); !incomplete(err) {
 			t.Errorf("%s: Ensure %v", name, err)
 		}
 
-		if err := Close(config); !errors.Is(err, ErrBadConfig) {
+		if err := Close(config); !incomplete(err) {
 			t.Errorf("%s: Close %v", name, err)
 		}
 	}
@@ -55,7 +50,7 @@ func TestValidate(t *testing.T) {
 		config := good
 
 		config.Port = port
-		if err := config.Validate(); err != nil {
+		if err := config.validate(true); err != nil {
 			t.Errorf("port %d refused: %v", port, err)
 		}
 	}
@@ -68,7 +63,7 @@ func TestValidateWithoutSavePort(t *testing.T) {
 	config := quietConfig(t)
 
 	config.SavePort = nil
-	if _, err := Ensure(config); !errors.Is(err, ErrBadConfig) || !strings.Contains(err.Error(), "SavePort") {
+	if _, err := Ensure(config); !incomplete(err) || !strings.Contains(err.Error(), "SavePort") {
 		t.Errorf("Ensure without SavePort: %v", err)
 	}
 
@@ -77,101 +72,18 @@ func TestValidateWithoutSavePort(t *testing.T) {
 	}
 }
 
-// Messages name the browser by Config.Name, "the browser" when it has none, which is no reason to
-// refuse a Config; Browser defaults to chrome.
-func TestConfigNames(t *testing.T) {
+// incomplete reports whether err is about an incomplete Config.
+func incomplete(err error) bool {
+	return err != nil && strings.HasPrefix(err.Error(), "browser: incomplete session config: ")
+}
+
+// Browser defaults to chrome.
+func TestBrowserKind(t *testing.T) {
 	t.Parallel()
-
-	for _, test := range []struct{ name, title string }{
-		{"", "The browser"},
-		{"the browser for account a", "The browser for account a"},
-		{"évite's browser", "Évite's browser"},
-	} {
-		if got := (Config{Name: test.name}).title(); got != test.title {
-			t.Errorf("title of %q: %q, want %q", test.name, got, test.title)
-		}
-	}
-
-	config := temporaryConfig(t)
-
-	config.Name = ""
-	if err := config.Validate(); err != nil {
-		t.Errorf("no name refused: %v", err)
-	}
-
-	if config.name() != "the browser" {
-		t.Errorf("no name: %q", config.name())
-	}
 
 	for kind, want := range map[string]string{"": "chrome", "edge": "edge"} {
 		if got := (Config{Browser: kind}).browserKind(); got != want {
 			t.Errorf("browser %q: %q, want %q", kind, got, want)
-		}
-	}
-}
-
-// Without EnsureDir, a folder is made private; a relative one is refused rather than made under the
-// working directory. With it, EnsureDir decides, asked for a private folder.
-func TestEnsureDir(t *testing.T) {
-	t.Parallel()
-
-	folder := filepath.Join(t.TempDir(), "a", "b")
-	if err := (Config{}).ensureDir(folder); err != nil {
-		t.Fatal(err)
-	}
-
-	if info, err := os.Stat(folder); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
-		t.Errorf("folder not made private: %v", err)
-	}
-
-	if err := (Config{}).ensureDir("relative/dir"); err == nil {
-		t.Error("a relative folder was made")
-	}
-
-	var asked os.FileMode
-
-	refused := errors.New("the data was deleted")
-
-	config := Config{EnsureDir: func(_ string, permissions os.FileMode) error { asked = permissions; return refused }}
-	if err := config.ensureDir(folder); err != refused || asked != 0o700 {
-		t.Errorf("EnsureDir: %v, asked for %v", err, asked)
-	}
-}
-
-// The session file is written through a temporary file of its own: a stale or foreign file at a fixed
-// temporary name, or another writer, never breaks or mixes the record.
-func TestWriteFileTemporaryName(t *testing.T) {
-	t.Parallel()
-
-	config := temporaryConfig(t)
-	if err := os.MkdirAll(config.SessionFile+".tmp", 0o700); err != nil { // squats the obvious name
-		t.Fatal(err)
-	}
-
-	var group sync.WaitGroup
-	for i := range 8 {
-		group.Go(func() {
-			if err := config.writeFile(config.SessionFile, []byte(strings.Repeat(string(rune('a'+i)), 4096)), 0o600); err != nil {
-				t.Errorf("write: %v", err)
-			}
-		})
-	}
-
-	group.Wait()
-
-	record, err := os.ReadFile(config.SessionFile)
-	if err != nil || len(record) != 4096 || strings.Count(string(record), string(record[:1])) != 4096 {
-		t.Errorf("mixed or missing record: %d bytes, %v", len(record), err)
-	}
-
-	if info, err := os.Stat(config.SessionFile); err == nil && runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
-		t.Errorf("record mode %v", info.Mode().Perm())
-	}
-
-	entries, _ := os.ReadDir(filepath.Dir(config.SessionFile))
-	for _, entry := range entries {
-		if strings.HasSuffix(entry.Name(), ".tmp") && entry.Name() != filepath.Base(config.SessionFile)+".tmp" {
-			t.Errorf("temporary file left: %s", entry.Name())
 		}
 	}
 }

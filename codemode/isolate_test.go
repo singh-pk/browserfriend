@@ -17,7 +17,7 @@ func TestIsolatedMatchesRun(t *testing.T) {
 	testWorker := worker(t, WorkerCommand)
 
 	for _, program := range programs {
-		want, wantErr := Run(context.Background(), fakeEnv(&counters{}), testLimits, program.code)
+		want, wantErr := run(context.Background(), fakeEnv(&counters{}), testLimits, program.code)
 
 		got, err := Isolated(context.Background(), fakeEnv(&counters{}), testLimits, program.code, testWorker)
 		if string(got) != string(want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
@@ -61,7 +61,7 @@ func TestIsolatedGlobal(t *testing.T) {
 	}
 }
 
-// What the program gets wrong in a worker is an Error, and the next program runs as usual.
+// What the program gets wrong in a worker is an error, and the next program runs as usual.
 func TestIsolatedSurvives(t *testing.T) {
 	t.Parallel()
 
@@ -144,7 +144,7 @@ func TestIsolatedTimeLimit(t *testing.T) {
 	}
 }
 
-// A worker that goes wrong is an Error: one that panics, prints, cannot start, or asks for what a program
+// A worker that goes wrong is an error: one that panics, prints, cannot start, or asks for what a program
 // cannot call (the server checks every call itself).
 func TestIsolatedWorkerGoneWrong(t *testing.T) {
 	t.Parallel()
@@ -170,7 +170,7 @@ func TestIsolatedWorkerGoneWrong(t *testing.T) {
 	}
 
 	out, err := Isolated(context.Background(), env, testLimits, `return 1`, worker(t, "worker-rogue"))
-	if err != nil || !strings.Contains(string(out), "not available") || counts.calls.Load() != 0 {
+	if err != nil || !strings.Contains(string(out), `no function \"send\"`) || counts.calls.Load() != 0 {
 		t.Errorf("rogue worker: %s %v, %d calls ran", out, err, counts.calls.Load())
 	}
 
@@ -199,7 +199,7 @@ func TestIsolatedOverhead(t *testing.T) {
 		return time.Since(start) / runs
 	}
 
-	in, out := measure(Run), measure(inWorker(t))
+	in, out := measure(run), measure(inWorker(t))
 	t.Logf("a program takes %s in this process, %s in a worker: %s to start one", in, out, out-in)
 
 	if out > 5*time.Second { // only a sanity bound: the race detector and the memory-heavy tests beside it slow it down
@@ -207,7 +207,7 @@ func TestIsolatedOverhead(t *testing.T) {
 	}
 }
 
-// The server answers lookup, help and call, takes done as the result, and refuses anything else.
+// The server answers help and call, takes done as the result, and refuses anything else.
 func TestServe(t *testing.T) {
 	t.Parallel()
 
@@ -231,19 +231,18 @@ func TestServe(t *testing.T) {
 		{name: "unknown message", in: `{"op":"start"}` + "\n", out: `not the protocol: a message "start"`},
 		{name: "not JSON", in: "hello\n", out: "not the protocol"},
 		{name: "no result", in: "", out: "it ended without a result (EOF)"},
-		{name: "cut short", in: `{"op":"done"`, out: "it ended without a result (unexpected EOF)"},
+		{name: "cut short", in: `{"op":"done"`, out: "not the protocol: unexpected end of JSON input"},
 		{
-			name: "lookup and help",
-			in:   `{"op":"lookup","id":1,"name":"send"}` + "\n" + `{"op":"lookup","id":2,"name":"echo"}` + "\n" + `{"op":"help","id":3,"name":"echo"}` + "\n" + `{"op":"done","text":"1"}` + "\n",
-			out:  "1",
-			replies: `{"op":"reply","id":1,"text":"send is not available"}` + "\n" + `{"op":"reply","id":2}` + "\n" +
-				`{"op":"reply","id":3,"text":"help for echo"}` + "\n",
+			name:    "help",
+			in:      `{"op":"help","id":3,"name":"echo"}` + "\n" + `{"op":"done","text":"1"}` + "\n",
+			out:     "1",
+			replies: `{"op":"reply","id":3,"text":"help for echo"}` + "\n",
 		},
 		{
 			name: "calls within the allowance",
-			in:   `{"op":"call","id":1,"name":"send"}` + "\n" + `{"op":"call","id":2,"name":"echo","args":{}}` + "\n" + `{"op":"call","id":3,"name":"echo","args":{}}` + "\n" + `{"op":"done","text":"1"}` + "\n",
+			in:   `{"op":"call","id":2,"name":"echo","args":{}}` + "\n" + `{"op":"call","id":3,"name":"echo","args":{}}` + "\n" + `{"op":"done","text":"1"}` + "\n",
 			out:  "1",
-			replies: `{"op":"reply","id":1,"text":"send is not available","failed":true}` + "\n" + `{"op":"reply","id":3,"text":"the program would make more than 1 calls: split the work across programs","failed":true}` + "\n" +
+			replies: `{"op":"reply","id":3,"text":"the program would make more than 1 calls: split the work across programs","failed":true}` + "\n" +
 				`{"op":"reply","id":2,"text":"{}"}` + "\n",
 		},
 		{

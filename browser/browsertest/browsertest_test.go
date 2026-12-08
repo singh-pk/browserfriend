@@ -8,7 +8,7 @@ import (
 	"github.com/singh-pk/browserfriend/cdp"
 )
 
-// A throwaway test browser lists its tabs, and FakeBrowser writes a stand-in executable. Run with
+// A throwaway test browser lists the tab it opened, and FakeBrowser writes a stand-in executable. Run with
 // BF_CDP_TEST=1.
 func TestThrowawayInChrome(t *testing.T) {
 	t.Parallel()

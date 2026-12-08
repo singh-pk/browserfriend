@@ -1,10 +1,12 @@
 // Command snapshot renders candidate page snapshots for the token comparison (bench/README.md): it
 // opens each URL in a throwaway headless Chrome, takes the snapshot in both scopes, and writes every
-// shape and encoding to out/<page>/<variant>.txt.
+// shape and encoding to out/<page>/<variant>.txt. For the pages in records, it also writes the list a
+// program would pull from the page as JSON, CSV and TOON: out/<page>/records-<encoding>.txt.
 package main
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -17,8 +19,16 @@ import (
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
+	"github.com/singh-pk/browserfriend/mcptool"
 	"github.com/singh-pk/browserfriend/page"
 )
+
+// records are the extraction scripts for the pages whose lists are compared, by URL.
+var records = map[string]string{
+	"https://books.toscrape.com/":                          `JSON.stringify([...document.querySelectorAll('article.product_pod')].map(a => ({title: a.querySelector('h3 a').title, price: a.querySelector('.price_color').innerText, rating: a.querySelector('.star-rating').classList[1], in_stock: /In stock/.test(a.innerText)})))`,
+	"https://news.ycombinator.com/":                        `JSON.stringify([...document.querySelectorAll('tr.athing')].map(r => { const s = r.nextElementSibling; return {rank: +r.querySelector('.rank').innerText.replace('.', ''), title: r.querySelector('.titleline a').innerText, site: r.querySelector('.sitestr')?.innerText || '', points: parseInt(s.querySelector('.score')?.innerText) || 0, user: s.querySelector('.hnuser')?.innerText || '', comments: parseInt([...s.querySelectorAll('a')].pop().innerText) || 0}; }))`,
+	"https://en.wikipedia.org/wiki/List_of_largest_cities": `JSON.stringify([...document.querySelector('table.wikitable').tBodies[0].rows].filter(r => r.cells.length > 6).slice(0, 40).map(r => ({city: r.cells[0].innerText.trim(), country: r.cells[1].innerText.trim(), city_pop: r.cells[2].innerText.trim(), urban_pop: r.cells[6]?.innerText.trim() || ''})))`,
+}
 
 func main() {
 	out := flag.String("out", "bench/out", "output folder")
@@ -28,7 +38,7 @@ func main() {
 	executable := browser.Find(browser.Config{})
 
 	for _, pageURL := range flag.Args() { // a Chrome per page, so one page that crashes it costs only itself
-		webSocket, stop, err := browser.Headless(context.Background(), executable, os.TempDir(), "bf-bench-")
+		webSocket, stop, err := browser.Headless(executable)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -61,6 +71,12 @@ func load(webSocket, pageURL, out string) error {
 	dir := filepath.Join(out, slug(pageURL))
 	os.MkdirAll(dir, 0o755)
 
+	if script, ok := records[pageURL]; ok {
+		if err := writeRecords(ctx, session.Tab, script, dir); err != nil {
+			return err
+		}
+	}
+
 	for _, scope := range []string{"full", "view"} {
 		snapshot, err := page.TakeSnapshot(ctx, session.Tab, scope == "full")
 		if err != nil {
@@ -75,6 +91,39 @@ func load(webSocket, pageURL, out string) error {
 	return nil
 }
 
+// writeRecords runs script, which returns a JSON list of flat records, and writes the list in each
+// encoding.
+func writeRecords(ctx context.Context, tab *cdp.Tab, script, dir string) error {
+	var text string
+	if err := tab.Eval(ctx, script, &text); err != nil {
+		return err
+	}
+
+	csvText, ok := mcptool.Table(json.RawMessage(text))
+	if !ok {
+		return fmt.Errorf("records: not a list of flat records: %.200s", text)
+	}
+
+	keys, _ := csv.NewReader(strings.NewReader(csvText)).Read()
+
+	var list []map[string]any
+
+	json.Unmarshal([]byte(text), &list)
+
+	rows := make([][]any, len(list))
+	for i, record := range list {
+		for _, key := range keys {
+			rows[i] = append(rows[i], record[key])
+		}
+	}
+
+	for name, encoded := range map[string]string{"json": text + "\n", "csv": csvText, "toon": toon("records", keys, rows)} {
+		os.WriteFile(filepath.Join(dir, "records-"+name+".txt"), []byte(encoded), 0o644)
+	}
+
+	return nil
+}
+
 func slug(pageURL string) string {
 	pageURL = strings.TrimPrefix(strings.TrimPrefix(pageURL, "https://"), "http://")
 	slug := strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(pageURL), "-"), "-")
@@ -82,31 +131,30 @@ func slug(pageURL string) string {
 	return slug[:min(40, len(slug))]
 }
 
-// variants: A is the controls only, Ah with link targets; B the whole page with controls inline, Bh
-// with link targets.
+// variants: A is the controls only; B the whole page with controls inline, Bh with link targets.
 func variants(snapshot page.Snapshot) map[string]string {
-	var controls []page.Control
+	var (
+		controls []page.Control
+		rows     [][]any
+	)
 
 	for _, line := range snapshot.Lines {
 		for _, part := range line {
 			if part.Control != nil {
-				controls = append(controls, *part.Control)
+				control := *part.Control
+				control.Href = ""
+				controls = append(controls, control)
+				rows = append(rows, []any{control.Ref, control.Role, control.Name, control.Value, control.State})
 			}
 		}
-	}
-
-	noHref := make([]page.Control, len(controls))
-	for i, control := range controls {
-		control.Href = ""
-		noHref[i] = control
 	}
 
 	head := snapshot.Title + "\n" + snapshot.URL + "\n"
 
 	return map[string]string{
-		"A-lines": head + lines(noHref), "A-json": head + jsonOf(noHref), "A-toon": head + toon(noHref, false), "A-yaml": head + yaml(noHref),
-		"Ah-lines": head + lines(controls), "Ah-json": head + jsonOf(controls), "Ah-toon": head + toon(controls, true),
-		"B-md": head + snapshot.Text(false), "Bh-md": head + snapshot.Text(true), "B-json": head + jsonOf(plainLines(snapshot.Lines)),
+		"A-lines": head + lines(controls), "A-json": head + jsonOf(controls), "A-yaml": head + yaml(controls),
+		"A-toon": head + toon("controls", []string{"ref", "role", "name", "value", "state"}, rows),
+		"B-md":   head + snapshot.Text(false), "Bh-md": head + snapshot.Text(true), "B-json": head + jsonOf(plainLines(snapshot.Lines)),
 	}
 }
 
@@ -125,10 +173,6 @@ func lines(controls []page.Control) string {
 			fmt.Fprintf(&builder, " [%s]", control.State)
 		}
 
-		if control.Href != "" {
-			fmt.Fprintf(&builder, " -> %s", control.Href)
-		}
-
 		builder.WriteByte('\n')
 	}
 
@@ -137,24 +181,19 @@ func lines(controls []page.Control) string {
 
 func jsonOf(value any) string { data, _ := json.Marshal(value); return string(data) + "\n" }
 
-// toon is TOON's tabular array form: field names once, then one comma-separated row per control,
-// strings quoted only when TOON requires it.
-func toon(controls []page.Control, href bool) string {
-	fields := "ref,role,name,value,state"
-	if href {
-		fields += ",href"
-	}
-
+// toon is TOON's tabular array form: field names once, then one comma-separated row per item, strings
+// quoted only when TOON requires it.
+func toon(name string, fields []string, rows [][]any) string {
 	var builder strings.Builder
-	fmt.Fprintf(&builder, "controls[%d]{%s}:\n", len(controls), fields)
+	fmt.Fprintf(&builder, "%s[%d]{%s}:\n", name, len(rows), strings.Join(fields, ","))
 
-	for _, control := range controls {
-		row := []string{control.Ref, control.Role, toonValue(control.Name), toonValue(control.Value), toonValue(control.State)}
-		if href {
-			row = append(row, toonValue(control.Href))
+	for _, row := range rows {
+		values := make([]string, len(row))
+		for i, value := range row {
+			values[i] = toonValue(value)
 		}
 
-		builder.WriteString("  " + strings.Join(row, ",") + "\n")
+		builder.WriteString("  " + strings.Join(values, ",") + "\n")
 	}
 
 	return builder.String()
@@ -162,7 +201,13 @@ func toon(controls []page.Control, href bool) string {
 
 var numberLike = regexp.MustCompile(`^-?\d+(\.\d+)?([eE][+-]?\d+)?$`)
 
-func toonValue(text string) string {
+// toonValue is a string, quoted when TOON requires it, or a number, boolean or null as JSON has it.
+func toonValue(value any) string {
+	text, ok := value.(string)
+	if !ok {
+		return strings.TrimSuffix(jsonOf(value), "\n")
+	}
+
 	if text == "" || text != strings.TrimSpace(text) || strings.ContainsAny(text, ",:\"\\[]{}\n") || numberLike.MatchString(text) ||
 		text == "true" || text == "false" || text == "null" || strings.HasPrefix(text, "-") {
 		return quote(text)

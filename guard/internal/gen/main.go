@@ -12,7 +12,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"flag"
 	"fmt"
 	"go/format"
 	"io"
@@ -29,12 +28,7 @@ import (
 const source = "https://www.unicode.org/Public/security/latest/confusables.txt"
 
 func main() {
-	input := flag.String("in", "", "confusables.txt to read (default: download "+source+")")
-	output := flag.String("out", "confusables_table.go", "file to write")
-
-	flag.Parse()
-
-	data, err := read(*input)
+	data, err := download()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -49,17 +43,13 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if err := os.WriteFile(*output, generated, 0o644); err != nil {
+	if err := os.WriteFile("confusables_table.go", generated, 0o644); err != nil {
 		log.Fatal(err)
 	}
 }
 
-// read returns the file at path, or Unicode's latest when path is empty.
-func read(path string) ([]byte, error) {
-	if path != "" {
-		return os.ReadFile(path)
-	}
-
+// download returns Unicode's latest confusables.txt.
+func download() ([]byte, error) {
 	response, err := http.Get(source)
 	if err != nil {
 		return nil, err

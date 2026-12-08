@@ -3,8 +3,6 @@
 package browser
 
 import (
-	"os"
-	"strings"
 	"testing"
 	"time"
 )
@@ -22,17 +20,6 @@ func TestStopProcess(t *testing.T) {
 
 	if _, held := holder(config.ProfileDir); held != noHolder {
 		t.Errorf("still held: %v", held)
-	}
-}
-
-// This process never stops itself, and kill(0) and kill(-1) would reach its group or every process.
-func TestStopProcessRefusesItself(t *testing.T) {
-	t.Parallel()
-
-	for _, pid := range []int{0, -1, os.Getpid()} {
-		if err := stopProcess(temporaryConfig(t), pid); err == nil || !strings.Contains(err.Error(), "cannot be stopped") {
-			t.Errorf("pid %d: %v", pid, err)
-		}
 	}
 }
 

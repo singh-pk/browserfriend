@@ -1,7 +1,7 @@
 package browser
 
 import (
-	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,24 +21,11 @@ const (
 	unknownHolder                    // something holds it that cannot be checked (Windows, or no process table)
 )
 
-// lockPID reads Chrome's SingletonLock in the profile folder: a link to "host-pid" that Chrome keeps
-// while it runs. It reports false when there is none. The host name is not compared: macOS changes it
-// with the network, so a browser started before the change holds a lock naming the old one. holder
-// accepts the pid only when that process runs here on exactly this profile, which a process on another
-// computer never does.
-func lockPID(profile string) (int, bool) {
-	target, ok := lockTarget(profile)
-	if !ok {
-		return 0, false
-	}
-
-	return lockTargetPID(target)
-}
-
-// lockTarget is where the SingletonLock in the profile folder links to; false when there is no lock.
-func lockTarget(profile string) (string, bool) {
-	target, err := os.Readlink(filepath.Join(profile, "SingletonLock"))
-	return target, err == nil
+// lockTarget is where Chrome's SingletonLock in the profile folder links to: "host-pid", kept while
+// Chrome runs; "" when there is no lock.
+func lockTarget(profile string) string {
+	target, _ := os.Readlink(filepath.Join(profile, "SingletonLock"))
+	return target
 }
 
 // lockTargetPID is the pid at the end of a SingletonLock's "host-pid"; false when it has none.
@@ -59,7 +46,7 @@ func lockTargetPID(target string) (int, bool) {
 // ownsProfile reports whether a process's arguments start a browser on the profile folder, and not on
 // one whose path only begins the same ("acct" is not "acct 2").
 func ownsProfile(args []string, profile string) bool {
-	return proc.HasArg(args, "--user-data-dir="+profile)
+	return slices.Contains(args, "--user-data-dir="+profile)
 }
 
 // isHelper reports whether a Chrome process's arguments start a helper (renderer, GPU, utility...)
@@ -67,10 +54,6 @@ func ownsProfile(args []string, profile string) bool {
 func isHelper(args []string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool { return strings.HasPrefix(arg, "--type=") })
 }
-
-// stoppable reports whether pid may be signalled as a hung browser: kill(0) or kill(-1) would signal
-// this process's own group, or every process of the person's, and this process never stops itself.
-func stoppable(pid int) bool { return pid > 0 && pid != os.Getpid() }
 
 // lockfileHeld: Chrome on Windows keeps a lockfile in the profile that cannot be removed while it runs
 // (macOS and Linux have none).
@@ -98,12 +81,11 @@ func waitFor(timeout time.Duration, condition func() bool) bool {
 
 // holder says which process holds the profile folder. The pid in Chrome's lock counts as ours only when
 // that process is alive and was started with this profile, so a pid the system has since given to
-// another program is never taken for the browser.
-func holder(profile string) (int, holderState) { return holderWith(profile, proc.Args) }
-
-// holderWith is holder with the process lookup given (tests make it fail).
-func holderWith(profile string, processArgs func(int) ([]string, bool, error)) (int, holderState) {
-	pid, ok := lockPID(profile)
+// another program is never taken for the browser. The lock's host name is not compared: macOS changes
+// it with the network, so a browser started before the change holds a lock naming the old one, and a
+// process on another computer never runs here on exactly this profile.
+func holder(profile string) (int, holderState) {
+	pid, ok := lockTargetPID(lockTarget(profile))
 	if !ok {
 		if lockfileHeld(profile) {
 			return 0, unknownHolder
@@ -112,7 +94,7 @@ func holderWith(profile string, processArgs func(int) ([]string, bool, error)) (
 		return 0, noHolder
 	}
 
-	args, alive, err := processArgs(pid)
+	args, alive, err := proc.Args(pid)
 	switch {
 	case err != nil:
 		return 0, unknownHolder
@@ -139,49 +121,37 @@ func exited(pid int, profile string) bool {
 // on the profile (one starting, before it takes the lock, with its first helpers) nothing is ended.
 func endHelpers(config Config) error {
 	profile := config.ProfileDir
-	if len(helpersOn(profile)) == 0 || browserOn(profile) {
+
+	browser, helpers := onProfile(profile)
+	if len(helpers) == 0 || browser {
 		return nil
 	}
 
-	killHelpers(profile)
+	for _, pid := range helpers {
+		kill(pid)
+	}
 
-	if waitFor(5*time.Second, func() bool { return len(helpersOn(profile)) == 0 }) {
+	if waitFor(5*time.Second, func() bool { _, helpers := onProfile(profile); return len(helpers) == 0 }) {
 		return nil
 	}
 
-	return errors.New(config.title() + " left processes on its profile that would not end: restart the computer if it will not start")
+	return fmt.Errorf("%s left processes on its profile that would not end: restart the computer if it will not start", browserTitle)
 }
 
-// killHelpers ends the helpers on the profile folder.
-func killHelpers(profile string) {
-	for _, pid := range helpersOn(profile) {
-		if stoppable(pid) {
-			kill(pid)
-		}
-	}
-}
-
-// helpersOn lists the helper processes (renderers, GPU, utilities: started with --type=) of a browser
-// on exactly the profile folder (proc.On also lists processes on folders inside it).
-func helpersOn(profile string) []int {
-	var pids []int
-
+// onProfile reports whether a browser process runs on exactly the profile folder, and lists its helper
+// processes there (renderers, GPU, utilities: started with --type=). proc.On also lists processes on
+// folders inside it.
+func onProfile(profile string) (browser bool, helpers []int) {
 	for _, pid := range proc.On(profile) {
-		if args, alive, err := proc.Args(pid); err == nil && alive && isHelper(args) && ownsProfile(args, profile) {
-			pids = append(pids, pid)
+		args, alive, err := proc.Args(pid)
+		switch {
+		case err != nil || !alive || !ownsProfile(args, profile):
+		case isHelper(args):
+			helpers = append(helpers, pid)
+		default:
+			browser = true
 		}
 	}
 
-	return pids
-}
-
-// browserOn reports whether a browser process (not a helper) runs on exactly the profile folder.
-func browserOn(profile string) bool {
-	for _, pid := range proc.On(profile) {
-		if args, alive, err := proc.Args(pid); err == nil && alive && !isHelper(args) && ownsProfile(args, profile) {
-			return true
-		}
-	}
-
-	return false
+	return browser, helpers
 }

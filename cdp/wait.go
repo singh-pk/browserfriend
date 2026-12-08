@@ -26,10 +26,10 @@ const waitJS = `new Promise(res => {
   setTimeout(() => finish(null), %d);
 })`
 
-// WaitFor waits until condition (a JavaScript expression run in the isolated world) is truthy and decodes its
-// value into out (nil to ignore). A navigation in between is followed: the wait starts again on the new
-// document once it has loaded. It returns false when ctx ends first.
-func (t *Tab) WaitFor(ctx context.Context, condition string, out any) (bool, error) {
+// WaitFor waits until condition (a JavaScript expression run in the isolated world) is truthy. A
+// navigation in between is followed: the wait starts again on the new document once it can be read. It
+// returns false when ctx ends first.
+func (t *Tab) WaitFor(ctx context.Context, condition string) (bool, error) {
 	for ctx.Err() == nil {
 		var raw json.RawMessage
 
@@ -54,10 +54,6 @@ func (t *Tab) WaitFor(ctx context.Context, condition string, out any) (bool, err
 			return false, nil // the page-side bound ran out with ctx
 		}
 
-		if out != nil {
-			return true, json.Unmarshal(raw, out)
-		}
-
 		return true, nil
 	}
 
@@ -71,7 +67,7 @@ const quietJS = `new Promise(res => {
   mo.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
 })`
 
-// Settle waits after an action for the page to react: when it navigates, until the new page has loaded;
+// Settle waits after an action for the page to react: when it navigates, until the new page can be read;
 // then until its DOM has gone quiet for quiet. ctx bounds the whole wait.
 func (t *Tab) Settle(ctx context.Context, quiet time.Duration) {
 	milliseconds := int(quiet / time.Millisecond)
@@ -89,8 +85,7 @@ func (t *Tab) Settle(ctx context.Context, quiet time.Duration) {
 
 // scrollJS resolves when a scroll in progress ends (scrollend), or at once when nothing scrolls within
 // two frames. A tab in the background draws no frames (Chrome pauses requestAnimationFrame there) and
-// does not scroll smoothly, so it resolves at once; scrollMaxMS bounds a scroll that never reports its
-// end.
+// does not scroll smoothly, so it resolves at once; 1.5 s bounds a scroll that never reports its end.
 const scrollJS = `new Promise(res => {
   let moving = false, done = false;
   const finish = () => { if (done) return; done = true; removeEventListener('scroll', onScroll, true); removeEventListener('scrollend', finish, true); res(true); };
@@ -99,15 +94,13 @@ const scrollJS = `new Promise(res => {
   addEventListener('scroll', onScroll, true);
   addEventListener('scrollend', finish, true);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (!moving) finish(); }));
-  setTimeout(finish, %d);
+  setTimeout(finish, 1500);
 })`
-
-const scrollMaxMS = 1500
 
 // ScrollEnd waits for a scroll the last wheel turn started to finish (smooth scrolling keeps moving
 // after the event).
 func (t *Tab) ScrollEnd(ctx context.Context) error {
-	err := t.Eval(ctx, fmt.Sprintf(scrollJS, scrollMaxMS), nil)
+	err := t.Eval(ctx, scrollJS, nil)
 	if err != nil && navigated(err) {
 		return nil
 	}
@@ -115,8 +108,7 @@ func (t *Tab) ScrollEnd(ctx context.Context) error {
 	return err
 }
 
-// awaitLoad waits until the new document can be read (DOMContentLoaded or load); false when ctx ends
-// first.
+// awaitLoad waits until the new document can be read (DOMContentLoaded); false when ctx ends first.
 func (t *Tab) awaitLoad(ctx context.Context) bool {
 	select {
 	case <-t.ready:

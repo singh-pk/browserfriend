@@ -33,8 +33,8 @@ var DefaultTiming = Timing{
 	KeyPause: humanize.Range{90, 350}, KeyHold: humanize.Range{60, 120}, Typing: humanize.Default,
 }
 
-// Timing is the browser's current timing.
-func (b *Browser) Timing() Timing { return *b.timing.Load() }
+// currentTiming is the browser's current timing.
+func (b *Browser) currentTiming() Timing { return *b.timing.Load() }
 
 // SetTiming changes the timing of every tab on this connection from their next input.
 func (b *Browser) SetTiming(timing Timing) { b.timing.Store(&timing) }
@@ -46,7 +46,7 @@ func (t *Tab) pause(ctx context.Context, limits humanize.Range) error {
 
 // wait waits duration scaled by Pace, or until ctx ends.
 func (t *Tab) wait(ctx context.Context, duration time.Duration) error {
-	pace := t.browser.Timing().Pace
+	pace := t.browser.currentTiming().Pace
 	if pace == 0 || duration <= 0 {
 		return ctx.Err()
 	}

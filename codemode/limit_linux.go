@@ -6,11 +6,11 @@ import (
 	"syscall"
 )
 
-// limitOS has the kernel refuse address space well past max, so one huge allocation (a giant array or
-// string made at once) fails at once instead of waiting for the watcher. The cap is what the process
-// already maps (the Go runtime reserves address space it never touches) plus four times max, so the
-// runtime's own reservations as the heap grows to max still fit.
-func limitOS(max uint64) {
+// limitOS has the kernel refuse address space well past maxMemory, so one huge allocation (a giant
+// array or string made at once) fails at once instead of waiting for the watcher. The cap is what the
+// process already maps (the Go runtime reserves address space it never touches) plus four times
+// maxMemory, so the runtime's own reservations as the heap grows to maxMemory still fit.
+func limitOS() {
 	statm, err := os.ReadFile("/proc/self/statm") // first field: the address space mapped now, in pages
 	if err != nil {
 		return
@@ -21,7 +21,7 @@ func limitOS(max uint64) {
 		return
 	}
 
-	limit := syscall.Rlimit{Cur: pages*uint64(os.Getpagesize()) + 4*max}
+	limit := syscall.Rlimit{Cur: pages*uint64(os.Getpagesize()) + 4*maxMemory}
 	limit.Max = limit.Cur
 
 	var current syscall.Rlimit

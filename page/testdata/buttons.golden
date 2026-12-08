@@ -23,7 +23,7 @@ Shown details text
 Role heading is not a control
 Upper-case role
 [clickable: Onclick div](e34)
-[clickable: Focusable span](e35) Unfocusable span [button: Nested button text](e36) [button: Icon alt](e37) [button: Title only button](e38)
+[clickable: Focusable span](e35) Unfocusable span [button: Nested button text](e36) [button: Icon alt](e37) [button: Title only button](e38) [button: Delete item](e39)
 == full true: url http://test/buttons.html, title "Buttons", captcha false, more false
 [button: Save](e1) [button: Disabled (disabled)](e2) [button: Aria disabled (disabled)](e3)
 [button: Open menu (expanded)](e4) [button: Closed menu (collapsed)](e5)
@@ -49,4 +49,4 @@ Shown details text
 Role heading is not a control
 Upper-case role
 [clickable: Onclick div](e34)
-[clickable: Focusable span](e35) Unfocusable span [button: Nested button text](e36) [button: Icon alt](e37) [button: Title only button](e38)
+[clickable: Focusable span](e35) Unfocusable span [button: Nested button text](e36) [button: Icon alt](e37) [button: Title only button](e38) [button: Delete item](e39)

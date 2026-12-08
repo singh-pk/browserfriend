@@ -22,7 +22,7 @@ import (
 // The test binary is the worker programs run in.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand {
-		os.Exit(codemode.Serve(os.Stdin, os.Stdout, "test", os.Exit))
+		os.Exit(codemode.Serve(os.Stdin, os.Stdout, "test"))
 	}
 
 	os.Exit(m.Run())

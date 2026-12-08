@@ -19,7 +19,7 @@ const testVersion = "test"
 // TestMain lets the test binary serve as the codemode worker the tool runs programs in.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand {
-		os.Exit(codemode.Serve(os.Stdin, os.Stdout, testVersion, os.Exit))
+		os.Exit(codemode.Serve(os.Stdin, os.Stdout, testVersion))
 	}
 
 	os.Exit(m.Run())

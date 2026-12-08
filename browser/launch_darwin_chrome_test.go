@@ -80,7 +80,6 @@ func TestNeverTakesFocus(t *testing.T) {
 
 	home := t.TempDir()
 	config := browser.Config{
-		Name:        "the test browser",
 		ProfileDir:  filepath.Join(home, "chrome-profile"),
 		SessionFile: filepath.Join(home, "browser-session"),
 		Port:        freePort(t),
@@ -131,7 +130,7 @@ func TestNeverTakesFocus(t *testing.T) {
 
 	pages := func() int { return len(must(browsertest.Pages(webSocket))) }
 
-	tab, err := connection.NewPage(ctx)
+	tab, err := connection.NewTab(ctx, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +138,7 @@ func TestNeverTakesFocus(t *testing.T) {
 	until(t, "the first page", func() bool { return pages() == 1 })
 	still("opening a tab with no window open")
 
-	if _, err := connection.NewPage(ctx); err != nil {
+	if _, err := connection.NewWindow(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -152,7 +151,7 @@ func TestNeverTakesFocus(t *testing.T) {
 		`<button onclick="window.open('about:blank','p','popup,width=300,height=300')" style="width:400px;height:400px">x</button>`,
 		`<a href="about:blank" target="_blank" style="display:block;width:400px;height:400px">x</a>`,
 	} {
-		if err := tab.Navigate(ctx, "data:text/html,"+page); err != nil {
+		if err := tab.Open(ctx, "data:text/html,"+page); err != nil {
 			t.Fatal(err)
 		}
 

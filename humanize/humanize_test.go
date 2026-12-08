@@ -9,7 +9,7 @@ import (
 func TestSpan(t *testing.T) {
 	t.Parallel()
 
-	source := Seeded(1, 2)
+	source := seeded(1, 2)
 	low, high := 300*time.Millisecond, 1100*time.Millisecond
 
 	var draws []float64
@@ -40,7 +40,7 @@ func TestSpanEmptyRange(t *testing.T) {
 	t.Parallel()
 
 	for _, bounds := range []Range{{500, 500}, {500, 200}} {
-		if duration := Span(Seeded(1, 2), bounds); duration != Milliseconds(bounds[0]) {
+		if duration := Span(seeded(1, 2), bounds); duration != Milliseconds(bounds[0]) {
 			t.Errorf("Span(%v) = %v, want %v", bounds, duration, Milliseconds(bounds[0]))
 		}
 	}

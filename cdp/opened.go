@@ -11,36 +11,18 @@ import (
 )
 
 // Tabs records the tabs a process opened and has not closed, so CloseOpened can close them when the
-// process ends, and which of them are shown: foreground tabs and windows it works in (background tabs
-// only read and print), so NewPage keeps a new tab from covering one of them.
-//
-// It also carries where pages come from: every navigation on a connection made with it goes through
-// its rewrite, so no page skips it.
+// process ends.
 //
 // Each tab is recorded with the browser it was opened in (the connection's debugging address), and a
-// connection sees only its own browser's tabs: CloseOpened and NewPage's check for shown tabs never
-// take, close or forget another browser's. A tab recorded on a browser at the same address with an
-// older debugging id (one that has since quit or restarted) is gone and is forgotten.
+// connection sees only its own browser's tabs: CloseOpened never takes, closes or forgets another
+// browser's. A tab recorded on a browser at the same address with an older debugging id (one that has
+// since quit or restarted) is gone and is forgotten.
 //
 // The process owns one and hands it to every connection (Connect), so tabs opened on one connection
-// are closed through another. The zero Tabs is an empty registry that loads every URL as it is.
+// are closed through another. The zero Tabs is an empty registry.
 type Tabs struct {
-	rewrite func(url string) string // nil: URLs load as they are
-	mutex   sync.Mutex
-	shown   map[target.ID]bool
-	owner   map[target.ID]string // every recorded tab: the browser it was opened in (browserKey of its address)
-}
-
-// NewTabs returns an empty registry whose connections load each page at rewrite(url).
-func NewTabs(rewrite func(url string) string) *Tabs { return &Tabs{rewrite: rewrite} }
-
-// url is where pageURL loads through o's rewrite.
-func (o *Tabs) url(pageURL string) string {
-	if o.rewrite == nil {
-		return pageURL
-	}
-
-	return o.rewrite(pageURL)
+	mutex sync.Mutex
+	owner map[target.ID]string // every recorded tab: the browser it was opened in (browserKey of its address)
 }
 
 // browserKey is how a browser is recorded: its debugging websocket address with the loopback host
@@ -80,25 +62,21 @@ func (o *Tabs) mine(id target.ID, key string) bool {
 	}
 
 	if host := hostOf(recorded); host != "" && host == hostOf(key) {
-		delete(o.shown, id)
 		delete(o.owner, id)
 	}
 
 	return false
 }
 
-func (o *Tabs) add(address string, id target.ID, show bool) {
+func (o *Tabs) add(address string, id target.ID) {
 	o.mutex.Lock()
 	defer o.mutex.Unlock()
 
 	if o.owner == nil {
-		o.shown, o.owner = map[target.ID]bool{}, map[target.ID]string{}
+		o.owner = map[target.ID]string{}
 	}
 
 	o.owner[id] = browserKey(address)
-	if show {
-		o.shown[id] = true
-	}
 }
 
 // drop forgets the tab: closed.
@@ -106,30 +84,7 @@ func (o *Tabs) drop(id target.ID) {
 	o.mutex.Lock()
 	defer o.mutex.Unlock()
 
-	delete(o.shown, id)
 	delete(o.owner, id)
-}
-
-// busy reports whether a shown tab of the browser at address is still alive, forgetting its shown tabs that
-// are not (closed by the person). Other browsers' tabs are left alone.
-func (o *Tabs) busy(address string, alive map[target.ID]bool) bool {
-	o.mutex.Lock()
-	defer o.mutex.Unlock()
-
-	busy, key := false, browserKey(address)
-	for id := range o.shown {
-		if !o.mine(id, key) {
-			continue
-		}
-
-		if alive[id] {
-			busy = true
-		} else {
-			delete(o.shown, id)
-		}
-	}
-
-	return busy
 }
 
 // take removes and returns the tabs of the browser at address.
@@ -143,7 +98,6 @@ func (o *Tabs) take(address string) []target.ID {
 	for id := range o.owner {
 		if o.mine(id, key) {
 			out = append(out, id)
-			delete(o.shown, id)
 			delete(o.owner, id)
 		}
 	}
@@ -152,14 +106,8 @@ func (o *Tabs) take(address string) []target.ID {
 }
 
 // CloseOpened closes every tab the connection's registry holds for its browser, as the process ends.
-func CloseOpened(ctx context.Context, browser *Browser) []target.ID {
-	var closed []target.ID
-
+func CloseOpened(ctx context.Context, browser *Browser) {
 	for _, id := range browser.opened.take(browser.address) {
-		if browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": id}, nil) == nil {
-			closed = append(closed, id)
-		}
+		browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": id}, nil)
 	}
-
-	return closed
 }

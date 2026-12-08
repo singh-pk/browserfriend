@@ -1,11 +1,11 @@
 package codemode
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
 	"strings"
 	"sync"
@@ -34,11 +34,11 @@ func Command(executable, version string) Worker {
 // exits on its own.
 const grace = 3 * time.Second
 
-// Isolated runs code as Run does, in a worker process: the program and its JSON live there, and only its
-// calls run here, on env, at most limits.Parallel at a time. A worker that crashes, runs out of memory,
-// outlives the time limit (killed), or writes anything but the protocol gives an Error, and this
-// process carries on. Calls are checked here as well (env.Lookup, and limits.Calls), whatever the worker
-// asks.
+// Isolated runs code as the body of a function in a worker process and returns the JSON of what it
+// returns (null for nothing): the program and its JSON live there, and only its calls run here, on
+// env, at most limits.Parallel at a time. A worker that crashes, runs out of memory, outlives the time
+// limit (killed), or writes anything but the protocol gives an error saying so, and this process carries
+// on. Calls are checked here (env.Names, and limits.Calls), whatever the worker asks.
 func Isolated(ctx context.Context, env Env, limits Limits, code string, worker Worker) (json.RawMessage, error) {
 	if err := checkGlobal(env.Global); err != nil {
 		return nil, err
@@ -51,9 +51,16 @@ func Isolated(ctx context.Context, env Env, limits Limits, code string, worker W
 	stderr := &stderrLog{}
 	command.Stderr = stderr
 
-	stdin, stdout, err := start(command)
+	stdin, stdinErr := command.StdinPipe()
+	stdout, stdoutErr := command.StdoutPipe()
+
+	err := cmp.Or(stdinErr, stdoutErr)
+	if err == nil {
+		err = command.Start()
+	}
+
 	if err != nil {
-		return nil, &Error{Msg: "the program could not start: " + err.Error()}
+		return nil, &programError{"the program could not start: " + err.Error()}
 	}
 
 	kill := sync.OnceFunc(func() { command.Process.Kill() })
@@ -69,7 +76,7 @@ func Isolated(ctx context.Context, env Env, limits Limits, code string, worker W
 	})
 	defer stopWatch()
 
-	server := &serverSide{env: env, limits: limits, out: &sender{writer: stdin}, slots: make(chan struct{}, max(1, limits.Parallel))}
+	server := &serverSide{env: env, limits: limits, out: &sender{writer: stdin}, slots: make(chan struct{}, limits.Parallel)}
 
 	var result json.RawMessage
 
@@ -93,34 +100,17 @@ func Isolated(ctx context.Context, env Env, limits Limits, code string, worker W
 	server.calls.Wait()
 	waitOrKill(command, kill)
 
-	var programError *Error
+	var failed *programError
 	switch {
 	case err == nil:
 		return result, nil
-	case errors.As(err, &programError):
-		return nil, programError
-	case errors.Is(ctxErr, context.DeadlineExceeded):
-		return nil, timedOut(limits)
+	case errors.As(err, &failed):
+		return nil, failed
 	case ctxErr != nil:
-		return nil, &Error{Msg: "the program was cancelled"}
+		return nil, stopped(ctx, limits)
 	}
 
-	return nil, &Error{Msg: crashed(err, stderr.String(), server.made())}
-}
-
-// start starts command with pipes to its standard input and output.
-func start(command *exec.Cmd) (io.WriteCloser, io.Reader, error) {
-	stdin, err := command.StdinPipe()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return stdin, stdout, command.Start()
+	return nil, &programError{crashed(err, stderr.String(), server.made())}
 }
 
 // waitOrKill waits for a worker that has sent done, or was killed, to exit; one that lingers a second
@@ -202,7 +192,7 @@ func (e *serverSide) serve(ctx context.Context, reader *lines) (json.RawMessage,
 		switch received.Operation {
 		case operationDone:
 			if received.Failed {
-				return nil, &Error{Msg: received.Text}
+				return nil, &programError{received.Text}
 			}
 
 			if len(received.Text) > e.limits.Result {
@@ -214,13 +204,6 @@ func (e *serverSide) serve(ctx context.Context, reader *lines) (json.RawMessage,
 			}
 
 			return json.RawMessage(received.Text), nil
-		case operationLookup:
-			text := ""
-			if err := e.env.Lookup(received.Name); err != nil {
-				text = err.Error()
-			}
-
-			e.reply(received.ID, text, nil)
 		case operationHelp:
 			text, err := e.env.Help(received.Name)
 			e.reply(received.ID, text, err)
@@ -235,7 +218,7 @@ func (e *serverSide) serve(ctx context.Context, reader *lines) (json.RawMessage,
 // call runs the call the worker asks for, at most limits.Parallel at a time, unless the program's
 // allowance or time is spent.
 func (e *serverSide) call(ctx context.Context, request message) {
-	if err := e.count(request.Name); err != nil {
+	if err := e.count(); err != nil {
 		e.reply(request.ID, "", err)
 		return
 	}
@@ -260,13 +243,8 @@ func (e *serverSide) call(ctx context.Context, request message) {
 	})
 }
 
-// count takes a call from the program's allowance after checking that name is a function a program can
-// call, whatever the worker checked.
-func (e *serverSide) count(name string) error {
-	if err := e.env.Lookup(name); err != nil {
-		return err
-	}
-
+// count takes a call from the program's allowance, whatever the worker asks.
+func (e *serverSide) count() error {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
 

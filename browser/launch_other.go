@@ -4,7 +4,8 @@ package browser
 
 import "time"
 
-// launchInBackground is macOS only (appBundle is "" elsewhere).
-func launchInBackground(bundle string, args []string, wait time.Duration) (string, string) {
-	return launchDirect(bundle, args, wait)
+// launch starts the browser directly; with --no-startup-window it opens no window of its own, and its
+// windows are opened without focus.
+func launch(executable, _ string, args []string, wait time.Duration) (webSocket, failure string) {
+	return launchDirect(executable, args, wait)
 }
