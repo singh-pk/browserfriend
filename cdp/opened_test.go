@@ -35,7 +35,7 @@ func TestOpenedTabsClosedWhenTheProcessEnds(t *testing.T) {
 
 	ctx := testContext(t)
 	left, _ := browser.NewTab(ctx, false) // T1: detached after the call
-	left.detach(ctx)
+	left.Detach(ctx)
 	busy, _ := browser.NewTab(ctx, true) // T2: still attached
 	done, _ := browser.NewTab(ctx, true) // T3: closed by its own work
 	done.Close(ctx)
@@ -198,5 +198,27 @@ func TestParkedTabStaysOpen(t *testing.T) {
 
 	if got := closedIDs(fake, 0); !slices.Equal(got, []string{string(other.TargetID)}) {
 		t.Errorf("closed %v, want only %s", got, other.TargetID)
+	}
+}
+
+// A released tab stays open where it is, never brought forward; an adopted one (a pop-up the process
+// opened) is closed with the process's tabs.
+func TestReleasedAndAdoptedTabs(t *testing.T) {
+	t.Parallel()
+	fake := pageWorld(t)
+	browser := connect(t, fake)
+	ctx := testContext(t)
+	released, _ := browser.NewTab(ctx, true)
+
+	browser.Release(released.TargetID)
+	browser.Adopt("POPUP")
+	CloseOpened(ctx, browser)
+
+	if got := closedIDs(fake, 0); !slices.Equal(got, []string{"POPUP"}) {
+		t.Errorf("closed %v, want only the adopted pop-up", got)
+	}
+
+	if shown := fake.calls("Target.activateTarget"); len(shown) != 0 {
+		t.Errorf("a released tab was brought forward: %v", shown)
 	}
 }
