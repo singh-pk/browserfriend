@@ -14,7 +14,7 @@ const prose = "Hello, I am Asha. I lead the payments platform team at a fintech 
 	"with forty million listings. I would like to talk about the role, because the problems you describe are " +
 	"close to the ones I enjoy most. Thank you for reading!"
 
-func seeded(seed uint64) *Typist { return New(Seeded(seed, seed^0x9e3779b97f4a7c15), Default) }
+func session(seed uint64) *Typist { return New(seeded(seed, seed^0x9e3779b97f4a7c15), Default) }
 
 // gap is one keystroke as typed: the key, the key before it, and key down to key down.
 type gap struct {
@@ -60,18 +60,18 @@ func TestIntervalsRightSkewedAroundSpeed(t *testing.T) {
 	t.Parallel()
 
 	for seed := uint64(1); seed <= 5; seed++ {
-		typist := seeded(seed)
+		typist := session(seed)
 
 		var gaps []gap
 		for range 6 {
 			gaps = append(gaps, run(typist, prose)...)
 		}
 
-		base := 60000 / (typist.WPM * 5)
+		base := typist.mean
 
 		mean, deviation, skewness := stats(milliseconds(gaps, nil))
 		if mean < base || mean > base*1.4 {
-			t.Errorf("seed %d, %.0f wpm: mean interval %.0f ms, want %.0f..%.0f", seed, typist.WPM, mean, base, base*1.4)
+			t.Errorf("seed %d: mean interval %.0f ms, want %.0f..%.0f", seed, mean, base, base*1.4)
 		}
 
 		if skewness < 0.8 {
@@ -101,7 +101,7 @@ func TestIntervalsRightSkewedAroundSpeed(t *testing.T) {
 func TestHoldTimes(t *testing.T) {
 	t.Parallel()
 
-	typist := seeded(7)
+	typist := session(7)
 
 	var holds []float64
 	for _, r := range strings.Repeat("the quick brown fox ", 100) {
@@ -117,7 +117,7 @@ func TestHoldTimes(t *testing.T) {
 func TestConsecutiveNotConstant(t *testing.T) {
 	t.Parallel()
 
-	intervals := milliseconds(run(seeded(3), prose), nil)
+	intervals := milliseconds(run(session(3), prose), nil)
 	same, totalStep := 0, 0.0
 
 	for i := 1; i < len(intervals); i++ {
@@ -137,8 +137,8 @@ func TestConsecutiveNotConstant(t *testing.T) {
 func TestSessionsDiffer(t *testing.T) {
 	t.Parallel()
 
-	first, second := seeded(11), seeded(12)
-	if first.WPM == second.WPM {
+	first, second := session(11), session(12)
+	if first.mean == second.mean {
 		t.Fatal("two sessions drew the same speed")
 	}
 
@@ -166,7 +166,7 @@ func TestSessionsDiffer(t *testing.T) {
 func TestSameSeedSameSequence(t *testing.T) {
 	t.Parallel()
 
-	first, second := seeded(42), seeded(42)
+	first, second := session(42), session(42)
 	for _, r := range prose {
 		if firstKey, secondKey := first.Next(r), second.Next(r); firstKey != secondKey {
 			t.Fatalf("%q: %+v vs %+v", r, firstKey, secondKey)
@@ -177,7 +177,7 @@ func TestSameSeedSameSequence(t *testing.T) {
 func TestPunctuationAndCapitalsSlower(t *testing.T) {
 	t.Parallel()
 
-	typist := seeded(5)
+	typist := session(5)
 
 	var gaps []gap
 	for range 20 {
@@ -214,8 +214,8 @@ func TestWarmUpAndTiring(t *testing.T) {
 	var early, middle, late []float64
 
 	for seed := uint64(100); seed < 400; seed++ {
-		typist := seeded(seed)
-		base := 60000 / (typist.WPM * 5)
+		typist := session(seed)
+		base := typist.mean
 		text := strings.Repeat("lorem ipsum dolor sit amet ", 60)
 		gaps := run(typist, text)
 
@@ -267,7 +267,7 @@ func TestKeyFactor(t *testing.T) {
 		{'a', '\n', style.Newline},
 		{'a', '-', style.Symbol},
 	} {
-		if got := seeded(1).keyFactor(test.previous, test.key); math.Abs(got-test.want) > 1e-12 {
+		if got := session(1).keyFactor(test.previous, test.key); math.Abs(got-test.want) > 1e-12 {
 			t.Errorf("keyFactor(%q, %q) = %.4f, want %.4f", test.previous, test.key, got, test.want)
 		}
 	}
@@ -277,7 +277,7 @@ func TestKeyFactor(t *testing.T) {
 func TestFieldFirstKeyHasNoWait(t *testing.T) {
 	t.Parallel()
 
-	typist := seeded(9)
+	typist := session(9)
 	for range 3 {
 		typist.Field()
 

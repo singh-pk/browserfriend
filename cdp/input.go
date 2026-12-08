@@ -239,7 +239,7 @@ func (t *Tab) typist() *humanize.Typist {
 	defer t.mutex.Unlock()
 
 	if style := t.browser.Timing().Typing; t.typing == nil || t.typing.Style() != style {
-		t.typing = humanize.New(humanize.Seeded(rand.Uint64(), rand.Uint64()), style)
+		t.typing = humanize.New(humanize.Global(), style)
 	}
 
 	return t.typing

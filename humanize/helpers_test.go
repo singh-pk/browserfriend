@@ -1,6 +1,15 @@
 package humanize
 
-import "math"
+import (
+	"math"
+	"math/rand/v2"
+)
+
+// seeded is a Source that repeats its sequence for the same seed.
+func seeded(seed1, seed2 uint64) Source {
+	generator := rand.New(rand.NewPCG(seed1, seed2))
+	return Source{generator.Float64, generator.NormFloat64, generator.ExpFloat64}
+}
 
 // stats are the mean, standard deviation and skewness of values.
 func stats(values []float64) (mean, deviation, skewness float64) {

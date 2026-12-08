@@ -9,15 +9,9 @@ import (
 	"time"
 )
 
-// Source is the randomness a draw needs: Seeded for a reproducible one, Global for the shared one.
+// Source is the randomness a draw needs: Global for the shared one, or a seeded one in tests.
 type Source struct {
 	float, normal, exponential func() float64
-}
-
-// Seeded is a Source that repeats its sequence for the same seed.
-func Seeded(seed1, seed2 uint64) Source {
-	generator := rand.New(rand.NewPCG(seed1, seed2))
-	return Source{generator.Float64, generator.NormFloat64, generator.ExpFloat64}
 }
 
 // Global draws from math/rand/v2's shared generator, safe from any goroutine. It is a function, not a
