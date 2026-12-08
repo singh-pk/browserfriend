@@ -284,7 +284,7 @@ func TestClickRefInChrome(t *testing.T) {
 	defer site.Close()
 
 	ctx, tab := chromeTab(t)
-	if err := tab.Navigate(ctx, site.URL); err != nil {
+	if err := tab.Open(ctx, site.URL); err != nil {
 		t.Fatal(err)
 	}
 

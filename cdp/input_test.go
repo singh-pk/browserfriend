@@ -318,8 +318,8 @@ func TestInputStopsWhenContextEnds(t *testing.T) {
 }
 
 // Chrome holds input for a tab it treats as hidden. A minimised window is restored in place and the
-// event sent once more; a tab behind another tab of its window is reported (ErrHidden) rather than
-// brought forward, as is one that still takes nothing after the restore (ErrInputStuck).
+// event sent once more; a tab behind another tab of its window is reported (errHidden) rather than
+// brought forward, as is one that still takes nothing after the restore (errInputStuck).
 func TestInputToATabThatTakesNone(t *testing.T) {
 	t.Parallel()
 
@@ -330,8 +330,8 @@ func TestInputToATabThatTakesNone(t *testing.T) {
 		sent                    int
 	}{
 		{"minimised, then restored", "minimized", "visible", true, nil, 2},
-		{"minimised and stuck", "minimized", "visible", false, ErrInputStuck, 2},
-		{"hidden behind another tab", "normal", "hidden", false, ErrHidden, 1},
+		{"minimised and stuck", "minimized", "visible", false, errInputStuck, 2},
+		{"hidden behind another tab", "normal", "hidden", false, errHidden, 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -388,7 +388,7 @@ func TestTypeAndClick(t *testing.T) {
 	page := `<title>f</title><input id=a style="position:absolute;left:20px;top:20px;width:300px;height:30px">
 <button id=b style="position:absolute;left:20px;top:80px;width:100px;height:30px" onclick="this.textContent='clicked:'+event.isTrusted">go</button>
 <script>document.getElementById('a').addEventListener('keydown', e => { if (e.isTrusted) document.title = 'trusted' })</script>`
-	if err := tab.Navigate(ctx, "data:text/html,"+url.PathEscape(page)); err != nil {
+	if err := tab.Open(ctx, "data:text/html,"+url.PathEscape(page)); err != nil {
 		t.Fatal(err)
 	}
 

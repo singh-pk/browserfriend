@@ -314,7 +314,7 @@ func (s *Server) wait(ctx context.Context, arguments args) (any, error) {
 	waitCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	ok, err := tab.WaitFor(waitCtx, "document.body && document.body.innerText.includes("+cdp.QuoteJS(arguments.Text)+")", nil)
+	ok, err := tab.WaitFor(waitCtx, "document.body && document.body.innerText.includes("+cdp.QuoteJS(arguments.Text)+")")
 	if err == nil && !ok {
 		err = fmt.Errorf("%q did not appear within 30 s", arguments.Text)
 	}

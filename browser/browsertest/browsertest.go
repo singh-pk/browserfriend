@@ -106,16 +106,22 @@ func Pages(webSocket string) (map[string]string, error) {
 	}
 	defer connection.Close()
 
-	targets, err := connection.Targets(ctx)
-	if err != nil {
+	var result struct {
+		TargetInfos []struct {
+			ID   string `json:"targetId"`
+			Type string `json:"type"`
+			URL  string `json:"url"`
+		} `json:"targetInfos"`
+	}
+	if err := connection.Call(ctx, "Target.getTargets", map[string]any{}, &result); err != nil {
 		return nil, err
 	}
 
 	pages := map[string]string{}
 
-	for _, target := range targets {
+	for _, target := range result.TargetInfos {
 		if target.Type == "page" {
-			pages[string(target.ID)] = target.URL
+			pages[target.ID] = target.URL
 		}
 	}
 

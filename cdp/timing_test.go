@@ -14,15 +14,15 @@ func TestTiming(t *testing.T) {
 	t.Parallel()
 
 	browser := connect(t, newFake(t, nil))
-	if browser.Timing() != DefaultTiming {
-		t.Errorf("new connection timing %+v", browser.Timing())
+	if browser.currentTiming() != DefaultTiming {
+		t.Errorf("new connection timing %+v", browser.currentTiming())
 	}
 
 	timing := Timing{Pace: 0.5, InputAckMs: 100}
 	browser.SetTiming(timing)
 
 	timing.Pace = 3
-	if got := browser.Timing(); got.Pace != 0.5 || got.InputAckMs != 100 {
+	if got := browser.currentTiming(); got.Pace != 0.5 || got.InputAckMs != 100 {
 		t.Errorf("timing %+v", got)
 	}
 }

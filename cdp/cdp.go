@@ -29,9 +29,9 @@ import (
 	"github.com/chromedp/chromedp/remote"
 )
 
-// ErrClosed: the websocket to the browser closed. The browser and its tabs may still be there: connect
+// errClosed: the websocket to the browser closed. The browser and its tabs may still be there: connect
 // again and Attach to the tab.
-var ErrClosed = errors.New("browser connection closed")
+var errClosed = errors.New("browser connection closed")
 
 // Browser is one websocket connection to the browser.
 type Browser struct {
@@ -50,12 +50,8 @@ type Browser struct {
 
 // Connect dials the browser's debugging websocket (webSocketDebuggerUrl from /json/version). The tabs
 // the connection opens are recorded in tabs, so another connection on the same registry can close them
-// (CloseOpened), and its pages load through tabs' rewrite. tabs is required.
+// (CloseOpened).
 func Connect(ctx context.Context, wsURL string, tabs *Tabs) (*Browser, error) {
-	if tabs == nil {
-		return nil, errors.New("cdp: Connect needs a tab registry")
-	}
-
 	connection, err := remote.DialContext(ctx, wsURL)
 	if err != nil {
 		return nil, err
@@ -171,7 +167,7 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 	b.mutex.Lock()
 	if b.err != nil {
 		b.mutex.Unlock()
-		return fmt.Errorf("%w: %w", ErrClosed, b.err)
+		return fmt.Errorf("%w: %w", errClosed, b.err)
 	}
 
 	b.pending[id] = replies
@@ -194,7 +190,7 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 		return ctx.Err()
 	case answer, ok := <-replies:
 		if !ok {
-			return ErrClosed
+			return errClosed
 		}
 
 		if answer.Error != nil {
