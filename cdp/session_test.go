@@ -4,14 +4,13 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 )
 
-// A session opens its tab where asked, and closing it twice closes the tab once.
+// A session opens its tab where asked, and closing it closes the tab and the connection.
 func TestSessionOpenAndClose(t *testing.T) {
 	t.Parallel()
 
-	if Background != 0 || Front != 1 || Window != 2 {
+	if Background != 0 || Front != 1 {
 		t.Fatal("Where values changed")
 	}
 
@@ -21,7 +20,7 @@ func TestSessionOpenAndClose(t *testing.T) {
 		where      Where
 		background any
 		newWindow  any
-	}{{Background, true, nil}, {Front, false, nil}, {Window, nil, true}} {
+	}{{Background, true, nil}, {Front, false, nil}} {
 		session, err := Open(context.Background(), fake.address, test.where, &Tabs{})
 		if err != nil {
 			t.Fatal(err)
@@ -37,47 +36,20 @@ func TestSessionOpenAndClose(t *testing.T) {
 		before := len(fake.calls("Target.closeTarget"))
 
 		session.Close()
-		session.Close()
 
 		if count := len(fake.calls("Target.closeTarget")) - before; count != 1 {
-			t.Errorf("where %d: %d closeTarget for two Close calls", test.where, count)
+			t.Errorf("where %d: %d closeTarget", test.where, count)
 		}
 
-		<-session.Browser.closed
+		<-session.browser.closed
 	}
-}
-
-// Ending the context closes the session.
-func TestSessionClosesWithItsContext(t *testing.T) {
-	t.Parallel()
-	fake := newFake(t, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-
-	session, err := Open(ctx, fake.address, Front, &Tabs{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	cancel()
-
-	select {
-	case <-session.Browser.closed:
-	case <-time.After(2 * time.Second):
-		t.Fatal("session not closed when its context ended")
-	}
-
-	if count := len(fake.calls("Target.closeTarget")); count != 1 {
-		t.Errorf("%d closeTarget after cancel", count)
-	}
-
-	session.Close() // still safe
 }
 
 // A session that cannot open its tab, or reach the browser, fails and leaves no connection open.
 func TestOpenFailureClosesConnection(t *testing.T) {
 	t.Parallel()
 
-	for _, where := range []Where{Front, Window} {
+	for _, where := range []Where{Background, Front} {
 		fake := newFake(t, refuse("Target.createTarget", "no targets"))
 		if _, err := Open(context.Background(), fake.address, where, &Tabs{}); err == nil || !strings.Contains(err.Error(), "no targets") {
 			t.Fatalf("where %d: %v", where, err)

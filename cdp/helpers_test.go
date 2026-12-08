@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -147,8 +148,6 @@ func defaultReply(message fakeMessage) reply {
 		return reply{result: map[string]any{"targetId": "T1"}}
 	case "Target.attachToTarget":
 		return reply{result: map[string]any{"sessionId": "S1"}}
-	case "Page.getFrameTree":
-		return reply{result: map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "F1"}}}}
 	case "Page.createIsolatedWorld":
 		return reply{result: map[string]any{"executionContextId": 7}}
 	case "Runtime.evaluate":
@@ -249,49 +248,23 @@ func (f *fakeChrome) waitForConnection(t *testing.T, browser *Browser) {
 	}
 }
 
-// pageWorld is a fake browser that creates numbered targets (T1, T2...) and lists the ones not closed,
-// with the person's own tab USER. gone closes a tab as the person would, by hand.
-func pageWorld(t *testing.T) (fake *fakeChrome, gone func(id string)) {
+// pageWorld is a fake browser that creates numbered targets (T1, T2...), each attached on session S
+// and its id.
+func pageWorld(t *testing.T) *fakeChrome {
 	t.Helper()
 
-	var mutex sync.Mutex
+	var created atomic.Int64
 
-	created, open := 0, map[string]bool{}
-	fake = newFake(t, func(message fakeMessage) (reply, bool) {
-		mutex.Lock()
-		defer mutex.Unlock()
-
+	return newFake(t, func(message fakeMessage) (reply, bool) {
 		switch message.Method {
 		case "Target.createTarget":
-			created++
-			id := fmt.Sprintf("T%d", created)
-			open[id] = true
-
-			return reply{result: map[string]any{"targetId": id}}, true
+			return reply{result: map[string]any{"targetId": fmt.Sprintf("T%d", created.Add(1))}}, true
 		case "Target.attachToTarget":
 			return reply{result: map[string]any{"sessionId": "S" + message.Params["targetId"].(string)}}, true
-		case "Target.closeTarget":
-			delete(open, message.Params["targetId"].(string))
-			return reply{result: map[string]any{}}, true
-		case "Target.getTargets":
-			targetInfos := []any{map[string]any{"targetId": "USER", "type": "page"}} // the person's own tab
-			for id := range open {
-				targetInfos = append(targetInfos, map[string]any{"targetId": id, "type": "page"})
-			}
-
-			return reply{result: map[string]any{"targetInfos": targetInfos}}, true
 		}
 
 		return reply{}, false
 	})
-
-	gone = func(id string) {
-		mutex.Lock()
-		delete(open, id)
-		mutex.Unlock()
-	}
-
-	return fake, gone
 }
 
 // connect connects to fake with a registry of its own; the connection closes when the test ends.

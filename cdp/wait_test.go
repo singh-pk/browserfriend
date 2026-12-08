@@ -32,9 +32,9 @@ func evaluates(t *testing.T, answer func(fake *fakeChrome, number int64, express
 	return fake, &count
 }
 
-// loaded fires the tab's load event, as a page that finished loading does.
+// loaded fires the tab's DOMContentLoaded, as a new document that can be read does.
 func loaded(fake *fakeChrome) func() {
-	return func() { fake.event("S1", "Page.loadEventFired", map[string]any{}) }
+	return func() { fake.event("S1", "Page.domContentEventFired", map[string]any{}) }
 }
 
 func TestWaitFor(t *testing.T) {
@@ -55,8 +55,6 @@ func TestWaitFor(t *testing.T) {
 			return reply{result: map[string]any{"result": map[string]any{"type": "object", "subtype": "null", "value": nil}}}
 		case strings.Contains(expression, "BROKEN"):
 			return reply{err: "Internal error"}
-		case strings.Contains(expression, "ODD"):
-			return evaluated("not an object")
 		}
 
 		return reply{result: map[string]any{"result": map[string]any{"type": "object", "value": map[string]any{"n": 3}}}}
@@ -67,11 +65,8 @@ func TestWaitFor(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	var out struct {
-		N int `json:"n"`
-	}
-	if ok, err := tab.WaitFor(ctx, "document.querySelector('#x')", &out); !ok || err != nil || out.N != 3 {
-		t.Fatalf("WaitFor: %v %v %+v", ok, err, out)
+	if ok, err := tab.WaitFor(ctx, "document.querySelector('#x')"); !ok || err != nil {
+		t.Fatalf("WaitFor: %v %v", ok, err)
 	}
 
 	mutex.Lock()
@@ -82,26 +77,18 @@ func TestWaitFor(t *testing.T) {
 		t.Errorf("wait script %s", sent)
 	}
 
-	if ok, err := tab.WaitFor(ctx, "1", nil); !ok || err != nil {
-		t.Errorf("WaitFor without out: %v %v", ok, err)
-	}
-
-	if ok, err := tab.WaitFor(ctx, "NEVER", nil); ok || err != nil {
+	if ok, err := tab.WaitFor(ctx, "NEVER"); ok || err != nil {
 		t.Errorf("page-side timeout: %v %v", ok, err)
 	}
 
-	if ok, err := tab.WaitFor(ctx, "BROKEN", nil); ok || err == nil {
+	if ok, err := tab.WaitFor(ctx, "BROKEN"); ok || err == nil {
 		t.Errorf("other errors are returned: %v %v", ok, err)
-	}
-
-	if ok, err := tab.WaitFor(ctx, "ODD", &out); !ok || err == nil {
-		t.Errorf("a value that does not decode: %v %v", ok, err)
 	}
 
 	done, stop := context.WithCancel(context.Background())
 	stop()
 
-	if ok, err := tab.WaitFor(done, "1", nil); ok || err != nil {
+	if ok, err := tab.WaitFor(done, "1"); ok || err != nil {
 		t.Errorf("ended context: %v %v", ok, err)
 	}
 }
@@ -141,7 +128,7 @@ func TestWaitForAcrossNavigation(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
 
-			if ok, err := tab.WaitFor(ctx, "NAV", nil); ok != test.ok || err != nil || count.Load() != test.evaluations {
+			if ok, err := tab.WaitFor(ctx, "NAV"); ok != test.ok || err != nil || count.Load() != test.evaluations {
 				t.Errorf("%v %v after %d evaluations", ok, err, count.Load())
 			}
 		})
@@ -157,7 +144,7 @@ func TestWaitForErrorAfterContextEnds(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
-	if ok, err := tab.WaitFor(ctx, "1", nil); ok || err != nil {
+	if ok, err := tab.WaitFor(ctx, "1"); ok || err != nil {
 		t.Errorf("%v %v", ok, err)
 	}
 }
@@ -175,8 +162,8 @@ func TestSettle(t *testing.T) {
 		bounds      time.Duration
 	}{
 		{"quiet page", "", false, 1, 5 * time.Second},
-		{"keeps navigating", "Inspected target navigated or closed", true, 3, 5 * time.Second},
-		{"navigates, never loads", "Inspected target navigated or closed", false, 1, 100 * time.Millisecond},
+		{"keeps navigating", "Inspected target navigated or closed", true, 6, 5 * time.Second}, // Eval tries twice
+		{"navigates, never loads", "Inspected target navigated or closed", false, 2, 100 * time.Millisecond},
 		{"other error", "Internal error", true, 1, 5 * time.Second},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -293,7 +280,7 @@ func TestScrollEndBackgroundTab(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		tab.Navigate(ctx, "data:text/html,"+url.PathEscape(`<div style="height:5000px">tall</div>`))
+		tab.Open(ctx, "data:text/html,"+url.PathEscape(`<div style="height:5000px">tall</div>`))
 
 		start := time.Now()
 
@@ -301,10 +288,49 @@ func TestScrollEndBackgroundTab(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if elapsed := time.Since(start); elapsed > time.Duration(scrollMaxMS+500)*time.Millisecond {
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
 			t.Errorf("background %v: ScrollEnd took %v", background, elapsed)
 		}
 
 		tab.Close(ctx)
+	}
+}
+
+// The load event that follows an Open (which returned at DOMContentLoaded) is no signal for a later
+// document: a wait that a navigation interrupts still waits for the new document.
+func TestWaitAfterOpenIgnoresTheOpenedPagesLoad(t *testing.T) {
+	t.Parallel()
+
+	var evaluations atomic.Int64
+
+	fake := newFake(t, nil)
+	fake.setHandle(func(message fakeMessage) (reply, bool) {
+		switch message.Method {
+		case "Page.navigate":
+			return reply{result: map[string]any{"frameId": "T1"}, after: loaded(fake)}, true
+		case "Runtime.evaluate":
+			evaluations.Add(1)
+			return reply{err: "Execution context was destroyed."}, true
+		}
+
+		return reply{}, false
+	})
+
+	_, tab := newTab(t, fake)
+
+	if err := tab.Open(testContext(t), "https://ok.test/"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The opened page finishes loading; the dialog after it marks when the tab has taken the load event.
+	fake.event("S1", "Page.loadEventFired", map[string]any{})
+	fake.event("S1", "Page.javascriptDialogOpening", map[string]any{"type": "alert", "message": "x"})
+	fake.waitFor("Page.handleJavaScriptDialog", 1)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	if ok, err := tab.WaitFor(ctx, "1"); ok || err != nil || evaluations.Load() != 2 {
+		t.Errorf("WaitFor: %v %v after %d evaluations, want one Eval (two attempts) then a wait for the new document", ok, err, evaluations.Load())
 	}
 }

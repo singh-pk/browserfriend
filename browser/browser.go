@@ -197,7 +197,7 @@ func onPort(webSocket string, port int) bool {
 }
 
 // control connects to the browser at webSocket only to control it (close it, ask its process id): it
-// opens no pages, so it needs neither the process's tab registry nor its sandbox.
+// opens no pages, so it needs no tab registry of the process's.
 func control(ctx context.Context, webSocket string) (*cdp.Browser, error) {
 	return cdp.Connect(ctx, webSocket, &cdp.Tabs{})
 }

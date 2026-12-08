@@ -16,20 +16,20 @@ import (
 // person's). Timing ranges are in line with what other agent browsers found keeps sites calm: a fast,
 // perfectly even rhythm is a signal on its own.
 
-// ErrInputStuck: the tab did not acknowledge an input event. Chrome holds input for tabs it treats as
+// errInputStuck: the tab did not acknowledge an input event. Chrome holds input for tabs it treats as
 // hidden: a background tab, or a window that is minimised.
-var ErrInputStuck = errors.New("the browser did not take the input: its window may be minimised or the tab hidden; open the page again in a tab of its own and try again")
+var errInputStuck = errors.New("the browser did not take the input: its window may be minimised or the tab hidden; open the page again in a tab of its own and try again")
 
-// ErrHidden: the tab is behind another tab of its window. The server never brings it forward, which
+// errHidden: the tab is behind another tab of its window. The server never brings it forward, which
 // would raise the window over whatever the person is doing.
-var ErrHidden = errors.New("the browser did not take the input: another tab is in front of this one in its window (the person may have switched tabs). Open the page again in a new tab (it gets a window of its own) and carry on there")
+var errHidden = errors.New("the browser did not take the input: another tab is in front of this one in its window (the person may have switched tabs). Open the page again in a new tab (it gets a window of its own) and carry on there")
 
 // input sends one Input.* command. Chrome answers only once the page has handled the event, so a tab it
-// treats as hidden never answers: after the timing's InputAckMs a minimised window is restored (Show) and the event sent
+// treats as hidden never answers: after the timing's InputAckMs a minimised window is restored (show) and the event sent
 // once more.
 func (t *Tab) input(ctx context.Context, method string, params any) error {
 	for try := 0; ; try++ {
-		inputCtx, cancel := context.WithTimeout(ctx, humanize.Milliseconds(t.browser.Timing().InputAckMs))
+		inputCtx, cancel := context.WithTimeout(ctx, humanize.Milliseconds(t.browser.currentTiming().InputAckMs))
 		err := t.Call(inputCtx, method, params, nil)
 
 		cancel()
@@ -39,15 +39,15 @@ func (t *Tab) input(ctx context.Context, method string, params any) error {
 		}
 
 		if try == 1 {
-			return ErrInputStuck
+			return errInputStuck
 		}
 
 		showCtx, cancelShow := context.WithTimeout(ctx, 5*time.Second)
-		err = t.Show(showCtx)
+		err = t.show(showCtx)
 
 		cancelShow()
 
-		if errors.Is(err, ErrHidden) {
+		if errors.Is(err, errHidden) {
 			return err
 		}
 	}
@@ -64,12 +64,9 @@ func (t *Tab) mouse(ctx context.Context, eventType string, x, y float64, extra m
 
 // MoveTo moves the pointer along a curved path (cubic Bézier with random control points, eased out)
 // from where it last was.
-func (t *Tab) MoveTo(ctx context.Context, x, y float64) error { return t.move(ctx, x, y, nil) }
-
-// move is MoveTo with extra fields on every move event (the held button while dragging).
-func (t *Tab) move(ctx context.Context, x, y float64, extra map[string]any) error {
+func (t *Tab) MoveTo(ctx context.Context, x, y float64) error {
 	startX, startY := t.mouseX, t.mouseY
-	timing := t.browser.Timing()
+	timing := t.browser.currentTiming()
 	distance := math.Hypot(x-startX, y-startY)
 	steps := int(math.Max(5, math.Min(30, distance/25)))
 	jitter := func() float64 { return (rand.Float64() - 0.5) * timing.MoveBend * distance }
@@ -82,7 +79,7 @@ func (t *Tab) move(ctx context.Context, x, y float64, extra map[string]any) erro
 		pointX := bezier(startX, control1X, control2X, x, progress)
 		pointY := bezier(startY, control1Y, control2Y, y, progress)
 
-		if err := t.mouse(ctx, "mouseMoved", pointX, pointY, extra); err != nil {
+		if err := t.mouse(ctx, "mouseMoved", pointX, pointY, nil); err != nil {
 			return err
 		}
 
@@ -110,7 +107,7 @@ func (t *Tab) Click(ctx context.Context, x, y float64) error {
 		return err
 	}
 
-	if err := t.pause(ctx, t.browser.Timing().Hover); err != nil {
+	if err := t.pause(ctx, t.browser.currentTiming().Hover); err != nil {
 		return err
 	}
 
@@ -119,7 +116,7 @@ func (t *Tab) Click(ctx context.Context, x, y float64) error {
 		return err
 	}
 
-	if err := t.pause(ctx, t.browser.Timing().ClickHold); err != nil {
+	if err := t.pause(ctx, t.browser.currentTiming().ClickHold); err != nil {
 		return err
 	}
 
@@ -128,7 +125,7 @@ func (t *Tab) Click(ctx context.Context, x, y float64) error {
 
 // Wheel scrolls by deltaY pixels in a few uneven steps at the pointer.
 func (t *Tab) Wheel(ctx context.Context, deltaY float64) error {
-	timing := t.browser.Timing()
+	timing := t.browser.currentTiming()
 
 	steps := int(math.Max(1, math.Min(6, math.Abs(deltaY)/120)))
 	for i := 0; i < steps; i++ {
@@ -238,7 +235,7 @@ func (t *Tab) typist() *humanize.Typist {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 
-	if style := t.browser.Timing().Typing; t.typing == nil || t.typing.Style() != style {
+	if style := t.browser.currentTiming().Typing; t.typing == nil || t.typing.Style() != style {
 		t.typing = humanize.New(humanize.Global(), style)
 	}
 
@@ -255,7 +252,7 @@ var named = map[string]keyDefinition{
 // Press presses a named key (Enter, Tab, Backspace, Escape, Space, the four arrows, Home, End) after a
 // short human pause.
 func (t *Tab) Press(ctx context.Context, name string) error {
-	if err := t.pause(ctx, t.browser.Timing().KeyPause); err != nil {
+	if err := t.pause(ctx, t.browser.currentTiming().KeyPause); err != nil {
 		return err
 	}
 
@@ -268,7 +265,7 @@ func (t *Tab) Press(ctx context.Context, name string) error {
 		text = " "
 	}
 
-	return t.key(ctx, definition, text, 0, humanize.Span(humanize.Global(), t.browser.Timing().KeyHold))
+	return t.key(ctx, definition, text, 0, humanize.Span(humanize.Global(), t.browser.currentTiming().KeyHold))
 }
 
 // SelectAll selects the focused field's text (Cmd+A on macOS, Ctrl+A elsewhere).

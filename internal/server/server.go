@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/target"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/browser"
@@ -74,7 +75,7 @@ func New(options Options) (*Server, error) {
 	}
 
 	return &Server{
-		options: options, registry: cdp.NewTabs(nil), sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
+		options: options, registry: &cdp.Tabs{}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
 		nextLoad: map[string]time.Time{}, captchaSites: map[string]bool{},
 	}, nil
 }
@@ -206,10 +207,10 @@ func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 // attach is the tab with the short id, attached on the current connection.
 func (s *Server) attach(ctx context.Context, id string) (*cdp.Tab, error) {
 	s.mutex.Lock()
-	target := s.targetIDs[id]
+	targetID := s.targetIDs[id]
 	s.mutex.Unlock()
 
-	if target == "" {
+	if targetID == "" {
 		if id == "" {
 			return nil, errors.New("no tab is open: open a page first")
 		}
@@ -227,8 +228,8 @@ func (s *Server) attach(ctx context.Context, id string) (*cdp.Tab, error) {
 	s.mutex.Unlock()
 
 	if tab == nil {
-		if tab, err = connection.Tab(ctx, target); err != nil {
-			return nil, fmt.Errorf("tab %s: %w", id, err)
+		if tab, err = connection.Attach(ctx, target.ID(targetID)); err != nil {
+			return nil, fmt.Errorf("tab %s is gone (closed?)", id)
 		}
 	}
 

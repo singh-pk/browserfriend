@@ -14,18 +14,15 @@ import (
 	"golang.org/x/net/websocket"
 )
 
-// Connect needs a tab registry and a browser that answers.
+// Connect needs a browser that answers.
 func TestConnect(t *testing.T) {
 	t.Parallel()
 
 	fake := newFake(t, nil)
-	if _, err := Connect(testContext(t), fake.address, nil); err == nil || !strings.Contains(err.Error(), "tab registry") {
-		t.Errorf("connected without a tab registry: %v", err)
-	}
 
 	browser := connect(t, fake)
-	if browser.Timing() != DefaultTiming || browser.Closed() {
-		t.Errorf("a new connection: timing %+v, closed %v", browser.Timing(), browser.Closed())
+	if browser.currentTiming() != DefaultTiming || browser.Closed() {
+		t.Errorf("a new connection: timing %+v, closed %v", browser.currentTiming(), browser.Closed())
 	}
 
 	fake.server.Close()
@@ -218,8 +215,8 @@ func TestConnectionClosed(t *testing.T) {
 
 	select {
 	case err := <-callErr:
-		if !errors.Is(err, ErrClosed) {
-			t.Errorf("pending call: %v, want ErrClosed", err)
+		if !errors.Is(err, errClosed) {
+			t.Errorf("pending call: %v, want errClosed", err)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("pending call not released when the connection closed")
@@ -231,7 +228,7 @@ func TestConnectionClosed(t *testing.T) {
 		t.Error("Closed() false after close")
 	}
 
-	if err := browser.Call(testContext(t), "Test.after", nil, nil); !errors.Is(err, ErrClosed) {
+	if err := browser.Call(testContext(t), "Test.after", nil, nil); !errors.Is(err, errClosed) {
 		t.Errorf("call after close: %v", err)
 	}
 }

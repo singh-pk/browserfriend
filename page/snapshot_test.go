@@ -62,7 +62,11 @@ func TestSnapshotGolden(t *testing.T) {
 	for _, file := range pages {
 		name := strings.TrimSuffix(filepath.Base(file), ".html")
 		t.Run(name, func(t *testing.T) {
-			if err := tab.Navigate(ctx, site.URL+"/"+name+".html"); err != nil {
+			if err := tab.Open(ctx, site.URL+"/"+name+".html"); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := tab.WaitFor(ctx, `document.readyState === "complete"`); err != nil {
 				t.Fatal(err)
 			}
 
