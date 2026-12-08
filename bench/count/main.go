@@ -31,10 +31,6 @@ func main() {
 				log.Fatal(err)
 			}
 
-			if len(data) == 0 {
-				data = []byte(".")
-			}
-
 			counts[i] = total(string(data)) - base
 		})
 	}
