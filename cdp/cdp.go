@@ -45,7 +45,8 @@ type Browser struct {
 	opened     *Tabs  // the tabs this connection opens are recorded in
 	address    string // the browser's debugging address: the tabs it opens are recorded under it
 
-	timing atomic.Pointer[Timing]
+	timing    atomic.Pointer[Timing]
+	recording atomic.Bool // tabs attached record their requests (RecordRequests)
 }
 
 // Connect dials the browser's debugging websocket (webSocketDebuggerUrl from /json/version). The tabs
