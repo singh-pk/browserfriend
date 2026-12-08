@@ -25,6 +25,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 - 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
 - 🛡️ **Guards against prompt injection.** Page text aimed at AI agents ("ignore previous instructions…") is cut before the agent reads it.
 - 📦 **Sandboxed programs.** The agent's code runs in a separate, limited process with no file or network access, and with limits on time, calls and memory.
+- 🧰 **Extras when you need them.** Network requests and their responses, console messages and errors, and handing a tab to you to sign in. Each is off until you turn it on, so it costs nothing otherwise ([features](docs/settings.md#features)).
 - 🧩 **Build on it.** Put the browser functions in your own project's tool, next to your own, from any language ([embedding](docs/embedding.md)).
 
 ## Bot detection
@@ -50,7 +51,7 @@ Every public bot-detection test we run says human. Each site is opened by an age
 | Use case | What browserfriend does |
 |---|---|
 | 🔎 **Research and data extraction** | Read search results, docs, tables and long articles; get lists back as CSV. |
-| 🧪 **Testing web apps** | Let an agent click through your app as a user would, fill in forms, and report what breaks. |
+| 🧪 **Testing web apps** | Let an agent click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it. |
 | ⚙️ **Workflow automation** | Repetitive web work: forms, dashboards, admin panels, uploads. |
 | 🔐 **Signed-in work** | Sites you've signed in to once: email, CRMs, internal tools. |
 | 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation tools are blocked. |

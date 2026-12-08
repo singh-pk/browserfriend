@@ -32,7 +32,7 @@ The same 10 browser tasks: lists across pages, forms, search, tables, long artic
 | The lowest token cost for agent browsing | browserfriend |
 | Browser functions inside your own agent tool, from any language | browserfriend ([embedding](embedding.md)) |
 | Scripted end-to-end tests in CI, in several browser engines | Playwright (the test library) |
-| Performance traces, network and console inspection while developing a page | Chrome DevTools MCP |
+| Performance traces and audits while developing a page | Chrome DevTools MCP |
 
 ## Method
 
