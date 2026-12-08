@@ -37,7 +37,7 @@
     "The site's demo login form, filled with bf.type and bf.click at the default pace: an email, a throwaway password, Login."
   ],
   "browser": "158.0.8127.108",
-  "browserfriend": "v0.1.1-19-g4b30836-dirty",
-  "when": "2026-12-08T14:59:40+05:30",
-  "seconds": 23.5
+  "browserfriend": "v0.2.1",
+  "when": "2026-12-08T20:12:45+05:30",
+  "seconds": 19.5
 }
