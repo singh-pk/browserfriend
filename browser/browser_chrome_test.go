@@ -21,31 +21,32 @@ import (
 func TestBusyPortInChrome(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
-	l, err := net.Listen("tcp", "127.0.0.1:0") // another program, which says nothing
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	taken := l.Addr().(*net.TCPAddr).Port
-	s, dir := testSession(t, taken)
 
-	ws, err := browser.Ensure(s.config())
+	listener, err := net.Listen("tcp", "127.0.0.1:0") // another program, which says nothing
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved := s.config().Port
-	if moved == taken || !strings.Contains(ws, ":"+strconv.Itoa(moved)+"/") || !browser.Owned(s.config()) {
-		t.Fatalf("not moved off the taken port %d: now %d, ws %s", taken, moved, ws)
+	defer listener.Close()
+	taken := listener.Addr().(*net.TCPAddr).Port
+	settings, profile := testSession(t, taken)
+
+	webSocket, err := browser.Ensure(settings.config())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if c, err := net.Dial("tcp", l.Addr().String()); err != nil {
+	moved := settings.config().Port
+	if moved == taken || !strings.Contains(webSocket, ":"+strconv.Itoa(moved)+"/") || !browser.Owned(settings.config()) {
+		t.Fatalf("not moved off the taken port %d: now %d, ws %s", taken, moved, webSocket)
+	}
+	if connection, err := net.Dial("tcp", listener.Addr().String()); err != nil {
 		t.Fatal("the other program lost its port")
 	} else {
-		c.Close()
+		connection.Close()
 	}
 
 	// Its own browser answering is reused.
-	first := lockPID(dir)
-	if again, err := browser.Ensure(s.config()); err != nil || again != ws || lockPID(dir) != first {
+	first := lockPID(profile)
+	if again, err := browser.Ensure(settings.config()); err != nil || again != webSocket || lockPID(profile) != first {
 		t.Fatalf("own browser not reused: %s %v", again, err)
 	}
 
@@ -53,29 +54,29 @@ func TestBusyPortInChrome(t *testing.T) {
 	if err := syscall.Kill(first, syscall.SIGSTOP); err != nil {
 		t.Fatal(err)
 	}
-	fresh, err := browser.Ensure(s.config())
+	fresh, err := browser.Ensure(settings.config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fresh == ws || s.config().Port != moved || lockPID(dir) == first || alive(first) && strings.Contains(psArgs(first), dir) {
-		t.Fatalf("hung browser not replaced: ws %s (was %s), port %d, pid %d (was %d)", fresh, ws, s.config().Port, lockPID(dir), first)
+	if fresh == webSocket || settings.config().Port != moved || lockPID(profile) == first || alive(first) && strings.Contains(commandLine(first), profile) {
+		t.Fatalf("hung browser not replaced: ws %s (was %s), port %d, pid %d (was %d)", fresh, webSocket, settings.config().Port, lockPID(profile), first)
 	}
 
 	// The person's own Chrome on the port: left running, the session moves again.
-	if err := browser.Close(s.config()); err != nil {
+	if err := browser.Close(settings.config()); err != nil {
 		t.Fatal(err)
 	}
 	theirs := browsertest.Throwaway(t)
-	u, _ := url.Parse(theirs)
-	their, _ := strconv.Atoi(u.Port())
-	s.setPort(their)
-	if _, err := browser.Ensure(s.config()); err != nil {
+	parsed, _ := url.Parse(theirs)
+	theirPort, _ := strconv.Atoi(parsed.Port())
+	settings.setPort(theirPort)
+	if _, err := browser.Ensure(settings.config()); err != nil {
 		t.Fatal(err)
 	}
-	if s.config().Port == their || !browser.Owned(s.config()) {
-		t.Fatalf("not moved off the person's Chrome: port %d", s.config().Port)
+	if settings.config().Port == theirPort || !browser.Owned(settings.config()) {
+		t.Fatalf("not moved off the person's Chrome: port %d", settings.config().Port)
 	}
-	if !answers(their) {
+	if !answers(theirPort) {
 		t.Fatal("the person's Chrome was closed")
 	}
 }

@@ -13,23 +13,27 @@ import (
 func TestThrowawayInChrome(t *testing.T) {
 	t.Parallel()
 	Require(t)
-	ws := Throwaway(t)
+
+	webSocket := Throwaway(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	b, err := cdp.Connect(ctx, ws, &cdp.Tabs{})
+
+	connection, err := cdp.Connect(ctx, webSocket, &cdp.Tabs{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer b.Close()
-	tab, err := b.NewTab(ctx, false)
+	defer connection.Close()
+
+	tab, err := connection.NewTab(ctx, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pages, err := Pages(ws)
+	pages, err := Pages(webSocket)
 	if _, ok := pages[string(tab.TargetID)]; err != nil || !ok {
 		t.Fatalf("pages %v %v", pages, err)
 	}
-	if exe := FakeBrowser(t); exe == "" {
+
+	if executable := FakeBrowser(t); executable == "" {
 		t.Error("no stand-in executable")
 	}
 }

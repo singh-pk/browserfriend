@@ -21,38 +21,43 @@ const stderrFile = "browser-stderr.log"
 // Chrome prints its debugging address as it does to a child's: a pipe there would outlive this process's
 // reading end, and writes into it would leave Chrome's crash reporter running for good after the
 // browser quits. The file is started afresh each launch.
-func launchInBackground(bundle string, args []string, wait time.Duration) (ws, failure string) {
+func launchInBackground(bundle string, args []string, wait time.Duration) (webSocket, failure string) {
 	return openInBackground(func(openArgs []string) ([]byte, error) {
 		return exec.Command("/usr/bin/open", openArgs...).CombinedOutput()
 	}, bundle, args, wait)
 }
 
 // openInBackground is launchInBackground with open run by runOpen, given open's arguments.
-func openInBackground(runOpen func(args []string) ([]byte, error), bundle string, args []string, wait time.Duration) (ws, failure string) {
-	dir := argValue(args, "--user-data-dir=")
-	if dir == "" {
+func openInBackground(runOpen func(args []string) ([]byte, error), bundle string, args []string, wait time.Duration) (webSocket, failure string) {
+	profile := argValue(args, "--user-data-dir=")
+	if profile == "" {
 		return "", "Could not start the browser: no profile folder"
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+
+	if err := os.MkdirAll(profile, 0o700); err != nil {
 		return "", "Could not start the browser: " + err.Error()
 	}
-	file := filepath.Join(dir, stderrFile)
+
+	file := filepath.Join(profile, stderrFile)
 	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", "Could not start the browser: " + err.Error() // the last launch's address would be read
 	}
-	out, err := runOpen(openArgs(bundle, file, args))
+
+	output, err := runOpen(openArgs(bundle, file, args))
 	if err != nil {
-		return "", "Could not start the browser: " + strings.TrimSpace(err.Error()+" "+string(out))
+		return "", "Could not start the browser: " + strings.TrimSpace(err.Error()+" "+string(output))
 	}
+
 	waitFor(wait, func() bool {
-		b, _ := os.ReadFile(file)
-		ws = devToolsURLIn(b)
-		return ws != ""
+		stderr, _ := os.ReadFile(file)
+		webSocket = devToolsURLIn(stderr)
+		return webSocket != ""
 	})
-	if ws == "" {
+	if webSocket == "" {
 		return "", fmt.Sprintf("Browser started but its debugging port did not answer within %d seconds (its messages are in %s).", int(wait/time.Second), file)
 	}
-	return ws, ""
+
+	return webSocket, ""
 }
 
 // openArgs is the open command line for the bundle: in the background (-g), as a new instance (-n),

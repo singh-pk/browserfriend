@@ -29,68 +29,79 @@ type BrowserCheck struct {
 const readSigns = `done(JSON.stringify({ua: navigator.userAgent, wd: navigator.webdriver === true, plugins: navigator.plugins ? navigator.plugins.length : 0,
   langs: Array.from(navigator.languages || []), chrome: typeof window.chrome === 'object' && window.chrome !== null}))`
 
-// CheckAt opens a blank tab in the browser at ws (recorded in tabs), reads the automation signs and
-// closes it.
-func CheckAt(ctx context.Context, ws string, tabs *cdp.Tabs) (BrowserCheck, error) {
-	tctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+// CheckAt opens a blank tab in the browser at webSocket (recorded in tabs), reads the automation signs
+// and closes it.
+func CheckAt(ctx context.Context, webSocket string, tabs *cdp.Tabs) (BrowserCheck, error) {
+	checkCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	et, err := cdp.Open(tctx, ws, cdp.Background, tabs)
+
+	session, err := cdp.Open(checkCtx, webSocket, cdp.Background, tabs)
 	if err != nil {
 		return BrowserCheck{}, err
 	}
-	defer et.Close()
+	defer session.Close()
+
 	// A tool that attaches to every new tab does so within moments.
 	select {
-	case <-tctx.Done():
-		return BrowserCheck{}, tctx.Err()
+	case <-checkCtx.Done():
+		return BrowserCheck{}, checkCtx.Err()
 	case <-time.After(600 * time.Millisecond):
 	}
-	raw, err := et.Tab.MainWorld(tctx, readSigns) // read as the page's own scripts see it
+
+	raw, err := session.Tab.MainWorld(checkCtx, readSigns) // read as the page's own scripts see it
 	if err != nil {
 		return BrowserCheck{}, err
 	}
-	watched, err := et.Tab.RuntimeWatched(tctx)
+
+	watched, err := session.Tab.RuntimeWatched(checkCtx)
 	if err != nil {
 		return BrowserCheck{}, err
 	}
-	c, err := judgeSigns(raw)
+
+	check, err := judgeSigns(raw)
 	if err != nil {
-		return c, err
+		return check, err
 	}
-	c.RuntimeWatched = watched
+
+	check.RuntimeWatched = watched
 	if watched {
-		c.Note = "Another DevTools client (a debugger or automation tool) is attached to new tabs and has the Runtime domain on, which anti-bot scripts can detect (runtimeEnableLeak): close it. " + c.Note
+		check.Note = "Another DevTools client (a debugger or automation tool) is attached to new tabs and has the Runtime domain on, which anti-bot scripts can detect (runtimeEnableLeak): close it. " + check.Note
 	}
-	return c, nil
+
+	return check, nil
 }
 
 func judgeSigns(raw string) (BrowserCheck, error) {
-	var v struct {
+	var signs struct {
 		UserAgent string   `json:"ua"`
 		Webdriver bool     `json:"wd"`
 		Plugins   int      `json:"plugins"`
-		Langs     []string `json:"langs"`
+		Languages []string `json:"langs"`
 		Chrome    bool     `json:"chrome"`
 	}
-	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+	if err := json.Unmarshal([]byte(raw), &signs); err != nil {
 		return BrowserCheck{}, err
 	}
-	c := BrowserCheck{UserAgent: v.UserAgent, Webdriver: v.Webdriver, Plugins: v.Plugins, Languages: v.Langs, HasChrome: v.Chrome}
-	c.Headless = strings.Contains(strings.ToLower(v.UserAgent), "headless")
-	if c.Webdriver {
-		c.Problems = append(c.Problems, "navigator.webdriver is true: the browser was started with automation flags. Close it and start it again without them.")
+
+	check := BrowserCheck{UserAgent: signs.UserAgent, Webdriver: signs.Webdriver, Plugins: signs.Plugins, Languages: signs.Languages, HasChrome: signs.Chrome}
+	check.Headless = strings.Contains(strings.ToLower(signs.UserAgent), "headless")
+
+	if check.Webdriver {
+		check.Problems = append(check.Problems, "navigator.webdriver is true: the browser was started with automation flags. Close it and start it again without them.")
 	}
-	if c.Headless {
-		c.Problems = append(c.Problems, "the browser runs headless. Close it and start it again in a normal window.")
+	if check.Headless {
+		check.Problems = append(check.Problems, "the browser runs headless. Close it and start it again in a normal window.")
 	}
-	if len(c.Languages) == 0 {
-		c.Problems = append(c.Problems, "navigator.languages is empty, as in test browsers.")
+	if len(check.Languages) == 0 {
+		check.Problems = append(check.Problems, "navigator.languages is empty, as in test browsers.")
 	}
-	if v.Plugins == 0 {
-		c.Problems = append(c.Problems, "no PDF viewer plugin, as in headless or stripped-down browsers.")
+	if signs.Plugins == 0 {
+		check.Problems = append(check.Problems, "no PDF viewer plugin, as in headless or stripped-down browsers.")
 	}
-	c.OK = len(c.Problems) == 0
-	c.Note = "Reports what sites see; nothing is disguised. Its own tabs never turn on the Runtime domain. " +
+
+	check.OK = len(check.Problems) == 0
+	check.Note = "Reports what sites see; nothing is disguised. Its own tabs never turn on the Runtime domain. " +
 		"What keeps accounts safe is behaviour: human-paced gaps, daily caps, and pausing a platform on the first warning."
-	return c, nil
+
+	return check, nil
 }

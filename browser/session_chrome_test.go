@@ -19,39 +19,43 @@ import (
 func TestSessionsSamePort(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
-	p := freePort(t)
-	a, _ := testSession(t, p)
-	b, _ := testSession(t, p)
-	wsA, err := browser.Ensure(a.config())
+
+	port := freePort(t)
+	sessionA, _ := testSession(t, port)
+	sessionB, _ := testSession(t, port)
+	webSocketA, err := browser.Ensure(sessionA.config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	recA, _ := os.ReadFile(a.base.SessionFile)
-	wsB, err := browser.Ensure(b.config())
+	recordA, _ := os.ReadFile(sessionA.base.SessionFile)
+
+	webSocketB, err := browser.Ensure(sessionB.config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.config().Port == p || wsA == wsB {
-		t.Fatalf("b did not move off a's port: port %d ws %s / %s", b.config().Port, wsA, wsB)
+	if sessionB.config().Port == port || webSocketA == webSocketB {
+		t.Fatalf("b did not move off a's port: port %d ws %s / %s", sessionB.config().Port, webSocketA, webSocketB)
 	}
-	if !browser.Owned(a.config()) || !browser.Owned(b.config()) {
+	if !browser.Owned(sessionA.config()) || !browser.Owned(sessionB.config()) {
 		t.Fatal("ownership wrong after the move")
 	}
-	if rec, _ := os.ReadFile(a.base.SessionFile); string(rec) != string(recA) {
-		t.Fatalf("a's record changed: %q -> %q", recA, rec)
+	if record, _ := os.ReadFile(sessionA.base.SessionFile); string(record) != string(recordA) {
+		t.Fatalf("a's record changed: %q -> %q", recordA, record)
 	}
-	if err := browser.Close(b.config()); err != nil {
+
+	if err := browser.Close(sessionB.config()); err != nil {
 		t.Fatalf("b not closed: %v", err)
 	}
-	if !answers(p) || !browser.Owned(a.config()) {
+	if !answers(port) || !browser.Owned(sessionA.config()) {
 		t.Fatal("closing b touched a")
 	}
-	stale := b.config()
-	stale.Port = p
+
+	stale := sessionB.config()
+	stale.Port = port
 	if browser.Close(stale) == nil {
 		t.Fatal("Close with b's settings on a's port did not refuse")
 	}
-	if !answers(p) {
+	if !answers(port) {
 		t.Fatal("b's stale settings closed a")
 	}
 }
@@ -61,25 +65,27 @@ func TestSessionsSamePort(t *testing.T) {
 func TestSessionPointedAtAnother(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
-	a, _ := testSession(t, freePort(t))
-	b, _ := testSession(t, freePort(t))
-	if _, err := browser.Ensure(a.config()); err != nil {
+
+	sessionA, _ := testSession(t, freePort(t))
+	sessionB, _ := testSession(t, freePort(t))
+	if _, err := browser.Ensure(sessionA.config()); err != nil {
 		t.Fatal(err)
 	}
-	wsB, err := browser.Ensure(b.config())
+	webSocketB, err := browser.Ensure(sessionB.config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	pB := b.config().Port
-	a.setPort(pB)
-	wsA, err := browser.Ensure(a.config())
+
+	portB := sessionB.config().Port
+	sessionA.setPort(portB)
+	webSocketA, err := browser.Ensure(sessionA.config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wsA == wsB || a.config().Port == pB {
-		t.Fatalf("a reused b's browser (%s) or stayed on its port", wsA)
+	if webSocketA == webSocketB || sessionA.config().Port == portB {
+		t.Fatalf("a reused b's browser (%s) or stayed on its port", webSocketA)
 	}
-	if browser.WebSocketURL(b.config()) != wsB || !browser.Owned(b.config()) || !browser.Owned(a.config()) {
+	if browser.WebSocketURL(sessionB.config()) != webSocketB || !browser.Owned(sessionB.config()) || !browser.Owned(sessionA.config()) {
 		t.Fatal("b's browser was replaced, or one lost ownership")
 	}
 }
@@ -89,22 +95,25 @@ func TestSessionPointedAtAnother(t *testing.T) {
 func TestSessionsStartTogetherOnOnePort(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
-	p := freePort(t)
-	a, _ := testSession(t, p)
-	b, _ := testSession(t, p)
-	var wg sync.WaitGroup
-	var wsA, wsB string
+
+	port := freePort(t)
+	sessionA, _ := testSession(t, port)
+	sessionB, _ := testSession(t, port)
+
+	var group sync.WaitGroup
+	var webSocketA, webSocketB string
 	var errA, errB error
-	wg.Go(func() { wsA, errA = browser.Ensure(a.config()) })
-	wg.Go(func() { wsB, errB = browser.Ensure(b.config()) })
-	wg.Wait()
+	group.Go(func() { webSocketA, errA = browser.Ensure(sessionA.config()) })
+	group.Go(func() { webSocketB, errB = browser.Ensure(sessionB.config()) })
+	group.Wait()
+
 	if errA != nil || errB != nil {
 		t.Fatalf("a: %v; b: %v", errA, errB)
 	}
-	if wsA == wsB || a.config().Port == b.config().Port {
-		t.Fatalf("one browser for both: %s / %s", wsA, wsB)
+	if webSocketA == webSocketB || sessionA.config().Port == sessionB.config().Port {
+		t.Fatalf("one browser for both: %s / %s", webSocketA, webSocketB)
 	}
-	if !browser.Owned(a.config()) || !browser.Owned(b.config()) {
+	if !browser.Owned(sessionA.config()) || !browser.Owned(sessionB.config()) {
 		t.Error("a session does not own its browser")
 	}
 }
@@ -114,32 +123,36 @@ func TestSessionsStartTogetherOnOnePort(t *testing.T) {
 func TestSessionsSideBySideInChrome(t *testing.T) {
 	t.Parallel()
 	browsertest.Require(t)
-	a, dirA := testSession(t, freePort(t))
-	b, dirB := testSession(t, freePort(t))
-	if dirA == dirB || a.config().Port == b.config().Port {
+
+	sessionA, profileA := testSession(t, freePort(t))
+	sessionB, profileB := testSession(t, freePort(t))
+	if profileA == profileB || sessionA.config().Port == sessionB.config().Port {
 		t.Fatal("the sessions share a port or a profile")
 	}
-	wsA, err := browser.Ensure(a.config())
+
+	webSocketA, err := browser.Ensure(sessionA.config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	wsB, err := browser.Ensure(b.config())
+	webSocketB, err := browser.Ensure(sessionB.config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wsA == wsB || !browser.Owned(a.config()) || !browser.Owned(b.config()) {
-		t.Fatalf("each session must own its own browser: %s %s", wsA, wsB)
+	if webSocketA == webSocketB || !browser.Owned(sessionA.config()) || !browser.Owned(sessionB.config()) {
+		t.Fatalf("each session must own its own browser: %s %s", webSocketA, webSocketB)
 	}
+
 	// a's session pointed at b's port sees someone else's browser and leaves it alone.
-	other := a.config()
-	other.Port = b.config().Port
+	other := sessionA.config()
+	other.Port = sessionB.config().Port
 	if browser.Owned(other) || browser.Close(other) == nil {
 		t.Fatal("a's session took b's browser for its own")
 	}
-	if err := browser.Close(a.config()); err != nil {
+
+	if err := browser.Close(sessionA.config()); err != nil {
 		t.Fatal(err)
 	}
-	if answers(a.config().Port) || !answers(b.config().Port) || inUse(dirA) || !inUse(dirB) {
+	if answers(sessionA.config().Port) || !answers(sessionB.config().Port) || inUse(profileA) || !inUse(profileB) {
 		t.Fatal("closing a's browser touched b's, or left a's running")
 	}
 }

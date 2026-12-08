@@ -1,7 +1,8 @@
 package browser
 
-// Owned reports whether the browser answering on c's port is the session's own (see ownedWS).
-func Owned(c Config) bool {
-	r := IsRunning(c)
-	return r.Running && ownedWS(c, r.ws)
+// Owned reports whether the browser answering on config's port is the session's own (see
+// ownedWebSocket).
+func Owned(config Config) bool {
+	running := IsRunning(config)
+	return running.Running && ownedWebSocket(config, running.webSocket)
 }

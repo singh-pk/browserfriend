@@ -18,45 +18,50 @@ import (
 // that holds the profile but does not answer (hung, or stopped) is ended as a process, and so is one
 // that does not close within 15 seconds of being asked; helpers left on the profile by a browser that
 // is gone are ended too.
-func Close(c Config) error {
-	if err := c.validateUse(); err != nil {
+func Close(config Config) error {
+	if err := config.validateUse(); err != nil {
 		return err
 	}
-	defer c.lock().unlock()
-	dir := c.ProfileDir
+	defer config.lock().unlock()
+
+	profile := config.ProfileDir
 	// inUse: a running browser holds the profile. Chrome on macOS and Linux keeps a SingletonLock link
 	// there naming its host and process while it runs; a link left by a crash names a process that is
 	// gone. Windows keeps a lockfile that cannot be removed while the browser runs.
 	inUse := func() bool {
-		if target, ok := lockTarget(dir); ok {
+		if target, ok := lockTarget(profile); ok {
 			pid, ok := lockTargetPID(target)
 			if !ok {
 				return true // unreadable: assume in use
 			}
-			proc, err := os.FindProcess(pid)
-			return err == nil && proc.Signal(syscall.Signal(0)) == nil
+			process, err := os.FindProcess(pid)
+			return err == nil && process.Signal(syscall.Signal(0)) == nil
 		}
-		return lockfileHeld(dir)
+		return lockfileHeld(profile)
 	}
-	r := IsRunning(c)
-	if !r.Running {
-		if pid, st := holder(dir); st == ourHolder {
-			return stopProcess(c, pid)
+
+	running := IsRunning(config)
+	if !running.Running {
+		if pid, held := holder(profile); held == ourHolder {
+			return stopProcess(config, pid)
 		}
 		if inUse() { // held, but not by a process checked to run on it (Windows, no process table)
-			return errors.New(c.name() + " does not answer: quit it and try again")
+			return errors.New(config.name() + " does not answer: quit it and try again")
 		}
-		return endHelpers(c)
+		return endHelpers(config)
 	}
-	if r.ws == "" || !ownedWS(c, r.ws) {
-		return fmt.Errorf("the browser on %s is not %s (another Chrome, or this one started by hand). Close it and start %s again", URL(c), c.name(), c.name())
+
+	if running.webSocket == "" || !ownedWebSocket(config, running.webSocket) {
+		return fmt.Errorf("the browser on %s is not %s (another Chrome, or this one started by hand). Close it and start %s again", URL(config), config.name(), config.name())
 	}
-	pid := browserPID(r.ws) // asked first: Chrome frees its port and lock a moment before it exits
+
+	pid := browserPID(running.webSocket) // asked first: Chrome frees its port and lock a moment before it exits
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if askToClose(ctx, r.ws) {
+
+	if askToClose(ctx, running.webSocket) {
 		for {
-			if !IsRunning(c).Running && !inUse() && exited(pid, dir) {
+			if !IsRunning(config).Running && !inUse() && exited(pid, profile) {
 				return nil
 			}
 			if clock.Sleep(ctx, 250*time.Millisecond) != nil {
@@ -64,11 +69,13 @@ func Close(c Config) error {
 			}
 		}
 	}
-	if hp, st := holder(dir); st == ourHolder {
-		return stopProcess(c, hp)
+
+	if holderPID, held := holder(profile); held == ourHolder {
+		return stopProcess(config, holderPID)
 	}
-	if !IsRunning(c).Running && !inUse() {
-		return endHelpers(c)
+	if !IsRunning(config).Running && !inUse() {
+		return endHelpers(config)
 	}
-	return errors.New(c.name() + " did not close: close its window and try again")
+
+	return errors.New(config.name() + " did not close: close its window and try again")
 }
