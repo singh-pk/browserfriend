@@ -80,8 +80,8 @@ html { scrollbar-color: rgba(var(--tint), .28) var(--bg); }
 .nav .links a { display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; text-decoration: none; white-space: nowrap; transition: background var(--t2), color var(--t2), box-shadow var(--t2); }
 .nav .links a:hover { color: var(--ink); background: var(--well); }
 .nav .links a[aria-current] { color: var(--ink); background: var(--well); box-shadow: inset 0 0 0 1px var(--line2); }
-.icon-btn { display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); border-radius: 50%; color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); text-decoration: none; transition: color var(--t2), background var(--t2), box-shadow var(--t2), transform var(--t2) var(--ease); }
-.icon-btn:hover { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent); transform: translateY(-1px); }
+.icon-btn { display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); border-radius: 50%; color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); text-decoration: none; transition: color var(--t2), background var(--t2), box-shadow var(--t2); }
+.icon-btn:hover { color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent); }
 .icon-btn svg { width: 20px; height: 20px; }
 .search-btn { display: inline-flex; align-items: center; gap: 10px; height: var(--ctl); padding: 0 6px 0 14px; border-radius: 999px; font: inherit; color: var(--ink3); box-shadow: inset 0 0 0 1px var(--line2); background: var(--surface); transition: color var(--t2), box-shadow var(--t2); }
 .search-btn:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
