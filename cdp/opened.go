@@ -21,6 +21,10 @@ import (
 // The process owns one and hands it to every connection (Connect), so tabs opened on one connection
 // are closed through another. The zero Tabs is an empty registry.
 type Tabs struct {
+	// Rewrite, when set, changes each address Tab.Open loads, such as to send a test's traffic to a
+	// local stand-in for the web. Set it before the first connection; it is only read after.
+	Rewrite func(address string) string
+
 	mutex sync.Mutex
 	owner map[target.ID]string // every recorded tab: the browser it was opened in (browserKey of its address)
 }

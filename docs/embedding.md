@@ -90,6 +90,8 @@ func main() {
 
 Each program runs in a separate process with memory and time limits, so a runaway program can't take down your server. That process is your binary, started with `codemode.WorkerCommand`. Pass the same version to `codemode.Command` and `codemode.Serve`: the server refuses a worker from another build.
 
+`Options.Rewrite` changes each address a tab loads before it loads, for example to send a test run's pages to a local stand-in for the web. Leave it unset otherwise.
+
 ## Your code drives the browser
 
 To use the browser from your own code, with no agent involved, start `browserfriend` (or `npx browserfriend`) with your language's MCP client and call its tool with a program:
