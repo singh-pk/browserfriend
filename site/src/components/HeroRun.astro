@@ -4,7 +4,7 @@
 // the cursor curves to Continue, and two cards pin what sets browserfriend apart: a hidden instruction removed, and
 // the bot checks it passes (from detect/results/). Pip here sits, with the same face as pip.svg on a body drawn for this scene.
 // Everything settles into its final state; with reduced motion it starts there.
-import { detect, humans } from "../lib/landing.mjs";
+import { detect, humans, tokens } from "../lib/landing.mjs";
 
 const CHECKS = detect.slice(0, 3);
 
@@ -39,7 +39,7 @@ const STEPS: [string, string, string, string?][] = [
           </li>
         ))}
       </ol>
-      <p class="spent"><b>2.1k</b> tokens back to your agent</p>
+      <p class="spent"><b>{tokens[0].k}k</b> tokens for the whole job</p>
     </div>
   </div>
 

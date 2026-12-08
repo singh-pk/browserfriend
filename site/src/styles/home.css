@@ -108,11 +108,12 @@
 
 /* Narrower: the bot-check card goes, then the windows stack and Pip and the
    other card step out too. */
-@media (max-width: 64em) {
+@media (max-width: 75em) {
   .run { --agent: 340px; --pad: 32px; gap: 56px; }
   .run .pip { left: calc(var(--pad) + var(--agent) + 130px); }
   .moment { width: 216px; }
-  .moment.cut { top: 84px; }
+  .moment.cut { top: 84px; right: 12px; }
+  .page .field, .page .item { width: min(100%, 240px); }
   .moment.bots { display: none; }
 }
 @media (max-width: 52em) {
