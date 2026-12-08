@@ -3,6 +3,9 @@ package cdp
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
@@ -332,5 +335,35 @@ func TestWaitAfterOpenIgnoresTheOpenedPagesLoad(t *testing.T) {
 
 	if ok, err := tab.WaitFor(ctx, "1"); ok || err != nil || evaluations.Load() != 2 {
 		t.Errorf("WaitFor: %v %v after %d evaluations, want one Eval (two attempts) then a wait for the new document", ok, err, evaluations.Load())
+	}
+}
+
+// A condition on the document's state is checked again when that state changes, not only when the DOM
+// does: readyState turns "complete" once a slow image arrives, with no DOM change at all.
+func TestWaitForReadyState(t *testing.T) {
+	t.Parallel()
+	_, tab, ctx := chromeTab(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow.png" {
+			time.Sleep(500 * time.Millisecond)
+			w.WriteHeader(http.StatusNotFound)
+
+			return
+		}
+
+		fmt.Fprint(w, `<!doctype html><p>Page</p><img src="/slow.png">`)
+	}))
+	defer site.Close()
+
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	if ok, err := tab.WaitFor(waitCtx, `document.readyState === "complete"`); !ok || err != nil {
+		t.Errorf("WaitFor = %v, %v: the load went unnoticed", ok, err)
 	}
 }
