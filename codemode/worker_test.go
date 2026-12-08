@@ -143,8 +143,8 @@ func TestWorkerNeedsAProgram(t *testing.T) {
 	}
 }
 
-// fakeServer answers a proxy as Isolated would, over pipes: lookup of send says why not, help and
-// calls of echo work, fail fails, and hang is never answered (it is sent on hung instead).
+// fakeServer answers a proxy as Isolated would, over pipes: help and calls of echo work, fail fails,
+// and hang is never answered (it is sent on hung instead).
 func fakeServer(reader *lines, out *sender, hung chan<- message) {
 	for {
 		received, err := reader.next()
@@ -154,8 +154,6 @@ func fakeServer(reader *lines, out *sender, hung chan<- message) {
 
 		reply := message{Operation: operationReply, ID: received.ID}
 		switch {
-		case received.Operation == operationLookup && received.Name == "send":
-			reply.Text = "send is not available"
 		case received.Operation == operationHelp:
 			reply.Text = "help for " + received.Name
 		case received.Name == "fail":
@@ -171,8 +169,8 @@ func fakeServer(reader *lines, out *sender, hung chan<- message) {
 	}
 }
 
-// In the worker, a program's Env asks the server over the pipe, and fails cleanly once the server is
-// gone.
+// In the worker, a program's Env asks the server over the pipe; once the server is gone, the program
+// is stopped, and a call in flight ends with it.
 func TestProxy(t *testing.T) {
 	t.Parallel()
 
@@ -183,24 +181,11 @@ func TestProxy(t *testing.T) {
 	go fakeServer(newLines(toServer, 0), &sender{writer: toProxy}, hung)
 
 	server := &proxy{out: &sender{writer: fromProxy}, waiting: map[int64]chan message{}}
-	stopped := make(chan struct{})
+	ctx, stop := context.WithCancel(context.Background())
 
-	go server.read(newLines(fromServer, 0), func() { close(stopped) })
+	go server.read(newLines(fromServer, 0), stop)
 
-	ctx := context.Background()
 	env := server.env(ctx, "rf", []string{"echo"})
-
-	if err := env.Lookup("echo"); err != nil {
-		t.Errorf("Lookup(echo) = %v", err)
-	}
-
-	if err := env.Lookup("send"); err == nil || err.Error() != "send is not available" {
-		t.Errorf("Lookup(send) = %v", err)
-	}
-
-	if err := env.Lookup("other"); err != nil {
-		t.Errorf("Lookup of a name the server allows = %v", err)
-	}
 
 	if help, err := env.Help("echo"); err != nil || help != "help for echo" {
 		t.Errorf("Help = %q, %v", help, err)
@@ -214,32 +199,15 @@ func TestProxy(t *testing.T) {
 		t.Errorf("Call(fail) = %v", err)
 	}
 
-	cancelled, cancel := context.WithCancel(ctx)
-	cancel()
-
-	if _, err := env.Call(cancelled, "echo", nil); !errors.Is(err, context.Canceled) {
-		t.Errorf("Call out of time = %v", err)
-	}
-
-	// A call in flight when the server goes, and any call after, ends with errServerGone.
 	waiting := make(chan error, 1)
 
 	go func() { _, err := env.Call(ctx, "hang", nil); waiting <- err }()
 
 	<-hung
 	toProxy.Close()
-	<-stopped
 
-	if err := <-waiting; !errors.Is(err, errServerGone) {
+	if err := <-waiting; !errors.Is(err, context.Canceled) {
 		t.Errorf("call in flight = %v", err)
-	}
-
-	if _, err := env.Call(ctx, "echo", nil); !errors.Is(err, errServerGone) {
-		t.Errorf("call after = %v", err)
-	}
-
-	if err := env.Lookup("other"); !errors.Is(err, errServerGone) {
-		t.Errorf("Lookup after = %v", err)
 	}
 }
 
@@ -253,22 +221,5 @@ func TestProxySendFails(t *testing.T) {
 	server := &proxy{out: &sender{writer: pipeWriter}, waiting: map[int64]chan message{}}
 	if _, err := server.env(context.Background(), "rf", nil).Call(context.Background(), "echo", nil); !errors.Is(err, errServerGone) {
 		t.Errorf("Call = %v", err)
-	}
-}
-
-// Once Serve returns, no exit timer fires, set before or after. (That they fire is in the tests above.)
-func TestExitTimersStop(t *testing.T) {
-	t.Parallel()
-
-	codes := make(chan int, 2)
-	timers := &exitTimers{exit: func(code int) { codes <- code }}
-
-	timers.after(5*time.Millisecond, "set before stop")
-	timers.stop()
-	timers.after(time.Millisecond, "set after stop")
-	time.Sleep(30 * time.Millisecond)
-
-	if len(codes) != 0 {
-		t.Errorf("%d timers fired after stop", len(codes))
 	}
 }

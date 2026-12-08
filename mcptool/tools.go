@@ -49,14 +49,7 @@ func (t *Tool) env() codemode.Env {
 	return codemode.Env{
 		Global: t.config.Global,
 		Names:  t.names(),
-		Lookup: func(name string) error {
-			if t.lookup(name) == nil {
-				return t.unknown(name)
-			}
-
-			return nil
-		},
-		Help: t.Help,
+		Help:   t.Help,
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			result := t.call(ctx, name, args)
 			if result.IsError {

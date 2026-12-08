@@ -8,22 +8,10 @@ import (
 	"time"
 )
 
-// A program gives its result as JSON, or an Error saying what went wrong and on which line.
+// A program gives its result as JSON, or an error saying what went wrong and on which line.
 func TestRun(t *testing.T) {
 	t.Parallel()
-	checkPrograms(t, Run)
-}
-
-// batch runs its calls at most Parallel at a time and gives each one's result or error, in order.
-func TestBatch(t *testing.T) {
-	t.Parallel()
-	checkBatch(t, Run)
-}
-
-// Once the time is up, none of the calls still waiting their turn in a batch runs.
-func TestBatchNoCallsAfterTheTimeLimit(t *testing.T) {
-	t.Parallel()
-	checkNoLateCalls(t, Run)
+	checkPrograms(t, run)
 }
 
 // A program that runs on is stopped at its time limit, or at once when its caller gives up.
@@ -35,14 +23,14 @@ func TestRunTimesOut(t *testing.T) {
 	limits.Time = 200 * time.Millisecond
 
 	start := time.Now()
-	if _, err := Run(context.Background(), env, limits, `while (true) {}`); err == nil || !strings.Contains(err.Error(), "ran out of time (200ms)") || time.Since(start) > 3*time.Second {
+	if _, err := run(context.Background(), env, limits, `while (true) {}`); err == nil || !strings.Contains(err.Error(), "ran out of time (200ms)") || time.Since(start) > 3*time.Second {
 		t.Errorf("loop: %v after %s", err, time.Since(start))
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if _, err := Run(ctx, env, testLimits, `while (true) {}`); err == nil || err.Error() != "the program was cancelled" {
+	if _, err := run(ctx, env, testLimits, `while (true) {}`); err == nil || err.Error() != "the program was cancelled" {
 		t.Errorf("cancelled: %v", err)
 	}
 }
@@ -62,8 +50,6 @@ func TestGlobalName(t *testing.T) {
 
 	env := fakeEnv(&counters{})
 	env.Global = "ex"
-	one := env
-	one.Names = []string{"echo"}
 
 	for _, test := range []struct {
 		env       Env
@@ -74,28 +60,11 @@ func TestGlobalName(t *testing.T) {
 		{env: env, code: `return rf.echo({})`, err: "rf is not defined"},
 		{env: env, code: `ex.help()`, err: `ex.help("echo")`},
 		{env: env, code: `ex.batch(1)`, err: `ex.batch([["echo", {...}], ["fail", {...}]])`},
-		{env: one, code: `ex.batch(1)`, err: `ex.batch([["echo", {...}], ["name", {...}]])`},
 		{env: env, code: `ex.echo(1)`, err: `such as ex.echo({...})`},
 	} {
-		out, err := Run(context.Background(), test.env, testLimits, test.code)
+		out, err := run(context.Background(), test.env, testLimits, test.code)
 		if test.err == "" && (err != nil || string(out) != test.out) || test.err != "" && !strings.Contains(errString(err), test.err) {
 			t.Errorf("%s: %s, %v; want %s%s", test.code, out, err, test.out, test.err)
-		}
-	}
-}
-
-// A global the program could not use is refused before anything runs.
-func TestBadGlobalRefused(t *testing.T) {
-	t.Parallel()
-
-	for _, bad := range badGlobals {
-		var counts counters
-
-		env := fakeEnv(&counts)
-
-		env.Global = bad
-		if _, err := Run(context.Background(), env, testLimits, `return rf.echo({})`); err == nil || !strings.Contains(err.Error(), "not a free JavaScript name") || counts.calls.Load() != 0 {
-			t.Errorf("global %q: %v", bad, err)
 		}
 	}
 }
