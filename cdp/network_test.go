@@ -116,7 +116,12 @@ func TestRequestsKeptLatest(t *testing.T) {
 
 	last := fmt.Sprint(total - 1)
 
-	settled(t, func() bool { requests := tab.Requests(); return requests[len(requests)-1].ID == last })
+	// Until the first event is dispatched there are no requests, so the wait checks for some first.
+	settled(t, func() bool {
+		requests := tab.Requests()
+
+		return len(requests) > 0 && requests[len(requests)-1].ID == last
+	})
 
 	if requests := tab.Requests(); len(requests) != keptRequests || requests[0].ID != "20" {
 		t.Errorf("kept %d, the first %s", len(requests), requests[0].ID)

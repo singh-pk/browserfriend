@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -304,7 +305,17 @@ func fakeExecutable(t *testing.T, script string) string {
 	}
 
 	executable := filepath.Join(t.TempDir(), "chrome")
-	if err := os.WriteFile(executable, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+
+	// While the file is open for writing, a process another test forks in that moment holds it open too,
+	// and running the file then fails with "text file busy" (golang.org/issue/22315). Forks wait for
+	// ForkLock, so none happens while it is held.
+	syscall.ForkLock.RLock()
+
+	err := os.WriteFile(executable, []byte("#!/bin/sh\n"+script+"\n"), 0o755)
+
+	syscall.ForkLock.RUnlock()
+
+	if err != nil {
 		t.Fatal(err)
 	}
 
