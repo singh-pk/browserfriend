@@ -2,7 +2,7 @@
 // The hero drawing: one job, start to finish. Your agent's chat on the left, the browser it drives on the right,
 // Pip between them with its tail plugged into the agent. The steps arrive in turn, the address is typed key by key,
 // the cursor curves to Continue, and two cards pin what sets browserfriend apart: a hidden instruction removed, and
-// the bot checks it passes (from detect/results/). Pip here is drawn for this scene, sitting, three-quarter view.
+// the bot checks it passes (from detect/results/). Pip here sits, with the same face as pip.svg on a body drawn for this scene.
 // Everything settles into its final state; with reduced motion it starts there.
 import { detect, humans } from "../lib/landing.mjs";
 
@@ -78,13 +78,15 @@ const STEPS: [string, string, string, string?][] = [
   <svg class="pip" viewBox="0 0 200 160" fill="none" stroke="#0d1230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
     <ellipse cx="74" cy="148" rx="13" ry="5.5" fill="#f6c7d6" /><ellipse cx="108" cy="148" rx="13" ry="5.5" fill="#f6c7d6" />
     <path d="M62 145 C 40 142, 34 112, 46 90 C 58 68, 94 62, 114 76 C 132 90, 136 124, 124 140 C 118 146, 96 147, 62 145 Z" fill="#fff" />
-    <circle cx="111" cy="38" r="17" fill="#fff" /><circle cx="111" cy="38" r="10" fill="#f6c7d6" stroke="none" />
-    <circle cx="139" cy="32" r="16" fill="#fff" /><circle cx="139" cy="32" r="9.5" fill="#f6c7d6" stroke="none" />
-    <path d="M100 72 C 96 50, 116 40, 136 44 C 152 47, 166 58, 174 68 C 167 79, 151 86, 133 86 C 114 86, 102 82, 100 72 Z" fill="#fff" />
-    <circle cx="175" cy="68" r="4.5" fill="#c2416b" />
-    <g class="eyes"><circle cx="147" cy="59" r="3.4" fill="#0d1230" stroke="none" /><circle cx="148.3" cy="57.8" r="1" fill="#fff" stroke="none" /></g>
-    <circle cx="153" cy="72" r="4.5" fill="#f6c7d6" stroke="none" />
-    <path d="M170 74 L188 70 M170 77 L187 82" stroke-width="1.6" />
+    <g transform="translate(104 80) scale(1.6)" stroke-width="1.25">
+      <circle cx="30" cy="-30" r="11" fill="#fff" /><circle cx="30" cy="-30" r="6" fill="#f6c7d6" stroke="none" />
+      <circle cx="4" cy="-34" r="11" fill="#fff" /><circle cx="4" cy="-34" r="6" fill="#f6c7d6" stroke="none" />
+      <path d="M6 -22 C -6 -14, -6 4, 8 6 C 22 8, 38 0, 44 -10 C 40 -20, 22 -28, 6 -22 Z" fill="#fff" />
+      <circle cx="45" cy="-10" r="3.2" fill="#c2416b" />
+      <g class="eyes"><circle cx="24" cy="-13" r="2.4" fill="#0d1230" stroke="none" /><circle cx="12" cy="-14" r="2.4" fill="#0d1230" stroke="none" /></g>
+      <circle cx="28" cy="-5" r="3.2" fill="#f6c7d6" stroke="none" />
+      <path d="M44 -6 l14 -3 M44 -3 l13 4" />
+    </g>
     <path d="M101 82 C 114 94, 130 94, 140 84 L 139 94 C 128 103, 112 102, 99 92 Z" fill="#2b59ff" />
     <path d="M108 96 L 100 114 L 114 106 Z" fill="#2b59ff" />
     <ellipse cx="128" cy="122" rx="9" ry="7" fill="#fff" />
