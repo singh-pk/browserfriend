@@ -36,40 +36,42 @@ type Settings struct {
 
 // Defaults: a person's pace, no wait between pages on a site until it shows a captcha.
 func Defaults() Settings {
-	var s Settings
-	s.Browser.Port = 9230
-	s.Browser.Kind = "chrome"
-	s.Timing = cdp.DefaultTiming
-	s.CaptchaGap = humanize.Range{30000, 90000}
-	s.Guard = "cut"
-	s.Program.TimeMs, s.Program.Calls, s.Program.Result, s.Program.Parallel = 120000, 100, 100000, 4
-	return s
+	var settings Settings
+	settings.Browser.Port = 9230
+	settings.Browser.Kind = "chrome"
+	settings.Timing = cdp.DefaultTiming
+	settings.CaptchaGap = humanize.Range{30000, 90000}
+	settings.Guard = "cut"
+	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4
+	return settings
 }
 
-// patch applies the JSON object p, which names only what changes, to a copy of s.
-func (s Settings) patch(p []byte) (Settings, error) {
-	if err := json.Unmarshal(p, &s); err != nil {
+// patch applies the JSON object change, which names only what changes, to a copy of s.
+func (s Settings) patch(change []byte) (Settings, error) {
+	if err := json.Unmarshal(change, &s); err != nil {
 		return s, fmt.Errorf("settings: %w", err)
 	}
+
 	return s, s.check()
 }
 
 func (s Settings) check() error {
-	t := s.Timing
-	for name, r := range map[string]humanize.Range{
+	timing := s.Timing
+	for name, bounds := range map[string]humanize.Range{
 		"site_gap_ms": s.SiteGap, "captcha_gap_ms": s.CaptchaGap,
-		"move_step_ms": t.MoveStep, "hover_ms": t.Hover, "click_hold_ms": t.ClickHold,
-		"wheel_step_ms": t.WheelStep, "key_pause_ms": t.KeyPause, "key_hold_ms": t.KeyHold,
-		"typing.interval_ms": t.Typing.Interval, "typing.hold_bounds_ms": t.Typing.Hold, "typing.wpm": t.Typing.WPM,
+		"move_step_ms": timing.MoveStep, "hover_ms": timing.Hover, "click_hold_ms": timing.ClickHold,
+		"wheel_step_ms": timing.WheelStep, "key_pause_ms": timing.KeyPause, "key_hold_ms": timing.KeyHold,
+		"typing.interval_ms": timing.Typing.Interval, "typing.hold_bounds_ms": timing.Typing.Hold, "typing.wpm": timing.Typing.WPM,
 	} {
-		if r[0] < 0 || r[1] < r[0] {
+		if bounds[0] < 0 || bounds[1] < bounds[0] {
 			return fmt.Errorf("settings: %s must be [low, high] with 0 <= low <= high", name)
 		}
 	}
+
 	switch {
-	case t.Pace < 0:
+	case timing.Pace < 0:
 		return errors.New("settings: timing.pace must be 0 or more")
-	case t.Typing.WPM[0] <= 0:
+	case timing.Typing.WPM[0] <= 0:
 		return errors.New("settings: typing.wpm must be above 0")
 	case s.Guard != "cut" && s.Guard != "stop" && s.Guard != "off":
 		return errors.New(`settings: guard is "cut", "stop" or "off"`)
@@ -78,43 +80,47 @@ func (s Settings) check() error {
 	case s.Program.TimeMs <= 0 || s.Program.Calls <= 0 || s.Program.Result <= 0 || s.Program.Parallel <= 0:
 		return errors.New("settings: program limits must be above 0")
 	}
+
 	return nil
 }
 
 // load is Defaults with the settings file over them; no file is no change.
 func load(home string) (Settings, error) {
-	b, err := os.ReadFile(filepath.Join(home, "settings.json"))
+	data, err := os.ReadFile(filepath.Join(home, "settings.json"))
 	if errors.Is(err, os.ErrNotExist) {
 		return Defaults(), nil
 	}
 	if err != nil {
 		return Settings{}, err
 	}
-	return Defaults().patch(b)
+
+	return Defaults().patch(data)
 }
 
 // savePort keeps the browser's new port in the settings file, changing nothing else in it.
 func savePort(home string, port int) error {
 	file := filepath.Join(home, "settings.json")
-	m := map[string]any{}
-	if b, err := os.ReadFile(file); err == nil {
-		if err := json.Unmarshal(b, &m); err != nil {
+	fields := map[string]any{}
+	if data, err := os.ReadFile(file); err == nil {
+		if err := json.Unmarshal(data, &fields); err != nil {
 			return err
 		}
 	}
-	br, _ := m["browser"].(map[string]any)
-	if br == nil {
-		br = map[string]any{}
+
+	browserFields, _ := fields["browser"].(map[string]any)
+	if browserFields == nil {
+		browserFields = map[string]any{}
 	}
-	br["port"] = port
-	m["browser"] = br
-	b, _ := json.MarshalIndent(m, "", "  ")
-	return safefile.Write(file, append(b, '\n'), 0o600)
+	browserFields["port"] = port
+	fields["browser"] = browserFields
+
+	data, _ := json.MarshalIndent(fields, "", "  ")
+	return safefile.Write(file, append(data, '\n'), 0o600)
 }
 
 // addSettings adds the function that reads the settings and changes them for the session.
-func (s *Server) addSettings(sf *mcptool.Tool) {
-	mcptool.Add(sf, mcptool.Func{
+func (s *Server) addSettings(tool *mcptool.Tool) {
+	mcptool.Add(tool, mcptool.Func{
 		Name: "settings", Summary: "read or change the settings",
 		Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 			"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
@@ -123,18 +129,21 @@ func (s *Server) addSettings(sf *mcptool.Tool) {
 	}, s.settings)
 }
 
-func (s *Server) settings(_ context.Context, in json.RawMessage) (any, error) {
+func (s *Server) settings(_ context.Context, change json.RawMessage) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(in) > 0 && string(in) != "null" && string(in) != "{}" {
-		set, err := s.set.patch(in)
+
+	if len(change) > 0 && string(change) != "null" && string(change) != "{}" {
+		changed, err := s.sessionSettings.patch(change)
 		if err != nil {
 			return nil, mcptool.Shown(err.Error())
 		}
-		s.set = set
-		if s.b != nil {
-			s.b.SetTiming(set.Timing)
+
+		s.sessionSettings = changed
+		if s.connection != nil {
+			s.connection.SetTiming(changed.Timing)
 		}
 	}
-	return s.set, nil
+
+	return s.sessionSettings, nil
 }

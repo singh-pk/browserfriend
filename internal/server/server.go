@@ -51,44 +51,46 @@ type args struct {
 
 // Server is one agent's session on the browser.
 type Server struct {
-	opt  Options
-	reg  *cdp.Tabs
-	mu   sync.Mutex
-	set  Settings
-	b    *cdp.Browser
-	ids  map[string]string   // a tab's short id (t1) to its target id
-	att  map[string]*cdp.Tab // the tabs attached on the current connection, by short id
-	n    int
-	cur  string               // the tab used when a call names none
-	next map[string]time.Time // per site, the earliest next page load
-	seen map[string]bool      // sites that showed a captcha
-	news []any                // notes for the next result
+	options         Options
+	registry        *cdp.Tabs
+	mu              sync.Mutex
+	sessionSettings Settings
+	connection      *cdp.Browser
+	targetIDs       map[string]string   // a tab's short id (t1) to its target id
+	attached        map[string]*cdp.Tab // the tabs attached on the current connection, by short id
+	tabCount        int
+	currentTab      string               // the tab used when a call names none
+	nextLoad        map[string]time.Time // per site, the earliest next page load
+	captchaSites    map[string]bool      // sites that showed a captcha
+	notes           []any                // notes for the next result
 }
 
-// New reads the settings in opt.Home and returns the server.
-func New(opt Options) (*Server, error) {
-	set, err := load(opt.Home)
+// New reads the settings in options.Home and returns the server.
+func New(options Options) (*Server, error) {
+	settings, err := load(options.Home)
 	if err != nil {
 		return nil, err
 	}
+
 	return &Server{
-		opt: opt, reg: cdp.NewTabs(nil), set: set, ids: map[string]string{}, att: map[string]*cdp.Tab{},
-		next: map[string]time.Time{}, seen: map[string]bool{},
+		options: options, registry: cdp.NewTabs(nil), sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
+		nextLoad: map[string]time.Time{}, captchaSites: map[string]bool{},
 	}, nil
 }
 
-// Register adds browserfriend's tool, with every function, to m.
-func (s *Server) Register(m *mcp.Server) {
-	p := s.set.Program
-	sf := mcptool.New(mcptool.Config{
+// Register adds browserfriend's tool, with every function, to mcpServer.
+func (s *Server) Register(mcpServer *mcp.Server) {
+	program := s.sessionSettings.Program
+	tool := mcptool.New(mcptool.Config{
 		Global: "bf", Intro: intro, Example: `return bf.snapshot()`,
-		Limits: codemode.Limits{Time: time.Duration(p.TimeMs) * time.Millisecond, Calls: p.Calls, Result: p.Result, Parallel: p.Parallel},
-		Worker: s.opt.Worker, Events: s.events,
+		Limits: codemode.Limits{Time: time.Duration(program.TimeMs) * time.Millisecond, Calls: program.Calls, Result: program.Result, Parallel: program.Parallel},
+		Worker: s.options.Worker, Events: s.events,
 	})
-	s.addReads(sf)
-	s.addActs(sf)
-	s.addSettings(sf)
-	sf.Register(m)
+
+	s.addReads(tool)
+	s.addActs(tool)
+	s.addSettings(tool)
+	tool.Register(mcpServer)
 }
 
 const intro = "Use a real Chrome like a person. Run a JavaScript function body that calls bf.<name>({...}) and returns only what you need: " +
@@ -98,53 +100,59 @@ const intro = "Use a real Chrome like a person. Run a JavaScript function body t
 
 // The schema parts the functions share.
 var (
-	tabArg = str("The tab (t1...); the last one used when left out.")
-	refArg = str("A control's ref from the snapshot, e.g. e12.")
+	tabArg = stringSchema("The tab (t1...); the last one used when left out.")
+	refArg = stringSchema("A control's ref from the snapshot, e.g. e12.")
 )
 
-func str(desc string) mcptool.Object { return mcptool.Object{"type": "string", "description": desc} }
+func stringSchema(description string) mcptool.Object {
+	return mcptool.Object{"type": "string", "description": description}
+}
 
-// obj is an object schema with props, every one taking a tab (tabArg unless props has one), and req
-// required.
-func obj(req []string, props mcptool.Object) mcptool.Object {
-	if props == nil {
-		props = mcptool.Object{}
+// objectSchema is an object schema with properties, every one taking a tab (tabArg unless properties
+// has one), and the properties named in required required.
+func objectSchema(required []string, properties mcptool.Object) mcptool.Object {
+	if properties == nil {
+		properties = mcptool.Object{}
 	}
-	if props["tab"] == nil {
-		props["tab"] = tabArg
+	if properties["tab"] == nil {
+		properties["tab"] = tabArg
 	}
-	o := mcptool.Object{"type": "object", "properties": props}
-	if len(req) > 0 {
-		o["required"] = req
+
+	schema := mcptool.Object{"type": "object", "properties": properties}
+	if len(required) > 0 {
+		schema["required"] = required
 	}
-	return o
+
+	return schema
 }
 
 // Close closes the tabs the server opened. The browser keeps running, signed in, for the next session.
 func (s *Server) Close() {
 	s.mu.Lock()
-	b := s.b
+	connection := s.connection
 	s.mu.Unlock()
-	if b != nil && !b.Closed() {
+
+	if connection != nil && !connection.Closed() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		cdp.CloseOpened(ctx, b)
-		b.Close()
+		cdp.CloseOpened(ctx, connection)
+		connection.Close()
 	}
 }
 
 func (s *Server) config() browser.Config {
 	s.mu.Lock()
-	b := s.set.Browser
+	browserSettings := s.sessionSettings.Browser
 	s.mu.Unlock()
+
 	return browser.Config{
-		Name: "the browserfriend browser", ProfileDir: filepath.Join(s.opt.Home, "profile"),
-		SessionFile: filepath.Join(s.opt.Home, "browser-session"), Port: b.Port, Browser: b.Kind, Executable: b.Executable,
+		Name: "the browserfriend browser", ProfileDir: filepath.Join(s.options.Home, "profile"),
+		SessionFile: filepath.Join(s.options.Home, "browser-session"), Port: browserSettings.Port, Browser: browserSettings.Kind, Executable: browserSettings.Executable,
 		SavePort: func(port int) error {
 			s.mu.Lock()
-			s.set.Browser.Port = port
+			s.sessionSettings.Browser.Port = port
 			s.mu.Unlock()
-			return savePort(s.opt.Home, port)
+			return savePort(s.options.Home, port)
 		},
 	}
 }
@@ -152,68 +160,73 @@ func (s *Server) config() browser.Config {
 // browser is the connection to the server's browser, starting the browser when it is not running.
 func (s *Server) browser(ctx context.Context) (*cdp.Browser, error) {
 	s.mu.Lock()
-	b := s.b
+	connection := s.connection
 	s.mu.Unlock()
-	if b != nil && !b.Closed() {
-		return b, nil
+	if connection != nil && !connection.Closed() {
+		return connection, nil
 	}
-	ws, err := browser.Ensure(s.config())
+
+	webSocketURL, err := browser.Ensure(s.config())
 	if err != nil {
 		return nil, err
 	}
-	b, err = cdp.Connect(ctx, ws, s.reg)
+	connection, err = cdp.Connect(ctx, webSocketURL, s.registry)
 	if err != nil {
 		return nil, err
 	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	b.SetTiming(s.set.Timing)
-	s.b, s.att = b, map[string]*cdp.Tab{}
-	return b, nil
+	connection.SetTiming(s.sessionSettings.Timing)
+	s.connection, s.attached = connection, map[string]*cdp.Tab{}
+	return connection, nil
 }
 
 // tab is the tab id names (the current one for ""), attached.
 func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
-	b, err := s.browser(ctx)
+	connection, err := s.browser(ctx)
 	if err != nil {
 		return nil, "", err
 	}
+
 	s.mu.Lock()
 	if id == "" {
-		id = s.cur
+		id = s.currentTab
 	}
-	t, target := s.att[id], s.ids[id]
+	tab, target := s.attached[id], s.targetIDs[id]
 	s.mu.Unlock()
+
 	if target == "" {
 		if id == "" {
 			return nil, "", mcptool.Shown("no tab is open: open a page first")
 		}
 		return nil, "", mcptool.Shown("there is no tab " + id + ": tabs() lists the open ones")
 	}
-	if t == nil {
-		if t, err = b.Tab(ctx, target); err != nil {
+	if tab == nil {
+		if tab, err = connection.Tab(ctx, target); err != nil {
 			return nil, "", fmt.Errorf("tab %s: %w", id, err)
 		}
 	}
+
 	s.mu.Lock()
-	s.att[id], s.cur = t, id
+	s.attached[id], s.currentTab = tab, id
 	s.mu.Unlock()
-	return t, id, nil
+	return tab, id, nil
 }
 
 // note adds a line to the next result.
 func (s *Server) note(format string, args ...any) {
 	s.mu.Lock()
-	s.news = append(s.news, fmt.Sprintf(format, args...))
+	s.notes = append(s.notes, fmt.Sprintf(format, args...))
 	s.mu.Unlock()
 }
 
 func (s *Server) events() []any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	n := s.news
-	s.news = nil
-	return n
+	notes := s.notes
+	s.notes = nil
+	return notes
 }
 
 // status is where a tab is now.
@@ -223,32 +236,34 @@ type status struct {
 	Title string `json:"title"`
 }
 
-func (s *Server) status(ctx context.Context, t *cdp.Tab, id string) (status, error) {
-	for _, d := range t.Dialogs() {
-		s.note("%s: the page showed a dialog: %q", id, d)
+func (s *Server) status(ctx context.Context, tab *cdp.Tab, id string) (status, error) {
+	for _, dialog := range tab.Dialogs() {
+		s.note("%s: the page showed a dialog: %q", id, dialog)
 	}
-	var st []string
-	err := t.Eval(ctx, "[location.href, document.title]", &st)
-	if err != nil || len(st) < 2 {
+
+	var hrefAndTitle []string
+	err := tab.Eval(ctx, "[location.href, document.title]", &hrefAndTitle)
+	if err != nil || len(hrefAndTitle) < 2 {
 		return status{Tab: id}, err
 	}
-	return status{id, st[0], st[1]}, nil
+
+	return status{id, hrefAndTitle[0], hrefAndTitle[1]}, nil
 }
 
 // settle waits for the page to react to an action and returns where the tab is.
-func (s *Server) settle(ctx context.Context, t *cdp.Tab, id string) (any, error) {
-	t.Settle(ctx, 500*time.Millisecond)
-	return s.status(ctx, t, id)
+func (s *Server) settle(ctx context.Context, tab *cdp.Tab, id string) (any, error) {
+	tab.Settle(ctx, 500*time.Millisecond)
+	return s.status(ctx, tab, id)
 }
 
-// pace waits until a page load on u's site is due, then sets when the next one is.
-func (s *Server) pace(ctx context.Context, u string) error {
-	host := siteOf(u)
+// pace waits until a page load on address's site is due, then sets when the next one is.
+func (s *Server) pace(ctx context.Context, address string) error {
+	host := siteOf(address)
 	s.mu.Lock()
-	wait := time.Until(s.next[host])
-	gap := s.set.SiteGap
-	if s.seen[host] {
-		gap = s.set.CaptchaGap
+	wait := time.Until(s.nextLoad[host])
+	gap := s.sessionSettings.SiteGap
+	if s.captchaSites[host] {
+		gap = s.sessionSettings.CaptchaGap
 	}
 	s.mu.Unlock()
 
@@ -259,22 +274,23 @@ func (s *Server) pace(ctx context.Context, u string) error {
 	}
 
 	s.mu.Lock()
-	s.next[host] = time.Now().Add(humanize.Span(humanize.Global(), gap))
+	s.nextLoad[host] = time.Now().Add(humanize.Span(humanize.Global(), gap))
 	s.mu.Unlock()
 	return nil
 }
 
-// sawCaptcha makes page loads on u's site wait the captcha gap from now on.
-func (s *Server) sawCaptcha(u string) {
+// sawCaptcha makes page loads on address's site wait the captcha gap from now on.
+func (s *Server) sawCaptcha(address string) {
 	s.mu.Lock()
-	s.seen[siteOf(u)] = true
+	s.captchaSites[siteOf(address)] = true
 	s.mu.Unlock()
 }
 
-func siteOf(u string) string {
-	p, err := url.Parse(u)
+func siteOf(address string) string {
+	parsed, err := url.Parse(address)
 	if err != nil {
 		return ""
 	}
-	return strings.TrimPrefix(p.Hostname(), "www.")
+
+	return strings.TrimPrefix(parsed.Hostname(), "www.")
 }

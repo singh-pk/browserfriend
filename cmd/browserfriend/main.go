@@ -47,10 +47,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return nil
 	}
 
-	fs := flag.NewFlagSet("browserfriend", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	home := fs.String("home", "", "folder for the browser profile and settings.json (default ~/.browserfriend)")
-	switch err := fs.Parse(args); {
+	flags := flag.NewFlagSet("browserfriend", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	home := flags.String("home", "", "folder for the browser profile and settings.json (default ~/.browserfriend)")
+	switch err := flags.Parse(args); {
 	case errors.Is(err, flag.ErrHelp):
 		return nil
 	case err != nil:
@@ -58,30 +58,33 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	}
 
 	if *home == "" {
-		h, err := os.UserHomeDir()
+		userHome, err := os.UserHomeDir()
 		if err != nil {
 			return err
 		}
-		*home = filepath.Join(h, ".browserfriend")
+		*home = filepath.Join(userHome, ".browserfriend")
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	if exe, err = filepath.EvalSymlinks(exe); err != nil {
-		return err
-	}
-	s, err := server.New(server.Options{Home: *home, Worker: codemode.Command(exe, version)})
-	if err != nil {
-		return err
-	}
-	defer s.Close()
 
-	m := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
-	s.Register(m)
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if executable, err = filepath.EvalSymlinks(executable); err != nil {
+		return err
+	}
+
+	session, err := server.New(server.Options{Home: *home, Worker: codemode.Command(executable, version)})
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+
+	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
+	session.Register(mcpServer)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	return m.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})
+
+	return mcpServer.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})
 }
 
 type nopCloser struct{ io.Writer }

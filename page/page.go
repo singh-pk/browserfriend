@@ -15,36 +15,37 @@ import (
 
 // lib is the helper library every script starts with. It runs in the isolated world, so the page cannot
 // see it; the element last measured is kept in the world's own globals between calls.
-const lib = `const PG = window.__bfPage || (window.__bfPage = (() => {
+const lib = `const pageTools = window.__bfPage || (window.__bfPage = (() => {
   return {
-    // ref: an element's ref, the same for as long as the document lives; el: the element of a ref.
-    ref(el) { const S = window.__bfRefs || (window.__bfRefs = { all: [], ids: new WeakMap() }); let r = S.ids.get(el);
-      if (r === undefined) { r = S.all.push(new WeakRef(el)); S.ids.set(el, r); } return 'e' + r; },
-    el(ref) { const e = window.__bfRefs?.all[+String(ref).slice(1) - 1]?.deref(); return e && e.isConnected ? e : null; },
+    // ref: an element's ref, the same for as long as the document lives; element: the element of a ref.
+    ref(element) { const refs = window.__bfRefs || (window.__bfRefs = { all: [], ids: new WeakMap() }); let id = refs.ids.get(element);
+      if (id === undefined) { id = refs.all.push(new WeakRef(element)); refs.ids.set(element, id); } return 'e' + id; },
+    element(ref) { const element = window.__bfRefs?.all[+String(ref).slice(1) - 1]?.deref(); return element && element.isConnected ? element : null; },
     // refRect: the box of the element of a ref, kept as the target hit() checks.
-    refRect(ref) { const el = this.el(ref); if (!el) return null; window.__bfTarget = el; const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, innerWidth, innerHeight]; },
+    refRect(ref) { const element = this.element(ref); if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(); return [rect.left, rect.top, rect.width, rect.height, innerWidth, innerHeight]; },
     // hit: whether a click at (x, y) lands on the element refRect last measured, not on a cookie
     // banner, sticky footer or overlay drawn over it.
-    hit(x, y) { const t = window.__bfTarget; if (!t) return true; let d = document, e = d.elementFromPoint(x, y);
+    hit(x, y) { const target = window.__bfTarget; if (!target) return true; let currentDocument = document, element = currentDocument.elementFromPoint(x, y);
       // An element in a same-origin frame: follow the point into the frame, in the frame's own coordinates.
-      while (e && e.tagName === 'IFRAME' && t.ownerDocument !== d) { let c = null; try { c = e.contentDocument; } catch (_) {} if (!c) break;
-        const r = e.getBoundingClientRect(), s = d.defaultView.getComputedStyle(e);
-        x -= r.left + e.clientLeft + parseFloat(s.paddingLeft); y -= r.top + e.clientTop + parseFloat(s.paddingTop); d = c; e = d.elementFromPoint(x, y); }
-      if (!e) return true;
-      if (e === t || t.contains(e)) return true;
-      if (e.contains(t)) { const a = e.getBoundingClientRect(), b = t.getBoundingClientRect(); return a.width * a.height <= Math.max(4 * b.width * b.height, 60000); }
-      const l = e.closest('label'); return !!l && (l.control === t || l.contains(t)); },
+      while (element && element.tagName === 'IFRAME' && target.ownerDocument !== currentDocument) { let frameDocument = null; try { frameDocument = element.contentDocument; } catch (_) {} if (!frameDocument) break;
+        const rect = element.getBoundingClientRect(), style = currentDocument.defaultView.getComputedStyle(element);
+        x -= rect.left + element.clientLeft + parseFloat(style.paddingLeft); y -= rect.top + element.clientTop + parseFloat(style.paddingTop); currentDocument = frameDocument; element = currentDocument.elementFromPoint(x, y); }
+      if (!element) return true;
+      if (element === target || target.contains(element)) return true;
+      if (element.contains(target)) { const outer = element.getBoundingClientRect(), inner = target.getBoundingClientRect(); return outer.width * outer.height <= Math.max(4 * inner.width * inner.height, 60000); }
+      const label = element.closest('label'); return !!label && (label.control === target || label.contains(target)); },
   };
 })());
 `
 
-// js is a script calling PG.<call> with args passed as JSON, so no value can break out of the string.
+// js is a script calling pageTools.<call> with args passed as JSON, so no value can break out of the string.
 func js(call string, args ...any) string {
-	enc := make([]string, len(args))
-	for i, a := range args {
-		enc[i] = cdp.QuoteJS(a)
+	encoded := make([]string, len(args))
+	for i, arg := range args {
+		encoded[i] = cdp.QuoteJS(arg)
 	}
-	return "(() => { " + lib + "return PG." + call + "(" + strings.Join(enc, ", ") + "); })()"
+
+	return "(() => { " + lib + "return pageTools." + call + "(" + strings.Join(encoded, ", ") + "); })()"
 }
 
 // Tab is what a Driver needs from a browser tab. *cdp.Tab is the real one; tests use a fake.
@@ -71,26 +72,28 @@ type Driver struct {
 func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64, error) {
 	covered := 0
 	for try := 0; try < 24; try++ {
-		var r []float64
-		if err := d.Tab.Eval(ctx, rectJS, &r); err != nil {
+		var box []float64
+		if err := d.Tab.Eval(ctx, rectJS, &box); err != nil {
 			return 0, 0, err
 		}
-		if len(r) < 6 {
+		if len(box) < 6 {
 			return 0, 0, fmt.Errorf("the element went away")
 		}
-		x, y, w, h, vw, vh := r[0], r[1], r[2], r[3], r[4], r[5]
-		cy := y + h/2
-		if cy > vh*0.15 && cy < vh*0.85 || y >= 0 && y+h <= vh && h > 0 {
-			px, py := land(x, y, w, h, salt)
+
+		x, y, width, height, viewWidth, viewHeight := box[0], box[1], box[2], box[3], box[4], box[5]
+		centerY := y + height/2
+		if centerY > viewHeight*0.15 && centerY < viewHeight*0.85 || y >= 0 && y+height <= viewHeight && height > 0 {
+			pointX, pointY := land(x, y, width, height, salt)
 			var hit bool
-			if covered < 3 && d.Tab.Eval(ctx, js("hit", px, py), &hit) == nil && !hit {
+			if covered < 3 && d.Tab.Eval(ctx, js("hit", pointX, pointY), &hit) == nil && !hit {
 				// Something is drawn over it (a cookie banner, a sticky bar): move it towards the
 				// other end of the window.
 				covered++
-				dy := cy - vh*0.3
-				if cy < vh/2 {
-					dy = cy - vh*0.7
+				dy := centerY - viewHeight*0.3
+				if centerY < viewHeight/2 {
+					dy = centerY - viewHeight*0.7
 				}
+
 				if err := d.Tab.Wheel(ctx, max(-700, min(700, dy))); err != nil {
 					return 0, 0, err
 				}
@@ -99,14 +102,17 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 				}
 				continue
 			}
-			return px, py, nil
+
+			return pointX, pointY, nil
 		}
+
 		if try == 0 {
-			if err := d.Tab.MoveTo(ctx, vw*(0.4+0.2*frac(salt, 3)), vh*0.5); err != nil {
+			if err := d.Tab.MoveTo(ctx, viewWidth*(0.4+0.2*fraction(salt, 3)), viewHeight*0.5); err != nil {
 				return 0, 0, err
 			}
 		}
-		dy := max(-700, min(700, cy-vh/2))
+
+		dy := max(-700, min(700, centerY-viewHeight/2))
 		if err := d.Tab.Wheel(ctx, dy); err != nil {
 			return 0, 0, err
 		}
@@ -115,6 +121,7 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 			return 0, 0, err
 		}
 	}
+
 	return 0, 0, fmt.Errorf("could not scroll it into view")
 }
 
@@ -123,32 +130,36 @@ func (d Driver) into(ctx context.Context, rectJS, salt string) (float64, float64
 // document no longer has it.
 func (d Driver) ClickRef(ctx context.Context, ref string) (bool, error) {
 	rect := js("refRect", ref)
-	var r []float64
-	if err := d.Tab.Eval(ctx, rect, &r); err != nil || len(r) < 6 {
+	var box []float64
+	if err := d.Tab.Eval(ctx, rect, &box); err != nil || len(box) < 6 {
 		return false, err
 	}
+
 	x, y, err := d.into(ctx, rect, ref+strconv.Itoa(rand.IntN(1<<30))) // a new spot on the element each call
 	if err != nil {
 		return false, err
 	}
+
 	return true, d.Tab.Click(ctx, x, y)
 }
 
 // land is a point inside the box a little off centre, as a hand would land; the same box and key land
 // on the same point.
-func land(x, y, w, h float64, key string) (float64, float64) {
-	px := x + w*(0.3+0.4*frac(key, 1))
-	if w > 400 {
-		px = x + 40 + 160*frac(key, 1)
+func land(x, y, width, height float64, key string) (float64, float64) {
+	pointX := x + width*(0.3+0.4*fraction(key, 1))
+	if width > 400 {
+		pointX = x + 40 + 160*fraction(key, 1)
 	}
-	return px, y + h*(0.35+0.3*frac(key, 2))
+
+	return pointX, y + height*(0.35+0.3*fraction(key, 2))
 }
 
-// frac is a stable pseudo-random fraction per key, so repeated runs land in the same spot.
-func frac(key string, salt int) float64 {
-	h := uint32(2166136261) + uint32(salt)
+// fraction is a stable pseudo-random fraction per key, so repeated runs land in the same spot.
+func fraction(key string, salt int) float64 {
+	hash := uint32(2166136261) + uint32(salt)
 	for i := 0; i < len(key); i++ {
-		h = (h ^ uint32(key[i])) * 16777619
+		hash = (hash ^ uint32(key[i])) * 16777619
 	}
-	return float64(h%1000) / 1000
+
+	return float64(hash%1000) / 1000
 }

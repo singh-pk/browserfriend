@@ -30,52 +30,55 @@ func TestServe(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"guard": "stop"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	inR, inW := io.Pipe()
-	outR, outW := io.Pipe()
+
+	inputReader, inputWriter := io.Pipe()
+	outputReader, outputWriter := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		done <- run([]string{"--home", home}, inR, outW, io.Discard)
-		outW.Close()
+		done <- run([]string{"--home", home}, inputReader, outputWriter, io.Discard)
+		outputWriter.Close()
 	}()
 
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), &mcp.IOTransport{Reader: outR, Writer: inW}, nil)
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), &mcp.IOTransport{Reader: outputReader, Writer: inputWriter}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools, err := cs.ListTools(t.Context(), nil)
+	tools, err := client.ListTools(t.Context(), nil)
 	if err != nil || len(tools.Tools) != 1 || tools.Tools[0].Name != "bf" {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
-	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{"code": "return bf.settings().guard"}})
-	if err != nil || res.IsError || mcpText(res) != "stop" {
-		t.Fatalf("program: %v %v %s", res, err, mcpText(res))
+	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{"code": "return bf.settings().guard"}})
+	if err != nil || result.IsError || mcpText(result) != "stop" {
+		t.Fatalf("program: %v %v %s", result, err, mcpText(result))
 	}
 
-	cs.Close()
+	client.Close()
 	if err := <-done; err != nil {
 		t.Errorf("run after the client left: %v", err)
 	}
 }
 
-func mcpText(res *mcp.CallToolResult) string {
-	var b strings.Builder
-	for _, c := range res.Content {
-		if tc, ok := c.(*mcp.TextContent); ok {
-			b.WriteString(tc.Text)
+func mcpText(result *mcp.CallToolResult) string {
+	var builder strings.Builder
+	for _, content := range result.Content {
+		if textContent, ok := content.(*mcp.TextContent); ok {
+			builder.WriteString(textContent.Text)
 		}
 	}
-	return b.String()
+
+	return builder.String()
 }
 
 // Without --home the settings come from ~/.browserfriend.
 func TestDefaultHome(t *testing.T) {
-	h := t.TempDir()
-	t.Setenv("HOME", h)
-	t.Setenv("USERPROFILE", h)
-	os.Mkdir(filepath.Join(h, ".browserfriend"), 0o700)
-	if err := os.WriteFile(filepath.Join(h, ".browserfriend", "settings.json"), []byte(`{"guard": "maybe"}`), 0o600); err != nil {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	os.Mkdir(filepath.Join(home, ".browserfriend"), 0o700)
+	if err := os.WriteFile(filepath.Join(home, ".browserfriend", "settings.json"), []byte(`{"guard": "maybe"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := run(nil, strings.NewReader(""), io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "guard") {
 		t.Errorf("run read no ~/.browserfriend/settings.json: %v", err)
 	}
