@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"net/url"
 
 	"github.com/chromedp/cdproto/cdp/jsonv2"
 	"github.com/chromedp/chromedp"
@@ -69,7 +70,7 @@ func (t *Tab) record(method string, params jsonv2.Value) {
 		request.Method, request.URL, request.Type, request.Status = event.Request.Method, event.Request.URL, event.Type, 0
 	case "Network.responseReceived":
 		request.Status = event.Response.Status
-		if request.Status >= 400 {
+		if request.Status >= 400 && !favicon(request.URL) {
 			t.failed++
 		}
 	case "Network.loadingFinished":
@@ -78,10 +79,16 @@ func (t *Tab) record(method string, params jsonv2.Value) {
 		request.Error = event.ErrorText
 		if event.Canceled {
 			request.Error = "canceled"
-		} else if request.Status < 400 { // an error status was counted already
+		} else if request.Status < 400 && !favicon(request.URL) { // an error status was counted already
 			t.failed++
 		}
 	}
+}
+
+// favicon reports the site icon a visible Chrome asks every site for: a site without one is not broken.
+func favicon(address string) bool {
+	parsed, err := url.Parse(address)
+	return err == nil && parsed.Path == "/favicon.ico"
 }
 
 // request is the kept request with the id, the latest first (t.mutex held); nil when none is kept.
@@ -104,7 +111,7 @@ func (t *Tab) Requests() []Request {
 }
 
 // Failed counts the tab's requests that failed since the last call: an error status (400 and above),
-// or no response, though not one the page canceled.
+// or no response, though not one the page canceled, nor a missing /favicon.ico.
 func (t *Tab) Failed() int {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()

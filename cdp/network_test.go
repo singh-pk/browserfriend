@@ -46,7 +46,8 @@ func TestNetworkOnlyWhenRecording(t *testing.T) {
 }
 
 // A request goes from sent to its response and size; a redirect is the same request at its new
-// address; an error status and a failure count as failed, a cancel does not.
+// address; an error status and a failure count as failed, a cancel does not, nor a site without a
+// favicon (which a visible Chrome asks every site for). Every one is listed.
 func TestRequestsRecorded(t *testing.T) {
 	t.Parallel()
 
@@ -74,14 +75,17 @@ func TestRequestsRecorded(t *testing.T) {
 	fake.event("S1", "Network.loadingFailed", map[string]any{"requestId": "3", "errorText": "net::ERR_NAME_NOT_RESOLVED"})
 	sent("4", "https://example.com/slow", "XHR")
 	fake.event("S1", "Network.loadingFailed", map[string]any{"requestId": "4", "errorText": "net::ERR_ABORTED", "canceled": true})
+	sent("5", "https://example.com/favicon.ico", "Other")
+	fake.event("S1", "Network.responseReceived", map[string]any{"requestId": "5", "response": map[string]any{"status": 404}})
 	fake.event("S1", "Network.loadingFinished", map[string]any{"requestId": "unknown"})
-	settled(t, func() bool { requests := tab.Requests(); return len(requests) == 4 && requests[3].Error != "" })
+	settled(t, func() bool { requests := tab.Requests(); return len(requests) == 5 && requests[4].Status == 404 })
 
 	want := []Request{
 		{ID: "1", Method: "GET", Status: 200, Type: "Document", Size: 1234, URL: "https://www.example.com/"},
 		{ID: "2", Method: "GET", Status: 500, Type: "Fetch", Size: 10, URL: "https://example.com/api"},
 		{ID: "3", Method: "GET", Type: "Script", Error: "net::ERR_NAME_NOT_RESOLVED", URL: "https://gone.example/x.js"},
 		{ID: "4", Method: "GET", Type: "XHR", Error: "canceled", URL: "https://example.com/slow"},
+		{ID: "5", Method: "GET", Status: 404, Type: "Other", URL: "https://example.com/favicon.ico"},
 	}
 	if got := tab.Requests(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("requests\n%v\nwant\n%v", got, want)
