@@ -12,7 +12,7 @@
     "\"like headless\" counts weak hints that normal desktop Chrome also shows; the verdict uses headless and stealth."
   ],
   "browser": "158.0.8127.108",
-  "browserfriend": "v0.1.1-18-ge723f72-dirty",
-  "when": "2026-12-08T14:50:28+05:30",
+  "browserfriend": "v0.1.1-19-g4b30836-dirty",
+  "when": "2026-12-08T14:58:54+05:30",
   "seconds": 16.1
 }

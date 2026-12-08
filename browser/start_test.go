@@ -16,14 +16,14 @@ func TestStart(t *testing.T) {
 
 	fake := newFakeBrowser(t)
 	config := fake.config(temporaryConfig(t))
-	recordSession(config, fake.webSocket, false)
+	recordSession(config, record{webSocket: fake.webSocket, console: true})
 
 	if err := Start(config, []string{"https://example.com/", "https://example.org/"}); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, person := readSession(config); !person {
-		t.Error("not recorded as the person's")
+	if session := readSession(config); !session.person || !session.console {
+		t.Errorf("recorded %+v: want the person's, still with its console log", session)
 	}
 
 	if err := Start(config, nil); err != nil {
@@ -64,7 +64,7 @@ func TestFinish(t *testing.T) {
 
 			fake := newFakeBrowser(t)
 			config := fake.config(temporaryConfig(t))
-			recordSession(config, fake.webSocket, test.person)
+			recordSession(config, record{webSocket: fake.webSocket, person: test.person})
 
 			if test.page != "" {
 				fake.set(func() { fake.pages = map[string]string{"P": test.page} })

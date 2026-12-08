@@ -37,6 +37,7 @@ type Settings struct {
 	Features struct {
 		Session bool `json:"session"` // park and finish: hand tabs to the person, end the session's work
 		Network bool `json:"network"` // requests and body: every tab records its network requests
+		Console bool `json:"console"` // console: the browser keeps a log of what pages print
 	} `json:"features"`
 }
 

@@ -96,7 +96,8 @@ type session struct {
 }
 
 // start starts a session, with the features named turned on, and a site: / is the shop, /next a
-// second page, /fetches a page that fetches /api (JSON) and shows /missing.png (not found).
+// second page, /fetches a page that fetches /api (JSON) and shows /missing.png (not found), /logs a
+// page that logs to its console and throws.
 func start(t *testing.T, features ...string) (*session, string) {
 	t.Helper()
 	browsertest.Require(t)
@@ -108,6 +109,9 @@ func start(t *testing.T, features ...string) (*session, string) {
 			return
 		case "/fetches":
 			fmt.Fprint(w, `<!doctype html><img src="/missing.png"><script>fetch("/api").then(r => r.json()).then(() => document.body.append("fetched"))</script>`)
+			return
+		case "/logs":
+			fmt.Fprint(w, `<!doctype html><p>Logged</p><script>console.log("hello", 42); console.warn("careful"); throw new Error("broken")</script>`)
 			return
 		case "/api":
 			fmt.Fprint(w, `{"items":[1,2,3]}`)

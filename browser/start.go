@@ -19,7 +19,13 @@ func Start(config Config, urls []string) error {
 		return err
 	}
 
-	if err := recordSession(config, webSocket, true); err != nil {
+	session := readSession(config)
+	if session.webSocket != webSocket { // not the launch recorded: nothing is known of how it started
+		session = record{webSocket: webSocket}
+	}
+
+	session.person = true
+	if err := recordSession(config, session); err != nil {
 		return err
 	}
 
@@ -62,7 +68,7 @@ var blank = map[string]bool{"about:blank": true, "chrome://newtab/": true, "chro
 func Finish(ctx context.Context, config Config, connection *cdp.Browser) (closed bool, err error) {
 	closing := cdp.CloseOpened(ctx, connection)
 
-	if _, person := readSession(config); person {
+	if readSession(config).person {
 		return false, nil
 	}
 

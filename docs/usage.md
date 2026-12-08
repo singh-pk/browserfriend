@@ -69,6 +69,7 @@ The agent then acts on a ref, for example `bf.type({ref: "e2", text: "…"})` or
 | `check()` | Report what pages can see of the browser (webdriver, headless signs, and more) |
 | `park({tab?})`, `finish()` | Hand a tab to you, such as to sign in, or close the session's tabs. Only with `features.session` ([settings](settings.md#features)). |
 | `requests({tab?})`, `body({id, tab?})` | The tab's network requests, and a response's body. Only with `features.network`. |
+| `console()` | What pages printed to their consoles, and their uncaught errors. Only with `features.console`. |
 
 `bf.help(name)` returns a function's full description. `bf.batch([[name, args], ...])` runs several reads at once.
 

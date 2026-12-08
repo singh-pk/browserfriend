@@ -127,7 +127,7 @@ func main() {
 
 	settings, _ := json.Marshal(map[string]any{
 		"guard": "off", "program": map[string]any{"time_ms": 180000, "result": 2_000_000},
-		"features": map[string]any{"session": true, "network": true}, // every feature on: what it adds must not show
+		"features": map[string]any{"session": true, "network": true, "console": true}, // every feature on: what it adds must not show
 	})
 
 	os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600)
@@ -175,26 +175,27 @@ func main() {
 	}
 }
 
-// run runs a bf program and returns its text.
+// run runs a bf program and returns its text: the result's first part. Notes for the agent (a page's
+// uncaught errors, say) come after it.
 func run(ctx context.Context, session *mcp.ClientSession, code string) (string, error) {
 	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{"code": code}})
 	if err != nil {
 		return "", err
 	}
 
-	var builder strings.Builder
+	text := ""
 
-	for _, content := range result.Content {
-		if text, ok := content.(*mcp.TextContent); ok {
-			builder.WriteString(text.Text)
+	if len(result.Content) > 0 {
+		if first, ok := result.Content[0].(*mcp.TextContent); ok {
+			text = first.Text
 		}
 	}
 
 	if result.IsError {
-		return "", fmt.Errorf("%s", builder.String())
+		return "", fmt.Errorf("%s", text)
 	}
 
-	return builder.String(), nil
+	return text, nil
 }
 
 func detect(ctx context.Context, session *mcp.ClientSession, site detector) Result {

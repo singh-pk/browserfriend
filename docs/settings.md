@@ -35,7 +35,7 @@ Durations are in milliseconds. A `[low, high]` range is drawn at random each tim
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
   "program": {"time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4},
-  "features": {"session": false, "network": false} // parts that are off unless asked for
+  "features": {"session": false, "network": false, "console": false} // parts that are off unless asked for
 }
 ```
 
@@ -97,3 +97,4 @@ Some parts are off unless you turn them on, so a session that doesn't need them 
 |---|---|---|
 | `session` | `park({tab?})` brings a tab to the front for you, such as to sign in or solve a captcha, and leaves it open when the session ends. `finish()` closes the session's tabs, and the browser when the session started it and nothing is left open for you. | Two lines in the description |
 | `network` | Every tab records its latest 500 requests. `requests({tab?})` lists them (method, status, type, size, error, URL); `body({id})` reads a response, with JSON parsed. When a request fails, the next result says so. | The DevTools `Network` domain in every tab, and up to 16 MB of responses per tab kept by Chrome |
+| `console` | `console()` lists what pages printed to their consoles since the last call, with uncaught errors. The next result says when a page threw. Objects print as `[object Object]`, as Chrome's log writes them. | Chrome keeps its log in the profile (`chrome_debug.log`, started afresh each launch). It takes effect when the browser next starts. |

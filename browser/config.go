@@ -29,6 +29,8 @@ type Config struct {
 	// next call find the session's own browser on a port its settings do not name, and close it as
 	// stale. It runs with the session's lock held (see below).
 	SavePort func(port int) error
+	// Console launches the browser keeping a log of what pages print to their consoles (see Console).
+	Console bool
 }
 
 // Ensure and Close of one session hold a lock on its profile folder in this process while they run, and
