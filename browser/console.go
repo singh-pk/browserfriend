@@ -19,7 +19,7 @@ type Message struct {
 var ErrNoConsole = errors.New("this browser was started without console capture: it starts with it the next time it opens")
 
 var (
-	logEntry     = regexp.MustCompile(`(?m)^\[\d+:\d+:`)                                     // where each entry of Chrome's log starts
+	logEntry     = regexp.MustCompile(`(?m)^\[\d+:\d+:`)                                                  // where each entry of Chrome's log starts
 	consoleEntry = regexp.MustCompile(`(?s)^\[[^\]]*:CONSOLE[^\]]*\] "(.*)", source: (.*) \((\d+)\)\s*$`) // a page's console line
 )
 
