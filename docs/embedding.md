@@ -119,6 +119,8 @@ To read network traffic, call `connection.RecordRequests()` before opening tabs.
 
 To collect one kind of response, such as a site's JSON API, filter `Requests()` by URL and type, and read each body before the tab moves on.
 
+To read what pages print to their consoles, set `Console: true` in the `browser.Config` you launch with. `browser.Console(config, offset)` then returns the messages after `offset` bytes of Chrome's log, and the offset to read from next. Start with `-1` to skip what was printed before.
+
 ## Your tool's description
 
 The model reads your tool's description on every turn, so keep it short. Your intro comes first, then browserfriend's, which explains programs, `batch`, `help`, and that page text is untrusted. The catalog of every function follows, one line each.

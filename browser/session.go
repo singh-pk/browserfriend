@@ -6,36 +6,41 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/singh-pk/browserfriend/internal/safefile"
 )
 
-// recordSession keeps the debugging address of a browser Ensure launched, in a private folder, and
-// whether the person asked for it (Start): then Finish leaves it open. The address ends in an id that
-// is new every launch, so ownedWebSocket can tell the session's browser from any other Chrome on the
-// port. (Chrome writes its own DevToolsActivePort file only when started with port 0, not with a fixed
-// port.)
-func recordSession(config Config, webSocket string, person bool) error {
+// record is what the session file says of the browser Ensure launched. Its debugging address ends in an
+// id that is new every launch, so ownedWebSocket can tell the session's browser from any other Chrome
+// on the port. (Chrome writes its own DevToolsActivePort file only when started with port 0, not with a
+// fixed port.)
+type record struct {
+	webSocket string
+	person    bool // the person asked for it (Start): Finish leaves it open
+	console   bool // started keeping a console log (Config.Console)
+}
+
+// recordSession keeps the record in a private folder: the address on the first line, then the marks.
+func recordSession(config Config, session record) error {
 	if err := safefile.MkdirAll(filepath.Dir(config.SessionFile), 0o700); err != nil {
 		return err
 	}
 
-	record := webSocket + "\n"
-	if person {
-		record += "person\n"
-	}
+	marks := map[bool]string{true: " person"}[session.person] + map[bool]string{true: " console"}[session.console]
 
-	return safefile.Write(config.SessionFile, []byte(record), 0o600)
+	return safefile.Write(config.SessionFile, []byte(session.webSocket+"\n"+strings.TrimSpace(marks)+"\n"), 0o600)
 }
 
-// readSession returns the recorded debugging address, and whether the person asked for the browser.
-func readSession(config Config) (webSocket string, person bool) {
+// readSession returns the record.
+func readSession(config Config) record {
 	contents, _ := os.ReadFile(config.SessionFile)
 	webSocket, rest, _ := strings.Cut(strings.TrimSpace(string(contents)), "\n")
+	marks := strings.Fields(rest)
 
-	return strings.TrimSpace(webSocket), strings.TrimSpace(rest) == "person"
+	return record{strings.TrimSpace(webSocket), slices.Contains(marks, "person"), slices.Contains(marks, "console")}
 }
 
 // Owned's errors: no browser answers on the session's port, or the one that answers is not the
@@ -65,7 +70,7 @@ func Owned(config Config) (string, error) {
 // profile: its debugging id matches the one recorded at launch, or its process is the one holding the
 // profile.
 func ownedWebSocket(config Config, webSocket string) bool {
-	if recorded, _ := readSession(config); recorded == webSocket {
+	if readSession(config).webSocket == webSocket {
 		return true
 	}
 

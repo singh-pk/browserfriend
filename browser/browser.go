@@ -182,7 +182,7 @@ func launchFor(config Config) (webSocket string, again bool, err error) {
 		return "", true, nil
 	}
 
-	if err := recordSession(config, webSocket, false); err != nil {
+	if err := recordSession(config, record{webSocket: webSocket, console: config.Console}); err != nil {
 		closeBrowser(webSocket) // a browser the session cannot recognise would be closed as stale next time
 		return "", false, errors.New("Could not record the browser session: " + err.Error())
 	}
@@ -208,8 +208,12 @@ func control(ctx context.Context, webSocket string) (*cdp.Browser, error) {
 // automated test software" bar and navigator.webdriver false. It hides nothing either: no fingerprint
 // changes and no patched browser. browser_test.go keeps it that way. It opens no window of its own
 // (--no-startup-window): tabs and windows are opened without taking the person's focus.
+//
+// With Config.Console it also keeps Chrome's own log in the profile (--enable-logging), where Chrome
+// writes what pages print to their consoles and their uncaught errors. Pages can't see that log, unlike
+// the DevTools Runtime domain that tools read the console with.
 func LaunchArgs(config Config) []string {
-	return []string{
+	args := []string{
 		fmt.Sprintf("--remote-debugging-port=%d", config.Port),
 		"--remote-debugging-address=127.0.0.1",
 		"--user-data-dir=" + config.ProfileDir,
@@ -222,4 +226,10 @@ func LaunchArgs(config Config) []string {
 		"--disable-renderer-backgrounding",
 		"--disable-background-timer-throttling",
 	}
+
+	if config.Console {
+		args = append(args, "--enable-logging")
+	}
+
+	return args
 }

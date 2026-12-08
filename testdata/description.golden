@@ -5,6 +5,7 @@ body({id, tab?}) — a response's body
 check() — what pages can see of the browser
 click({ref, tab?}) — click a control
 close({tab}) — close a tab
+console() — what pages printed to the console
 finish() — close the session's tabs
 open({url, tab?}) — load a URL
 park({tab?}) — hand a tab to the person
@@ -122,3 +123,6 @@ The response body of a request from requests(), while Chrome keeps it: JSON come
 Parameters:
 - id: A request's id from requests().
 - tab: The tab (t1...); the last one used when left out.
+
+bf.console()
+What pages in the browser printed to their consoles since the last call (the session's start, the first time), latest 200: [{text, source}]. Uncaught errors start with "Uncaught". Objects print as [object Object].

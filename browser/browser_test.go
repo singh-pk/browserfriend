@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +38,11 @@ func TestLaunchArgsHaveNoAutomationFlags(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in %v", want, args)
 		}
+	}
+
+	// Chrome's own log only with Config.Console.
+	if slices.Contains(args, "--enable-logging") || !slices.Contains(LaunchArgs(Config{Console: true}), "--enable-logging") {
+		t.Error("--enable-logging not tied to Config.Console")
 	}
 }
 
@@ -137,7 +143,7 @@ func TestEnsureWithoutLaunching(t *testing.T) {
 		t.Errorf("port moved although nothing could be launched: %v", saved)
 	}
 
-	recordSession(config, fake.webSocket, false)
+	recordSession(config, record{webSocket: fake.webSocket})
 
 	if webSocket, err := Ensure(config); err != nil || webSocket != fake.webSocket {
 		t.Errorf("Ensure: %q %v", webSocket, err)
@@ -171,8 +177,8 @@ func TestEnsureLaunches(t *testing.T) {
 		t.Fatalf("ensure: %q %v", webSocket, err)
 	}
 
-	if webSocket, person := readSession(config); webSocket != fake.webSocket || person || len(fake.paramsOf("Target.createTarget")) != 0 {
-		t.Errorf("recorded %q", webSocket)
+	if session := readSession(config); session != (record{webSocket: fake.webSocket}) || len(fake.paramsOf("Target.createTarget")) != 0 {
+		t.Errorf("recorded %+v", session)
 	}
 
 	for _, folder := range []string{config.ProfileDir, filepath.Dir(config.SessionFile)} {
@@ -205,7 +211,7 @@ func TestEnsureRefusesBrowserOffItsPort(t *testing.T) {
 		t.Error("the browser that came up elsewhere was left running")
 	}
 
-	if webSocket, _ := readSession(config); webSocket != "" {
+	if webSocket := readSession(config).webSocket; webSocket != "" {
 		t.Errorf("recorded %q", webSocket)
 	}
 
