@@ -113,7 +113,7 @@ func (s *Server) query(ctx context.Context, arguments args) (any, error) {
 
 	result, err := page.Query(ctx, tab, arguments.Script)
 	if err != nil {
-		return nil, mcptool.Shown(err.Error())
+		return nil, err
 	}
 
 	return s.screen(id, result)

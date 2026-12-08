@@ -7,6 +7,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -198,9 +199,9 @@ func (s *Server) tab(ctx context.Context, id string) (*cdp.Tab, string, error) {
 
 	if target == "" {
 		if id == "" {
-			return nil, "", mcptool.Shown("no tab is open: open a page first")
+			return nil, "", errors.New("no tab is open: open a page first")
 		}
-		return nil, "", mcptool.Shown("there is no tab " + id + ": tabs() lists the open ones")
+		return nil, "", errors.New("there is no tab " + id + ": tabs() lists the open ones")
 	}
 	if tab == nil {
 		if tab, err = connection.Tab(ctx, target); err != nil {

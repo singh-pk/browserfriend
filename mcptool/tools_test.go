@@ -27,7 +27,7 @@ func TestOneTool(t *testing.T) {
 	want := "Run a program.\nFunctions:\n" +
 		"fails({how?: said|plain|panic}) — fails\n" +
 		"note({text, times?: int}) — repeat a note\n" +
-		"page_click({ref, opts?: {...}}) — click an element\n" +
+		"page_click({ref, double?: bool}) — click an element\n" +
 		"status() — how things are"
 
 	if description := result.Tools[0].Description; description != want {
@@ -40,7 +40,7 @@ func TestProgramCombines(t *testing.T) {
 	t.Parallel()
 	fixture := newFixture(t)
 	out, isErr := fixture.program(t, `const s = ex.status(); return {ok: s.ok, twice: ex.note({text: "ab", times: 2}), once: ex.note({text: "c"}), b: ex.batch([["note", {text: "x"}], ["nope", {}]])}`)
-	if isErr || !strings.Contains(out, `"twice":"abab"`) || !strings.Contains(out, `"once":"c"`) || !strings.Contains(out, `{"ok":"x"}`) || !strings.Contains(out, "close names") {
+	if isErr || !strings.Contains(out, `"twice":"abab"`) || !strings.Contains(out, `"once":"c"`) || !strings.Contains(out, `{"ok":"x"}`) || !strings.Contains(out, "the functions are") {
 		t.Fatalf("%s %v", out, isErr)
 	}
 }
@@ -64,7 +64,7 @@ func TestRunProgram(t *testing.T) {
 	for code, want := range map[string]string{
 		"  ":                  "code is empty: send a function body such as return ex.status()",
 		"return x":            "ReferenceError: x is not defined (line 1)",
-		"return ex.fails({})": "Error: plain (line 1)",
+		"return ex.fails({})": "plain (line 1)",
 	} {
 		if out, isErr := fixture.program(t, code); !isErr || out != want {
 			t.Errorf("%q: %q, %v; want the error %q", code, out, isErr, want)
@@ -80,8 +80,8 @@ func TestRunProgramRecovers(t *testing.T) {
 		Worker: codemode.Worker{Start: func() *exec.Cmd { return nil }},
 	})
 
-	if result := tool.RunProgram(t.Context(), "return 1"); !result.IsError || !strings.HasPrefix(Text(result), "Error: ") {
-		t.Errorf("RunProgram = %s", Text(result))
+	if result := tool.RunProgram(t.Context(), "return 1"); !result.IsError || !strings.HasPrefix(text(result), "internal error: ") {
+		t.Errorf("RunProgram = %s", text(result))
 	}
 }
 

@@ -18,15 +18,15 @@ func TestFailures(t *testing.T) {
 	t.Parallel()
 	fixture := newFixture(t)
 
-	for how, want := range map[string]string{"said": "said plainly", "plain": "Error: plain", "panic": "Error: boom"} {
+	for how, want := range map[string]string{"said": "said plainly", "plain": "plain", "panic": "internal error: boom"} {
 		out, isErr := fixture.program(t, `return ex.fails({how: "`+how+`"})`)
-		if !isErr || !strings.Contains(out, want) || how == "said" && strings.Contains(out, "Error: ") {
+		if !isErr || !strings.Contains(out, want) {
 			t.Errorf("%s: %s", how, out)
 		}
 
 		direct := fixture.tool.call(t.Context(), "fails", json.RawMessage(`{"how":"`+how+`"}`))
-		if !direct.IsError || Text(direct) != want {
-			t.Errorf("%s called directly: %s", how, Text(direct))
+		if !direct.IsError || text(direct) != want {
+			t.Errorf("%s called directly: %s", how, text(direct))
 		}
 	}
 
@@ -39,12 +39,12 @@ func TestFailures(t *testing.T) {
 func TestUndecodableArguments(t *testing.T) {
 	t.Parallel()
 	fixture := newFixture(t)
-	if result := fixture.tool.functions["note"].run(t.Context(), json.RawMessage(`{"text": 3}`)); !result.IsError || !strings.HasPrefix(Text(result), "arguments for note: ") {
-		t.Errorf("undecodable: %s", Text(result))
+	if result := fixture.tool.functions["note"].run(t.Context(), json.RawMessage(`{"text": 3}`)); !result.IsError || !strings.HasPrefix(text(result), "arguments for note: ") {
+		t.Errorf("undecodable: %s", text(result))
 	}
 
-	if result := fixture.tool.functions["note"].run(t.Context(), nil); result.IsError || Text(result) != "" {
-		t.Errorf("no arguments: %s", Text(result))
+	if result := fixture.tool.functions["note"].run(t.Context(), nil); result.IsError || text(result) != "" {
+		t.Errorf("no arguments: %s", text(result))
 	}
 }
 
@@ -92,7 +92,7 @@ func TestMisuse(t *testing.T) {
 	Add(tool, Func{Name: "a_1", Schema: Object{"type": "object"}}, none)
 	panics(t, "Add twice", func() { Add(tool, Func{Name: "a_1", Schema: Object{"type": "object"}}, none) })
 
-	if result := tool.withEvents(tool.call(t.Context(), "a_1", nil)); result.IsError || len(result.Content) != 1 || Text(result) != "null" {
+	if result := tool.withEvents(tool.call(t.Context(), "a_1", nil)); result.IsError || len(result.Content) != 1 || text(result) != "null" {
 		t.Errorf("no events, nil result: %+v", result.Content)
 	}
 }
@@ -120,7 +120,7 @@ func TestText(t *testing.T) {
 		{ok("hi"), "hi"},
 		{ok(map[string]int{"a": 1}), `{"a":1}`},
 	} {
-		if got := Text(test.result); got != test.want {
+		if got := text(test.result); got != test.want {
 			t.Errorf("Text = %q, want %q", got, test.want)
 		}
 	}

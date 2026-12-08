@@ -30,7 +30,7 @@ func TestArgumentsChecked(t *testing.T) {
 		t.Errorf("refusal without the help: %s", out)
 	}
 
-	if out, isErr := fixture.program(t, `return ex.page_click()`); !isErr || !strings.Contains(out, `ex.page_click({ref, opts?: {double?: bool}})`) || !strings.Contains(out, "- opts.double: Twice.") {
+	if out, isErr := fixture.program(t, `return ex.page_click()`); !isErr || !strings.Contains(out, `ex.page_click({ref, double?: bool})`) || !strings.Contains(out, "- double: Twice.") {
 		t.Errorf("click without arguments: %s", out)
 	}
 

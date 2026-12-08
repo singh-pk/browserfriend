@@ -35,7 +35,8 @@ func (t *Tool) describe() string {
 	var builder strings.Builder
 	builder.WriteString(t.config.Intro)
 	for _, name := range t.names() {
-		builder.WriteString(line(t.functions[name]) + "\n")
+		function := t.functions[name]
+		builder.WriteString(function.Name + "(" + signature(function.Schema, false) + ") — " + function.Summary + "\n")
 	}
 
 	return strings.TrimSpace(builder.String())
@@ -57,9 +58,9 @@ func (t *Tool) env() codemode.Env {
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			result := t.call(ctx, name, args)
 			if result.IsError {
-				return "", errors.New(Text(result))
+				return "", errors.New(text(result))
 			}
-			return Text(result), nil
+			return text(result), nil
 		},
 	}
 }
@@ -68,7 +69,7 @@ func (t *Tool) env() codemode.Env {
 func (t *Tool) RunProgram(ctx context.Context, code string) (result *mcp.CallToolResult) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			result = fail(fmt.Sprintf("Error: %v", recovered))
+			result = fail(fmt.Sprintf("internal error: %v", recovered))
 		}
 	}()
 

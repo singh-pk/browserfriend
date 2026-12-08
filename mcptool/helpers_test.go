@@ -77,19 +77,17 @@ func newFixture(t *testing.T) *fixture {
 		) (any, error) {
 			switch in.How {
 			case "said":
-				return nil, Shown("said plainly")
+				return nil, errors.New("said plainly")
 			case "panic":
 				panic("boom")
 			}
 			return nil, errors.New("plain")
 		})
 	Add(fixture.tool, Func{Name: "page_click", Summary: "click an element", Description: "Clicks.", Schema: Object{"type": "object", "required": []string{"ref"}, "properties": Object{
-		"ref": Object{"type": "string"}, "opts": Object{"type": "object", "properties": Object{"double": Object{"type": "boolean", "description": "Twice."}}},
+		"ref": Object{"type": "string"}, "double": Object{"type": "boolean", "description": "Twice."},
 	}}}, func(_ context.Context, in struct {
-		Ref  string `json:"ref"`
-		Opts struct {
-			Double bool `json:"double"`
-		} `json:"opts"`
+		Ref    string `json:"ref"`
+		Double bool   `json:"double"`
 	},
 	) (any, error) {
 		return "clicked " + in.Ref, nil

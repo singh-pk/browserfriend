@@ -136,7 +136,7 @@ func (s *Server) settings(_ context.Context, change json.RawMessage) (any, error
 	if len(change) > 0 && string(change) != "null" && string(change) != "{}" {
 		changed, err := s.sessionSettings.patch(change)
 		if err != nil {
-			return nil, mcptool.Shown(err.Error())
+			return nil, err
 		}
 
 		s.sessionSettings = changed

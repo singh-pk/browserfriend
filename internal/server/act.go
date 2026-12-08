@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -88,7 +89,7 @@ func (s *Server) open(ctx context.Context, arguments args) (any, error) {
 		address = "https://" + address
 	}
 	if parsed, err := url.Parse(address); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, mcptool.Shown("open takes an http or https address")
+		return nil, errors.New("open takes an http or https address")
 	}
 
 	var tab *cdp.Tab
@@ -141,7 +142,7 @@ func (s *Server) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, e
 
 	ok, err := page.Driver{Tab: tab}.ClickRef(ctx, ref)
 	if err == nil && !ok {
-		err = mcptool.Shown(ref + " is not on the page now: take a new snapshot")
+		err = errors.New(ref + " is not on the page now: take a new snapshot")
 	}
 
 	return tab, id, err
@@ -207,13 +208,13 @@ const lowered = options.map(o => o.toLowerCase()); let length = 1;
 while (length < lowered[i].length && lowered.some((o, j) => j !== i && o.startsWith(lowered[i].slice(0, length)))) length++;
 element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 	if err == nil && string(raw) == "null" {
-		err = mcptool.Shown(arguments.Ref + " is not a dropdown on the page now: take a new snapshot (for a custom dropdown, click it, then click the option)")
+		err = errors.New(arguments.Ref + " is not a dropdown on the page now: take a new snapshot (for a custom dropdown, click it, then click the option)")
 	}
 	if err == nil {
 		err = json.Unmarshal(raw, &pick)
 	}
 	if err == nil && pick.Text == "" {
-		err = mcptool.Shown(fmt.Sprintf("no option %q; the options are %q", arguments.Option, pick.Options))
+		err = fmt.Errorf("no option %q; the options are %q", arguments.Option, pick.Options)
 	}
 	if err != nil {
 		return nil, err
@@ -225,7 +226,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 
 	got, err := page.Query(ctx, tab, `return pageTools.element(`+cdp.QuoteJS(arguments.Ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
 	if err == nil && string(got) != strconv.Quote(pick.Text) {
-		err = mcptool.Shown(fmt.Sprintf("typing %q did not pick %q (the dropdown shows %s)", pick.Type, pick.Text, got))
+		err = fmt.Errorf("typing %q did not pick %q (the dropdown shows %s)", pick.Type, pick.Text, got)
 	}
 	if err != nil {
 		return nil, err
@@ -275,7 +276,7 @@ func (s *Server) back(ctx context.Context, arguments args) (any, error) {
 	}
 
 	if err := tab.Back(ctx); err != nil {
-		return nil, mcptool.Shown(err.Error())
+		return nil, err
 	}
 
 	return s.status(ctx, tab, id)
@@ -298,7 +299,7 @@ func (s *Server) wait(ctx context.Context, arguments args) (any, error) {
 	defer cancel()
 	ok, err := tab.WaitFor(waitCtx, "document.body && document.body.innerText.includes("+cdp.QuoteJS(arguments.Text)+")", nil)
 	if err == nil && !ok {
-		err = mcptool.Shown(fmt.Sprintf("%q did not appear within 30 s", arguments.Text))
+		err = fmt.Errorf("%q did not appear within 30 s", arguments.Text)
 	}
 	if err != nil {
 		return nil, err
