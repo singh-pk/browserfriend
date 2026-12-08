@@ -194,7 +194,7 @@ func TestShowNeverTakesFocus(t *testing.T) {
 		_, tab := newTab(t, fake)
 
 		err := tab.show(testContext(t))
-		if errors.Is(err, errHidden) != test.hidden || (err != nil && !test.hidden) != test.fails {
+		if errors.Is(err, ErrHidden) != test.hidden || (err != nil && !test.hidden) != test.fails {
 			t.Errorf("%s/%s: show %v, want hidden %v, failed %v", test.state, test.visibility, err, test.hidden, test.fails)
 		}
 

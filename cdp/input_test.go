@@ -318,7 +318,7 @@ func TestInputStopsWhenContextEnds(t *testing.T) {
 }
 
 // Chrome holds input for a tab it treats as hidden. A minimised window is restored in place and the
-// event sent once more; a tab behind another tab of its window is reported (errHidden) rather than
+// event sent once more; a tab behind another tab of its window is reported (ErrHidden) rather than
 // brought forward, as is one that still takes nothing after the restore (errInputStuck).
 func TestInputToATabThatTakesNone(t *testing.T) {
 	t.Parallel()
@@ -331,7 +331,7 @@ func TestInputToATabThatTakesNone(t *testing.T) {
 	}{
 		{"minimised, then restored", "minimized", "visible", true, nil, 2},
 		{"minimised and stuck", "minimized", "visible", false, errInputStuck, 2},
-		{"hidden behind another tab", "normal", "hidden", false, errHidden, 1},
+		{"hidden behind another tab", "normal", "hidden", false, ErrHidden, 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

@@ -69,7 +69,14 @@ func TestCheck(t *testing.T) {
 		`{"timing": {"typing": {"interval_ms": [2, 1]}}}`:    "typing.interval_ms must be",
 		`{"timing": {"typing": {"hold_bounds_ms": [2, 1]}}}`: "typing.hold_bounds_ms must be",
 		`{"timing": {"typing": {"wpm": [90, 40]}}}`:          "typing.wpm must be",
-		`{"timing": {"typing": {"wpm": [0, 40]}}}`:           "typing.wpm must be above 0",
+		`{"timing": {"typing": {"wpm": [0, 0]}}}`:            "typing.wpm must be above 0",
+		`{"timing": {"typing": {"wpm": [0, 40]}}}`:           "typing.wpm starts at 0, which always gives 0",
+		`{"site_gap_ms": [0, 5000]}`:                         "site_gap_ms starts at 0, which always gives 0",
+		`{"timing": {"input_ack_ms": 0}}`:                    "timing.input_ack_ms must be above 0",
+		`{"browser": {"kind": "netscape"}}`:                  "browser.kind is one of chrome, edge, brave, chromium",
+		`{"site_gap": [2000, 6000]}`:                         `settings: json: unknown field "site_gap"`,
+		`{"timing": {"pase": 0.5}}`:                          `unknown field "pase"`,
+		`{"guard": "cut"} {"guard": "off"}`:                  "settings: more than one JSON value",
 		`{"timing": {"pace": -0.1}}`:                         "timing.pace must be 0 or more",
 		`{"guard": "maybe"}`:                                 `guard is "cut", "stop" or "off"`,
 		`{"browser": {"port": 0}}`:                           "browser.port must be 1 to 65535",
@@ -79,7 +86,7 @@ func TestCheck(t *testing.T) {
 		`{"program": {"result": -1}}`:                        "program limits must be above 0",
 		`{"program": {"parallel": 0}}`:                       "program limits must be above 0",
 		`{"guard": 1}`:                                       "settings: json: cannot unmarshal",
-		`{"guard": `:                                         "settings: unexpected end of JSON input",
+		`{"guard": `:                                         "settings: unexpected EOF",
 	}
 	for change, want := range bad {
 		if _, err := defaults().patch([]byte(change)); err == nil || !strings.HasPrefix(err.Error(), "settings: ") || !strings.Contains(err.Error(), want) {
@@ -185,7 +192,14 @@ func TestSettingsFunction(t *testing.T) {
 		t.Errorf("features changed for the session: %v", err)
 	}
 
-	if server.sessionSettings.Guard != "off" || server.sessionSettings.Timing.Pace != defaults().Timing.Pace || server.sessionSettings.Features.Session {
+	for _, change := range []string{`{"program": {"calls": 5}}`, `{"browser": {"kind": "edge"}}`} {
+		if _, err := server.settings(ctx, json.RawMessage(change)); err == nil || !strings.Contains(err.Error(), "set them in settings.json") {
+			t.Errorf("%s changed for the session: %v", change, err)
+		}
+	}
+
+	if server.sessionSettings.Guard != "off" || server.sessionSettings.Timing.Pace != defaults().Timing.Pace || server.sessionSettings.Features.Session ||
+		server.sessionSettings.Program.Calls != defaults().Program.Calls || server.sessionSettings.Browser.Kind != "chrome" {
 		t.Errorf("a refused change changed the settings: %+v", server.sessionSettings)
 	}
 }
@@ -202,4 +216,15 @@ func TestSettingsInChrome(t *testing.T) {
 	has(t, "guard stop", session.code(`return bf.snapshot({full: true})`, true), "stopped")
 	session.function("settings", map[string]any{"guard": "cut"}, false)
 	has(t, "guard cut", session.code(`return bf.snapshot({full: true})`, false), "removed text aimed at AI agents")
+
+	// The title is page text too: cut, or stopped, wherever it comes back.
+	told := session.function("open", map[string]any{"url": site + "/told"}, false)
+	has(t, "title cut", told, "removed: possible prompt injection", "removed text aimed at AI agents")
+
+	if strings.Contains(told, "system prompt") {
+		t.Errorf("an injected title reached the agent:\n%s", told)
+	}
+
+	session.function("settings", map[string]any{"guard": "stop"}, false)
+	has(t, "title stopped", session.function("wait", map[string]any{}, true), "stopped")
 }
