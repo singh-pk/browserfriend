@@ -44,7 +44,7 @@ if (!readFileSync(join(ROOT, "plugin/assets/icon.png")).equals(readFileSync(join
 
 const shapes = svg => svg.match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1].trim();
 const logo = shapes(readFileSync(join(ROOT, "assets/brand/logo.svg"), "utf8"));
-const header = shapes(readFileSync("src/components/Logo.astro", "utf8")).replaceAll("var(--accent)", "#2338b8").replaceAll("var(--accent-edge)", "#16217a").replaceAll("var(--edge)", "#0d1230");
+const header = shapes(readFileSync("src/components/Logo.astro", "utf8")).replaceAll("var(--accent)", "#2338b8").replaceAll("var(--accent-edge)", "#0b1252").replaceAll("var(--edge)", "#0d1230");
 if (logo !== header) fail("Logo.astro", "doesn't draw assets/brand/logo.svg");
 
 /* ---------- A static server, as Cloudflare Pages serves _site/ ---------- */

@@ -11,7 +11,7 @@ The site shares its approach with its siblings, Interview Magnet and Snowfence: 
 | `--bg`, `--surface`, `--well` | `#fffcf7`, `#ffffff`, `#f7f4ed` | Cream paper, white cards, insets |
 | `--accent` | `#2338b8` (ultramarine) | The agent acting: the main button, ticks, bars, Pip's scarf |
 | `--accent-2` | `#1c2d94` | Ultramarine text: links, browserfriend's own column |
-| `--accent-edge` | `#16217a` | The edge and pressed shadow of an ultramarine button or tile, so it reads as one colour |
+| `--accent-edge` | `#0b1252` | The edge and pressed shadow of an ultramarine button or tile, so it reads as one colour |
 | `--you` | `#c2416b` (berry) | Only where the person is needed: "your turn", important callouts |
 | `--scene` | `#e5e8f7` | The faded ultramarine behind drawings |
 | `--line`, `--line2` | ink at 10% and 17% | Dividers inside a card; the edge of a card or control |
