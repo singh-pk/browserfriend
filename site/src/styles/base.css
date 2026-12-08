@@ -112,14 +112,12 @@ footer { margin-top: clamp(72px, 9vw, 112px); background: var(--well); border-to
 .foot .small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 0.8125rem; }
 @media (max-width: 47.5em) { .foot { grid-template-columns: 1fr; } }
 
-/* Code blocks: Shiki colours them at build; site.js adds a copy button. */
+/* Code blocks: Shiki colours them at build; site.js adds a copy button, always shown. */
 pre { position: relative; margin: 0; padding: 16px 18px; border-radius: var(--r-box); background: var(--surface) !important; box-shadow: inset 0 0 0 1px var(--line2); font-size: 0.8438rem; line-height: 1.7; overflow-x: auto; tab-size: 2; }
 pre code { font-size: inherit; }
-.copy { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font: 500 0.75rem var(--text); color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); opacity: 0; transform: translateY(-2px); transition: opacity var(--t2), transform var(--t2) var(--ease), color var(--t2), box-shadow var(--t2); }
-.copy:hover { color: var(--ink); }
-pre:hover .copy, .copy:focus-visible, .copy.done { opacity: 1; transform: none; }
+.copy { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font: 500 0.75rem var(--text); color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); transition: color var(--t2), box-shadow var(--t2); }
+.copy:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink3); }
 .copy.done { color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent); }
-@media (hover: none) { .copy { opacity: 1; transform: none; } }
 
 /* Search: a dialog over the page, filled from the Pagefind index on first open. */
 .search { width: min(620px, calc(100vw - 24px)); max-height: min(70vh, 540px); margin: 12vh auto auto; padding: 0; border: 0; border-radius: var(--r-card); background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line2), 0 30px 80px -24px rgba(var(--tint), .4); overflow: hidden; }
