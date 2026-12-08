@@ -12,14 +12,16 @@ import (
 // keptMessages is how many of the latest console messages console() returns.
 const keptMessages = 200
 
-// addConsole adds the function that reads what pages print to their consoles (features.console).
-func (s *Session) addConsole(tool *mcptool.Tool) {
-	mcptool.Add(tool, mcptool.Func{
-		Name: "console", Summary: "what pages printed to the console",
-		Description: "What pages in the browser printed to their consoles since the last call (the session's start, the first time), " +
-			"latest 200: [{text, source}]. Uncaught errors start with \"Uncaught\". Objects print as [object Object].",
-		Schema: none,
-	}, s.console)
+// consoleFunctions hold the function that reads what pages print to their consoles (features.console).
+func (s *Session) consoleFunctions() []Function {
+	return []Function{
+		function(false, mcptool.Func{
+			Name: "console", Summary: "what pages printed to the console",
+			Description: "What pages in the browser printed to their consoles since the last call (the session's start, the first time), " +
+				"latest 200: [{text, source}]. Uncaught errors start with \"Uncaught\". Objects print as [object Object].",
+			Schema: none,
+		}, s.console),
+	}
 }
 
 func (s *Session) console(context.Context, struct{}) (any, error) {

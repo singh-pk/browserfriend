@@ -16,71 +16,74 @@ import (
 	"github.com/singh-pk/browserfriend/page"
 )
 
-// addActs adds the functions that act on a page as a person would, each returning where the tab is
+// actFunctions are the functions that act on a page as a person would, each returning where the tab is
 // after.
-func (s *Session) addActs(tool *mcptool.Tool) {
-	mcptool.Add(tool, mcptool.Func{
-		Name: "open", Summary: "load a URL",
-		Description: "Loads url in tab, or in a new tab (its own window) when tab is left out. Returns {tab, url, title}.",
-		Schema:      objectSchema([]string{"url"}, mcptool.Object{"url": stringSchema("http(s) address; https:// is added when it has no scheme.")}),
-	}, s.open)
-
-	mcptool.Add(tool, mcptool.Func{
-		Name: "click", Summary: "click a control",
-		Description: "Clicks the control like a person: scrolls it into view, clear of overlays. Returns {tab, url, title}.",
-		Schema:      objectSchema([]string{"ref"}, mcptool.Object{"ref": refArg}),
-	}, s.click)
-
-	mcptool.Add(tool, mcptool.Func{
-		Name: "type", Summary: "type into a field",
-		Description: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title}.",
-		Schema: objectSchema([]string{"ref", "text"}, mcptool.Object{
-			"ref": refArg, "text": stringSchema("What to type; a newline is Shift+Enter."),
-			"clear":  mcptool.Object{"type": "boolean", "description": "Empty the field first."},
-			"submit": mcptool.Object{"type": "boolean", "description": "Press Enter after."},
-		}),
-	}, s.typeText)
-
-	mcptool.Add(tool, mcptool.Func{
-		Name: "select", Summary: "pick an option in a dropdown",
-		Description: "Picks the option of a dropdown (a select) by its text, typing it as a person would on the focused dropdown. Returns {tab, url, title}.",
-		Schema:      objectSchema([]string{"ref", "option"}, mcptool.Object{"ref": refArg, "option": stringSchema("The option's text, or its start.")}),
-	}, s.selectOption)
-
+func (s *Session) actFunctions() []Function {
 	keys := []string{"Enter", "Tab", "Backspace", "Escape", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"}
-	mcptool.Add(tool, mcptool.Func{
-		Name: "press", Summary: "press a key",
-		Description: "Presses a named key in the focused element. Returns {tab, url, title}.",
-		Schema:      objectSchema([]string{"key"}, mcptool.Object{"key": mcptool.Object{"type": "string", "enum": keys}}),
-	}, s.press)
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "scroll", Summary: "scroll the page",
-		Description: "Scrolls with the mouse wheel by dy pixels (negative is up). Returns {tab, url, title}.",
-		Schema:      objectSchema(nil, mcptool.Object{"dy": mcptool.Object{"type": "number", "default": 600, "description": "Pixels; 600 when left out."}}),
-	}, s.scroll)
+	return []Function{
+		function(true, mcptool.Func{
+			Name: "open", Summary: "load a URL",
+			Description: "Loads url in tab, or in a new tab (its own window) when tab is left out. Returns {tab, url, title}.",
+			Schema:      objectSchema([]string{"url"}, mcptool.Object{"url": stringSchema("http(s) address; https:// is added when it has no scheme.")}),
+		}, s.open),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "back", Summary: "go back a page",
-		Description: "Goes back one page, as the back button does. Returns {tab, url, title}.", Schema: objectSchema(nil, mcptool.Object{}),
-	}, s.back)
+		function(true, mcptool.Func{
+			Name: "click", Summary: "click a control",
+			Description: "Clicks the control like a person: scrolls it into view, clear of overlays. Returns {tab, url, title}.",
+			Schema:      objectSchema([]string{"ref"}, mcptool.Object{"ref": refArg}),
+		}, s.click),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "wait", Summary: "wait for text or time",
-		Description: "Waits until the page shows text (up to 30 s), or for ms milliseconds. Returns {tab, url, title}.",
-		Schema:      objectSchema(nil, mcptool.Object{"text": stringSchema("Text to wait for."), "ms": mcptool.Object{"type": "integer", "minimum": 0, "maximum": 30000}}),
-	}, s.wait)
+		function(true, mcptool.Func{
+			Name: "type", Summary: "type into a field",
+			Description: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title}.",
+			Schema: objectSchema([]string{"ref", "text"}, mcptool.Object{
+				"ref": refArg, "text": stringSchema("What to type; a newline is Shift+Enter."),
+				"clear":  mcptool.Object{"type": "boolean", "description": "Empty the field first."},
+				"submit": mcptool.Object{"type": "boolean", "description": "Press Enter after."},
+			}),
+		}, s.typeText),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "upload", Summary: "put files on a file input",
-		Description: "Puts local files on the file input, as choosing them in the file picker does. Returns {tab, url, title}.",
-		Schema:      objectSchema([]string{"ref", "files"}, mcptool.Object{"ref": refArg, "files": mcptool.Object{"type": "array", "items": mcptool.Object{"type": "string"}, "description": "Absolute paths."}}),
-	}, s.upload)
+		function(true, mcptool.Func{
+			Name: "select", Summary: "pick an option in a dropdown",
+			Description: "Picks the option of a dropdown (a select) by its text, typing it as a person would on the focused dropdown. Returns {tab, url, title}.",
+			Schema:      objectSchema([]string{"ref", "option"}, mcptool.Object{"ref": refArg, "option": stringSchema("The option's text, or its start.")}),
+		}, s.selectOption),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "close", Summary: "close a tab",
-		Description: "Closes the tab.", Schema: objectSchema([]string{"tab"}, mcptool.Object{"tab": stringSchema("The tab to close (t1...).")}),
-	}, s.close)
+		function(true, mcptool.Func{
+			Name: "press", Summary: "press a key",
+			Description: "Presses a named key in the focused element. Returns {tab, url, title}.",
+			Schema:      objectSchema([]string{"key"}, mcptool.Object{"key": mcptool.Object{"type": "string", "enum": keys}}),
+		}, s.press),
+
+		function(true, mcptool.Func{
+			Name: "scroll", Summary: "scroll the page",
+			Description: "Scrolls with the mouse wheel by dy pixels (negative is up). Returns {tab, url, title}.",
+			Schema:      objectSchema(nil, mcptool.Object{"dy": mcptool.Object{"type": "number", "default": 600, "description": "Pixels; 600 when left out."}}),
+		}, s.scroll),
+
+		function(true, mcptool.Func{
+			Name: "back", Summary: "go back a page",
+			Description: "Goes back one page, as the back button does. Returns {tab, url, title}.", Schema: objectSchema(nil, mcptool.Object{}),
+		}, s.back),
+
+		function(true, mcptool.Func{
+			Name: "wait", Summary: "wait for text or time",
+			Description: "Waits until the page shows text (up to 30 s), or for ms milliseconds. Returns {tab, url, title}.",
+			Schema:      objectSchema(nil, mcptool.Object{"text": stringSchema("Text to wait for."), "ms": mcptool.Object{"type": "integer", "minimum": 0, "maximum": 30000}}),
+		}, s.wait),
+
+		function(true, mcptool.Func{
+			Name: "upload", Summary: "put files on a file input",
+			Description: "Puts local files on the file input, as choosing them in the file picker does. Returns {tab, url, title}.",
+			Schema:      objectSchema([]string{"ref", "files"}, mcptool.Object{"ref": refArg, "files": mcptool.Object{"type": "array", "items": mcptool.Object{"type": "string"}, "description": "Absolute paths."}}),
+		}, s.upload),
+
+		function(true, mcptool.Func{
+			Name: "close", Summary: "close a tab",
+			Description: "Closes the tab.", Schema: objectSchema([]string{"tab"}, mcptool.Object{"tab": stringSchema("The tab to close (t1...).")}),
+		}, s.close),
+	}
 }
 
 func (s *Session) open(ctx context.Context, arguments args) (any, error) {

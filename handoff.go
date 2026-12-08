@@ -8,22 +8,24 @@ import (
 	"github.com/singh-pk/browserfriend/mcptool"
 )
 
-// addHandoff adds the functions that hand a tab to the person and end the session's work in the
+// handoffFunctions are the functions that hand a tab to the person and end the session's work in the
 // browser (features.session).
-func (s *Session) addHandoff(tool *mcptool.Tool) {
-	mcptool.Add(tool, mcptool.Func{
-		Name: "park", Summary: "hand a tab to the person",
-		Description: "Brings the tab to the front for the person (to sign in, or solve a captcha) and leaves it open " +
-			"when the session ends. It can still be read.",
-		Schema: objectSchema(nil, mcptool.Object{}),
-	}, s.park)
+func (s *Session) handoffFunctions() []Function {
+	return []Function{
+		function(true, mcptool.Func{
+			Name: "park", Summary: "hand a tab to the person",
+			Description: "Brings the tab to the front for the person (to sign in, or solve a captcha) and leaves it open " +
+				"when the session ends. It can still be read.",
+			Schema: objectSchema(nil, mcptool.Object{}),
+		}, s.park),
 
-	mcptool.Add(tool, mcptool.Func{
-		Name: "finish", Summary: "close the session's tabs",
-		Description: "Closes the tabs this session opened, except parked ones, and the browser when the session started it " +
-			"and nothing is left open for the person.",
-		Schema: none,
-	}, s.finish)
+		function(true, mcptool.Func{
+			Name: "finish", Summary: "close the session's tabs",
+			Description: "Closes the tabs this session opened, except parked ones, and the browser when the session started it " +
+				"and nothing is left open for the person.",
+			Schema: none,
+		}, s.finish),
+	}
 }
 
 func (s *Session) park(ctx context.Context, arguments args) (any, error) {

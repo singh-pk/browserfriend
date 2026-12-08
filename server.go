@@ -1,7 +1,7 @@
 // Package browserfriend is an agent's functions on its own browser (open, snapshot, query, click,
 // type...), added to one MCP tool through mcptool. The browserfriend command serves them as the bf tool;
-// a project adds them to its own tool, next to its own functions (see Session.AddTo and
-// docs/embedding.md).
+// a project adds them to its own tool, next to its own functions (see Session.AddTo, Session.Functions
+// and docs/embedding.md).
 //
 // The functions live by what they do: read.go reads pages, act.go acts on them, settings.go holds the
 // settings and the function that changes them, screen.go runs the guard over what a page returns.
@@ -9,10 +9,12 @@ package browserfriend
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -101,22 +103,53 @@ func (s *Session) Config(global string) mcptool.Config {
 	}
 }
 
-// AddTo adds every browserfriend function to tool.
-func (s *Session) AddTo(tool *mcptool.Tool) {
-	s.addReads(tool)
-	s.addActs(tool)
-	s.addSettings(tool)
+// Function is one browserfriend function: what the model sees of it, whether it acts (changes a page,
+// the browser or the session's tabs) or only reads, and its handler, which takes the function's JSON
+// arguments. AddTo adds the session's functions to an mcptool.Tool; Functions gives them for a tool of
+// the embedder's own, such as one that takes actions one per call.
+type Function struct {
+	mcptool.Func
+	Act bool
+	Run func(ctx context.Context, arguments json.RawMessage) (any, error)
+}
+
+// function is a Function whose handler takes its arguments decoded into In.
+func function[In any](act bool, definition mcptool.Func, handle func(ctx context.Context, in In) (any, error)) Function {
+	return Function{Func: definition, Act: act, Run: func(ctx context.Context, arguments json.RawMessage) (any, error) {
+		var in In
+		if len(arguments) > 0 && string(arguments) != "null" {
+			if err := json.Unmarshal(arguments, &in); err != nil {
+				return nil, errors.New("arguments for " + definition.Name + ": " + err.Error())
+			}
+		}
+
+		return handle(ctx, in)
+	}}
+}
+
+// Functions are the session's functions: every browserfriend function its features turn on.
+func (s *Session) Functions() []Function {
+	functions := slices.Concat(s.readFunctions(), s.actFunctions(), s.settingsFunctions())
 
 	if s.sessionSettings.Features.Session {
-		s.addHandoff(tool)
+		functions = append(functions, s.handoffFunctions()...)
 	}
 
 	if s.sessionSettings.Features.Network {
-		s.addNetwork(tool)
+		functions = append(functions, s.networkFunctions()...)
 	}
 
 	if s.sessionSettings.Features.Console {
-		s.addConsole(tool)
+		functions = append(functions, s.consoleFunctions()...)
+	}
+
+	return functions
+}
+
+// AddTo adds the session's functions to tool.
+func (s *Session) AddTo(tool *mcptool.Tool) {
+	for _, function := range s.Functions() {
+		mcptool.Add(tool, function.Func, function.Run)
 	}
 }
 
