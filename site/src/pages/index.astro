@@ -39,6 +39,9 @@ const paint = (lang: string, code: string) => lang === "json"
   ? esc(code).replace(/("[^"]*")(\s*:)?|([{}\[\],:])/g, (m, str, colon, punct) => punct ? `<span class="p">${punct}</span>` : colon ? `<span class="key">${str}</span><span class="p">${colon}</span>` : `<span class="str">${str}</span>`)
   : code.split("\n").map(line => line.split(" ").map((w, j) =>
       `<span class="w ${j === 0 ? "cmd" : w.startsWith("--") ? "flag" : /[\/@]/.test(w) ? "val" : "sub"}">${esc(w)}</span>`).join(" ")).join("\n");
+// How many times more each other server uses, as the README tagline states it (worked out from unrounded results),
+// falling back to the rounded table figures.
+const more = (name: string) => tagline[0].match(new RegExp(`([\\d.]+)× fewer(?: tokens)? than ${name}`))?.[1] ?? (tokens.find(t => t.name === name)!.k / tokens[0].k).toFixed(1);
 const clientsShown = clients.map(c => ({ ...c, tab: c.lang === "json" ? "Any MCP client" : c.name }));
 const cell = c => c === "✅" ? '<span class="yes">Yes</span>' : c === "❌" ? '<span class="no">No</span>' : inline(c);
 
@@ -125,17 +128,18 @@ const LD = { "@context": "https://schema.org", "@type": "SoftwareApplication", n
 <section class="band" id="compare" aria-labelledby="compare-h">
   <div class="wrap">
     <div class="head">
-      <h2 id="compare-h">{fewer}× fewer tokens, <span class="serif">same answers.</span></h2>
+      <h2 id="compare-h">{fewerMost[1]}× fewer tokens, <span class="serif">same answers.</span></h2>
       <p set:html={compareIntro} />
     </div>
     <div class="compare" data-reveal="each">
       <figure class="card bars" aria-labelledby="bars-cap">
         <figcaption id="bars-cap">Input tokens per task</figcaption>
-        {tokens.map((t, i) => <div class={i === 0 ? "bar us" : "bar"}><span class="name">{t.name}</span><span class="val">{t.k}k</span><span class="track"><span class="fill" style={`--w:${(t.k / max * 100).toFixed(1)}%`}></span></span></div>)}
+        <div class="meters">{tokens.map((t, i) => <div class={i === 0 ? "bar us" : "bar"}><span class="name">{t.name}</span><span class="val">{i > 0 && <span class="x">{more(t.name)}× more</span>}{t.k}k</span><span class="track"><span class="fill" style={`--w:${(t.k / max * 100).toFixed(1)}%`}></span></span></div>)}</div>
         <p class="note">Fewer tokens is a cheaper, faster task and more room left in your agent's context.</p>
       </figure>
       <div class="card table">
         <table>
+          <colgroup><col class="m" />{compare[0].slice(1).map(() => <col />)}</colgroup>
           <thead><tr>{compare[0].map((c, i) => <th scope="col" class={i === 1 ? "us" : undefined}>{c || <span class="sr-only">Measure</span>}</th>)}</tr></thead>
           <tbody>{compare.slice(1).map(row => <tr>{row.map((c, i) => i === 0 ? <th scope="row" set:html={inline(c)} /> : <td class={i === 1 ? "us" : undefined} set:html={cell(c)} />)}</tr>)}</tbody>
         </table>
