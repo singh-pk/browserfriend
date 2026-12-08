@@ -36,7 +36,7 @@ To try your build in an MCP client, run `go build ./cmd/browserfriend` and point
 | `bench` | token and task benchmarks against other browser MCP servers ([results](bench/README.md)) |
 | `detect` | the bot-detection runner (`mise run detect`), with results in [SECURITY.md](SECURITY.md) |
 
-Packages outside `internal/` are importable by other projects, so keep their exported API small and documented.
+Packages outside `internal/` are importable by other projects, so keep their exported API small and documented. Their reference docs are built from the doc comments on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browserfriend).
 
 ## Code
 
