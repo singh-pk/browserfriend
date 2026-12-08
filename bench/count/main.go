@@ -1,13 +1,17 @@
 // Command count counts the tokens of each file given, as Claude reads them: one `claude -p` run per file
-// (Haiku, no tools, no settings), minus the same run on an empty prompt. It prints CSV: file,tokens.
+// (Haiku, no tools, no settings), minus the same run on an empty prompt. It prints CSV: file,tokens, then
+// a table of the totals of the files that share a name across folders (bench/README.md's stage A table).
 package main
 
 import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -37,8 +41,17 @@ func main() {
 
 	waitGroup.Wait()
 
+	totals := map[string]int{}
+
 	for i, file := range files {
 		fmt.Printf("%s,%d\n", file, counts[i])
+		totals[filepath.Base(file)] += counts[i]
+	}
+
+	fmt.Print("\n| File | Tokens, all pages |\n|---|---:|\n")
+
+	for _, name := range slices.Sorted(maps.Keys(totals)) {
+		fmt.Printf("| %s | %d |\n", name, totals[name])
 	}
 }
 

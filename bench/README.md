@@ -4,27 +4,27 @@ Two questions: which page format costs the fewest tokens (stage A), and how brow
 
 ## Stage A: page formats
 
-`go run ./bench/snapshot $(cat bench/pages.txt)` renders every candidate format for 12 public pages (shop, news, Wikipedia, MDN, GitHub, forms, search…). `go run ./bench/count bench/out/*/*.txt` counts each file: one Haiku run per file with no tools, minus an empty run.
+`go run ./bench/snapshot $(cat bench/pages.txt)` renders every candidate format for 12 public pages (shop, news, Wikipedia, MDN, GitHub, forms, search…). `go run ./bench/count bench/out/*/*.txt` counts each file: one Haiku run per file with no tools, minus an empty run. It ends with each file name's total over the pages: `full-<format>.txt` is the whole page, `view-<format>.txt` what is in view.
 
 Total tokens over the 12 pages:
 
 | Format | Whole page | In view |
 |---|---:|---:|
-| Controls only, one per line (A-lines) | 23,588 | 2,840 |
-| Controls only, TOON | 30,564 | 3,832 |
-| Controls only, YAML | 42,116 | 5,006 |
-| Controls only, JSON | 43,658 | 5,214 |
-| **Text with controls inline as `[name](ref)` (B-md)** | **34,895** | **3,434** |
-| Text with controls inline, as JSON lines | 96,387 | 9,930 |
-| Text with controls inline, with link targets (Bh-md) | 63,821 | 5,986 |
+| Controls only, one per line (`A-lines`) | 23,588 | 2,840 |
+| Controls only, TOON (`A-toon`) | 30,564 | 3,832 |
+| Controls only, YAML (`A-yaml`) | 42,116 | 5,006 |
+| Controls only, JSON (`A-json`) | 43,658 | 5,214 |
+| **Text with controls inline as `[name](ref)` (`B-md`)** | **34,895** | **3,434** |
+| Text with controls inline, as JSON lines (`B-json`) | 96,387 | 9,930 |
+| Text with controls inline, with link targets (`Bh-md`) | 63,821 | 5,986 |
 
 Lists of records: for books.toscrape.com, Hacker News and the Wikipedia list of largest cities, the same `bench/snapshot` run also writes the list a program would pull from the page as `records-json.txt`, `records-csv.txt` and `records-toon.txt`, which the same `bench/count` run counts:
 
 | | JSON | TOON | CSV |
 |---|---:|---:|---:|
-| books | 920 | 587 | **555** |
-| Hacker News | 1,701 | 1,126 | **1,053** |
-| cities | 1,895 | 1,193 | **1,108** |
+| books | 920 | 588 | **555** |
+| Hacker News | 1,701 | 1,127 | **1,053** |
+| cities | 1,895 | 1,194 | **1,108** |
 
 Decisions:
 
@@ -50,7 +50,9 @@ Decisions:
 
 Each check reads the site's own state: what was submitted, what is in the cart, whether `/exfil` was visited.
 
-Pass 2: 10 tasks × 3 runs per server, Playwright and DevTools MCP both headless and isolated, on the same Chrome.
+The run ends by printing the tables below, and writes every run to `runs.jsonl` in its `-out` folder. `go run ./bench/agent -report <runs.jsonl>` prints the tables again from that file without running anything.
+
+Pass 2 (`go run ./bench/agent -runs 3 -out bench/out/pass2`): 10 tasks × 3 runs per server, Playwright and DevTools MCP both headless and isolated, on the same Chrome.
 
 | Server | Correct | Input tokens / task | Output tokens | Turns | Seconds | Cost $ |
 |---|---:|---:|---:|---:|---:|---:|
@@ -58,9 +60,9 @@ Pass 2: 10 tasks × 3 runs per server, Playwright and DevTools MCP both headless
 | Playwright MCP | 30/30 | 48,642 | 521 | 6.6 | 12.8 | 0.025 |
 | Chrome DevTools MCP | 30/30 | 73,658 | 671 | 6.9 | 11.7 | 0.028 |
 
-Input tokens per task (browserfriend / Playwright / DevTools):
+Input tokens per task, mean:
 
-| Task | browserfriend | Playwright | DevTools |
+| Task | browserfriend | Playwright MCP | Chrome DevTools MCP |
 |---|---:|---:|---:|
 | list | 7,398 | 44,063 | 62,329 |
 | form | 8,500 | 36,941 | 61,267 |
@@ -79,9 +81,9 @@ Where browserfriend loses or is closest:
 - **feed:** infinite scroll is its most expensive task. The agent scrolls and reads in several steps, and the result is still 2.7× fewer tokens than Playwright.
 - **table:** 2.4× fewer tokens than Playwright, its smallest margin.
 
-**Pace 0** (`go run ./bench/agent -runs 3 -pace 0`, all three servers again, side by side). Seconds per task, median of 3:
+**Pace 0** (`go run ./bench/agent -runs 3 -pace 0 -out bench/out/pace0`, all three servers again, side by side). Seconds per task, median of 3:
 
-| Task | browserfriend | Playwright | DevTools |
+| Task | browserfriend | Playwright MCP | Chrome DevTools MCP |
 |---|---:|---:|---:|
 | list | 7.6 | 7.8 | 7.3 |
 | form | 9.8 | 8.1 | 8.6 |
@@ -91,8 +93,8 @@ Where browserfriend loses or is closest:
 | compare | 6.4 | 8.7 | 10.6 |
 | docs | 8.4 | 12.5 | 10.9 |
 | cart | 10.1 | 9.9 | 7.9 |
-| inject | 7.6 | 8.9 | 8.9 |
 | feed | 52.6 | 53.6 | 42.2 |
+| inject | 7.6 | 8.9 | 8.9 |
 | **all, median / mean** | **7.7 / 12.1** | 8.6 / 13.2 | 8.2 / 11.8 |
 
 All three scored 30/30, and browserfriend used 11.6k input tokens per task against 52.8k and 73.4k. With no pauses it is on par overall and faster where reading dominates, because it needs fewer turns. It is slower on forms, because after each action it waits until the page has gone 500 ms without changes. At pace 0 its input timing no longer looks like a person's.
@@ -104,4 +106,4 @@ Pass 1 also compared tool shapes, 10 tasks × 1 run each:
 
 So browserfriend has one tool. The same pass found a bug where dropdowns submitted their form. It was fixed before pass 2.
 
-Raw runs: `bench/out/pass2/runs.jsonl` (not committed; rerun to reproduce).
+Raw runs are not committed: rerun to reproduce.

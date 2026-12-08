@@ -11,7 +11,6 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"maps"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -48,8 +47,31 @@ func main() {
 	model := flag.String("model", "sonnet", "model")
 	out := flag.String("out", "bench/out/agent", "output folder")
 	pace := flag.Float64("pace", 1, "browserfriend's timing.pace (0: no humanized pauses)")
+	report := flag.String("report", "", "print the tables for the runs in this runs.jsonl, and run nothing")
 
 	flag.Parse()
+
+	if *report != "" {
+		data, err := os.ReadFile(*report)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		var all []result
+
+		for line := range strings.Lines(string(data)) {
+			var outcome result
+			if err := json.Unmarshal([]byte(line), &outcome); err != nil {
+				log.Fatal(err)
+			}
+
+			all = append(all, outcome)
+		}
+
+		summary(all, strings.Split(*configs, ","))
+
+		return
+	}
 
 	os.MkdirAll(*out, 0o755)
 
@@ -86,7 +108,7 @@ func main() {
 		}
 	}
 
-	runsFile, err := os.OpenFile(filepath.Join(*out, "runs.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	runsFile, err := os.OpenFile(filepath.Join(*out, "runs.jsonl"), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -120,7 +142,7 @@ func main() {
 
 	waitGroup.Wait()
 
-	summary(all)
+	summary(all, strings.Split(*configs, ","))
 }
 
 // mcpConfig is the MCP configuration for one run, keyed by server name.
@@ -210,37 +232,117 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 	return outcome
 }
 
-func summary(all []result) {
-	type totals struct {
-		runs, correct, input, output, turns int
-		seconds, cost                       float64
-	}
+// titles name the configurations in the tables.
+var titles = map[string]string{"browserfriend": "browserfriend", "playwright": "Playwright MCP", "devtools": "Chrome DevTools MCP"}
 
-	byConfig := map[string]*totals{}
+// summary prints the tables in bench/README.md for the runs: means per configuration, then per task the
+// mean input tokens and the median seconds, configurations in the order given.
+func summary(all []result, configs []string) {
+	byConfig := map[string][]result{}
+	byTask := map[[2]string][]result{}
+
 	for _, outcome := range all {
-		total := byConfig[outcome.Config]
-		if total == nil {
-			total = &totals{}
-			byConfig[outcome.Config] = total
-		}
-
-		total.runs++
-		if outcome.OK {
-			total.correct++
-		}
-
-		total.input += outcome.InputTokens
-		total.output += outcome.OutputTokens
-		total.turns += outcome.Turns
-		total.seconds += outcome.Seconds
-		total.cost += outcome.Cost
+		byConfig[outcome.Config] = append(byConfig[outcome.Config], outcome)
+		byTask[[2]string{outcome.Task, outcome.Config}] = append(byTask[[2]string{outcome.Task, outcome.Config}], outcome)
 	}
 
-	fmt.Printf("\n%-14s %7s %12s %10s %8s %8s %8s\n", "config", "correct", "input tok", "output tok", "turns", "seconds", "cost $")
+	fmt.Print("\n| Server | Correct | Input tokens / task | Output tokens | Turns | Seconds | Cost $ |\n|---|---:|---:|---:|---:|---:|---:|\n")
 
-	for _, name := range slices.Sorted(maps.Keys(byConfig)) {
-		total := byConfig[name]
-		count := float64(total.runs)
-		fmt.Printf("%-14s %3d/%-3d %12.0f %10.0f %8.1f %8.0f %8.3f\n", name, total.correct, total.runs, float64(total.input)/count, float64(total.output)/count, float64(total.turns)/count, total.seconds/count, total.cost/count)
+	for _, config := range configs {
+		runs := byConfig[config]
+		correct := 0
+
+		for _, outcome := range runs {
+			if outcome.OK {
+				correct++
+			}
+		}
+
+		fmt.Printf("| %s | %d/%d | %s | %.0f | %.1f | %.1f | %.3f |\n", titles[config], correct, len(runs), thousands(mean(runs, inputTokens)),
+			mean(runs, func(outcome result) float64 { return float64(outcome.OutputTokens) }),
+			mean(runs, func(outcome result) float64 { return float64(outcome.Turns) }), mean(runs, seconds),
+			mean(runs, func(outcome result) float64 { return outcome.Cost }))
 	}
+
+	header := "| Task |"
+	for _, config := range configs {
+		header += " " + titles[config] + " |"
+	}
+
+	header += "\n|---|" + strings.Repeat("---:|", len(configs)) + "\n"
+
+	for _, table := range []struct {
+		title string
+		cell  func(runs []result) string
+	}{
+		{"Input tokens per task, mean", func(runs []result) string { return thousands(mean(runs, inputTokens)) }},
+		{"Seconds per task, median", func(runs []result) string { return fmt.Sprintf("%.1f", median(runs, seconds)) }},
+	} {
+		fmt.Printf("\n%s:\n\n%s", table.title, header)
+
+		for _, task := range tasks {
+			if _, ok := byTask[[2]string{task.Name, configs[0]}]; !ok {
+				continue
+			}
+
+			fmt.Printf("| %s |", task.Name)
+
+			for _, config := range configs {
+				fmt.Printf(" %s |", table.cell(byTask[[2]string{task.Name, config}]))
+			}
+
+			fmt.Println()
+		}
+	}
+
+	fmt.Print("| **all, median / mean** |")
+
+	for _, config := range configs {
+		fmt.Printf(" %.1f / %.1f |", median(byConfig[config], seconds), mean(byConfig[config], seconds))
+	}
+
+	fmt.Println()
+}
+
+func inputTokens(outcome result) float64 { return float64(outcome.InputTokens) }
+
+func seconds(outcome result) float64 { return outcome.Seconds }
+
+func mean(runs []result, value func(result) float64) float64 {
+	total := 0.0
+	for _, outcome := range runs {
+		total += value(outcome)
+	}
+
+	return total / float64(max(1, len(runs)))
+}
+
+func median(runs []result, value func(result) float64) float64 {
+	values := make([]float64, len(runs))
+	for i, outcome := range runs {
+		values[i] = value(outcome)
+	}
+
+	slices.Sort(values)
+
+	if len(values) == 0 {
+		return 0
+	}
+
+	middle := len(values) / 2
+	if len(values)%2 == 0 {
+		return (values[middle-1] + values[middle]) / 2
+	}
+
+	return values[middle]
+}
+
+// thousands writes a whole number with commas, as the README's tables do.
+func thousands(value float64) string {
+	digits := fmt.Sprintf("%.0f", value)
+	for i := len(digits) - 3; i > 0; i -= 3 {
+		digits = digits[:i] + "," + digits[i:]
+	}
+
+	return digits
 }
