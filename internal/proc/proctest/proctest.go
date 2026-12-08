@@ -12,34 +12,36 @@ import (
 	"github.com/singh-pk/browserfriend/internal/proc"
 )
 
-// Start starts cmd, a Chrome on the profile folder dir, in a process group of its own and ends it, with
-// every helper, when the test ends. Register dir's removal (t.TempDir) before calling Start, so the
-// cleanup runs first.
-func Start(t testing.TB, cmd *exec.Cmd, dir string) error {
+// Start starts command, a Chrome on the profile folder directory, in a process group of its own and
+// ends it, with every helper, when the test ends. Register directory's removal (t.TempDir) before
+// calling Start, so the cleanup runs first.
+func Start(t testing.TB, command *exec.Cmd, directory string) error {
 	t.Helper()
-	ownGroup(cmd)
-	if err := cmd.Start(); err != nil {
+	ownGroup(command)
+	if err := command.Start(); err != nil {
 		return err
 	}
+
 	t.Cleanup(func() {
-		killGroup(cmd)
-		cmd.Wait()
-		Gone(t, dir)
+		killGroup(command)
+		command.Wait()
+		Gone(t, directory)
 	})
 	return nil
 }
 
-// Gone waits up to 10 seconds until no process uses the profile folder dir, and logs the ones left.
-func Gone(t testing.TB, dir string) {
+// Gone waits up to 10 seconds until no process uses the profile folder directory, and logs the ones
+// left.
+func Gone(t testing.TB, directory string) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		left := proc.On(dir)
+		left := proc.On(directory)
 		if len(left) == 0 {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Logf("processes still using %s: %v", dir, left)
+			t.Logf("processes still using %s: %v", directory, left)
 			return
 		}
 		time.Sleep(50 * time.Millisecond)

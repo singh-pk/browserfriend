@@ -5,24 +5,25 @@ import (
 	"unicode/utf8"
 )
 
-// squash collapses every run of white space in s to one space and trims the ends.
-func squash(s string) string { return strings.Join(strings.Fields(s), " ") }
+// squash collapses every run of white space in text to one space and trims the ends.
+func squash(text string) string { return strings.Join(strings.Fields(text), " ") }
 
-// shorten cuts s to at most n runes, at a word boundary when one is near, marking the cut with "…".
-func shorten(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
+// shorten cuts text to at most limit runes, at a word boundary when one is near, marking the cut with "…".
+func shorten(text string, limit int) string {
+	if utf8.RuneCountInString(text) <= limit {
+		return text
 	}
-	if n < 2 {
+	if limit < 2 {
 		return ""
 	}
-	rs := []rune(s)
-	cut := n - 1
-	for i := cut; i > n*2/3; i-- {
-		if rs[i] == ' ' {
+
+	runes := []rune(text)
+	cut := limit - 1
+	for i := cut; i > limit*2/3; i-- {
+		if runes[i] == ' ' {
 			cut = i
 			break
 		}
 	}
-	return strings.TrimRight(string(rs[:cut]), " ,;:-") + "…"
+	return strings.TrimRight(string(runes[:cut]), " ,;:-") + "…"
 }

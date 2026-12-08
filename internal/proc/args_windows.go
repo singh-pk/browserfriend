@@ -12,7 +12,7 @@ import (
 // table). A process Windows will not let this user query (another user's, or a system service) is
 // reported alive with no arguments, since it cannot be a browser this user started.
 func Args(pid int) (args []string, alive bool, err error) {
-	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, uint32(pid))
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, uint32(pid))
 	switch {
 	case errors.Is(err, windows.ERROR_INVALID_PARAMETER):
 		return nil, false, nil // no such process
@@ -21,14 +21,14 @@ func Args(pid int) (args []string, alive bool, err error) {
 	case err != nil:
 		return nil, false, err
 	}
-	defer windows.CloseHandle(h)
+	defer windows.CloseHandle(handle)
 
-	if ended(h) {
+	if ended(handle) {
 		return nil, false, nil
 	}
-	line, err := commandLine(h)
+	line, err := commandLine(handle)
 	if err != nil {
-		if ended(h) {
+		if ended(handle) {
 			return nil, false, nil // it ended in between
 		}
 		return nil, false, err
@@ -37,39 +37,40 @@ func Args(pid int) (args []string, alive bool, err error) {
 	return args, err == nil, err
 }
 
-// ended reports whether the process h has exited.
-func ended(h windows.Handle) bool {
-	ev, err := windows.WaitForSingleObject(h, 0)
-	return err == nil && ev == windows.WAIT_OBJECT_0
+// ended reports whether the process handle has exited.
+func ended(handle windows.Handle) bool {
+	event, err := windows.WaitForSingleObject(handle, 0)
+	return err == nil && event == windows.WAIT_OBJECT_0
 }
 
 // commandLine reads the process's command line from the kernel (Windows 8.1 and later): the first call
 // gives the size, the second a UNICODE_STRING followed by the text it points to.
-func commandLine(h windows.Handle) (string, error) {
+func commandLine(handle windows.Handle) (string, error) {
 	var size uint32
-	err := windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, nil, 0, &size)
+	err := windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation, nil, 0, &size)
 	if size == 0 {
 		return "", err
 	}
-	buf := make([]byte, size)
-	if err := windows.NtQueryInformationProcess(h, windows.ProcessCommandLineInformation, unsafe.Pointer(&buf[0]), size, &size); err != nil {
+
+	buffer := make([]byte, size)
+	if err := windows.NtQueryInformationProcess(handle, windows.ProcessCommandLineInformation, unsafe.Pointer(&buffer[0]), size, &size); err != nil {
 		return "", err
 	}
-	return (*windows.NTUnicodeString)(unsafe.Pointer(&buf[0])).String(), nil
+	return (*windows.NTUnicodeString)(unsafe.Pointer(&buffer[0])).String(), nil
 }
 
 // candidates are every process: On checks each one's arguments.
 func candidates(string) []int {
-	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil
 	}
-	defer windows.CloseHandle(snap)
+	defer windows.CloseHandle(snapshot)
 
 	var pids []int
-	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	for err := windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
-		pids = append(pids, int(e.ProcessID))
+	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err := windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		pids = append(pids, int(entry.ProcessID))
 	}
 	return pids
 }

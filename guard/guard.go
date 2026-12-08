@@ -36,167 +36,177 @@ const maxFindings = 12
 
 // Scan checks text with the built-in rules and any extra ones.
 func Scan(text string, extra ...Rule) Report {
-	rep := Report{Verdict: pass}
-	s, inv := stripInvisible(text)
-	for _, c := range []struct {
-		n          int
+	report := Report{Verdict: pass}
+	visible, hidden := stripInvisible(text)
+	for _, check := range []struct {
+		count      int
 		rule, what string
 	}{
-		{inv.zeroWidth, "invisible_chars", "zero-width character"},
-		{inv.bidi, "bidi_override", "bidi control character"},
-		{inv.tags, "unicode_tags", "Unicode tag character"},
+		{hidden.zeroWidth, "invisible_chars", "zero-width character"},
+		{hidden.bidi, "bidi_override", "bidi control character"},
+		{hidden.tags, "unicode_tags", "Unicode tag character"},
 	} {
-		if c.n > 0 {
-			rep.add(Finding{Rule: c.rule, Severity: warn, Category: catHidden, Snippet: plural(c.n, c.what) + " removed"})
+		if check.count > 0 {
+			report.add(Finding{Rule: check.rule, Severity: warn, Category: categoryHidden, Snippet: plural(check.count, check.what) + " removed"})
 		}
 	}
+
 	all := slices.Concat(rules, extra)
-	cut := rep.match(s, all)
-	// Tag characters can spell an invisible message: check it too (it is already out of s).
-	rep.match(inv.tagText, all)
-	for _, f := range rep.Findings {
-		if f.Severity == block {
-			rep.Verdict = block
+	cut := report.match(visible, all)
+	// Tag characters can spell an invisible message: check it too (it is already out of visible).
+	report.match(hidden.tagText, all)
+
+	for _, finding := range report.Findings {
+		if finding.Severity == block {
+			report.Verdict = block
 			break
 		}
-		rep.Verdict = warn
+		report.Verdict = warn
 	}
-	rep.Sanitized = removeSpans(s, cut)
-	return rep
+
+	report.Sanitized = removeSpans(visible, cut)
+	return report
 }
 
-// match adds the findings of rules in s and returns the spans of s to cut. The rules read s with
-// lookalike letters folded; spans map back to s.
-func (rep *Report) match(s string, rules []Rule) [][2]int {
-	fz := fold(s)
-	if len(fz.disguised) > 0 {
+// match adds the findings of rules in text and returns the spans of text to cut. The rules read text
+// with lookalike letters folded; spans map back to text.
+func (rep *Report) match(text string, rules []Rule) [][2]int {
+	foldedText := fold(text)
+	if len(foldedText.disguised) > 0 {
 		rep.add(Finding{
-			Rule: "lookalike_letters", Severity: warn, Category: catHidden,
-			Snippet: plural(len(fz.disguised), "word") + " written with lookalike letters: " + shorten(strings.Join(fz.disguised[:min(3, len(fz.disguised))], ", "), 80),
+			Rule: "lookalike_letters", Severity: warn, Category: categoryHidden,
+			Snippet: plural(len(foldedText.disguised), "word") + " written with lookalike letters: " + shorten(strings.Join(foldedText.disguised[:min(3, len(foldedText.disguised))], ", "), 80),
 		})
 	}
+
 	var cut [][2]int
-	for _, r := range rules {
-		for _, fm := range r.find(fz.text) {
-			m := fz.back(fm)
-			rep.add(Finding{Rule: r.ID, Severity: r.Severity, Category: r.Category, Snippet: snippet(s, m[0], m[1])})
-			if r.Severity == block {
-				cut = append(cut, sentenceAround(s, m[0], m[1]))
+	for _, rule := range rules {
+		for _, foldedSpan := range rule.find(foldedText.text) {
+			span := foldedText.back(foldedSpan)
+			rep.add(Finding{Rule: rule.ID, Severity: rule.Severity, Category: rule.Category, Snippet: snippet(text, span[0], span[1])})
+			if rule.Severity == block {
+				cut = append(cut, sentenceAround(text, span[0], span[1]))
 			}
 		}
 	}
 	return cut
 }
 
-// add appends f unless the same rule already reported the same snippet.
-func (rep *Report) add(f Finding) {
-	if len(rep.Findings) < maxFindings && !slices.Contains(rep.Findings, f) {
-		rep.Findings = append(rep.Findings, f)
+// add appends finding unless the same rule already reported the same snippet.
+func (rep *Report) add(finding Finding) {
+	if len(rep.Findings) < maxFindings && !slices.Contains(rep.Findings, finding) {
+		rep.Findings = append(rep.Findings, finding)
 	}
 }
 
-func plural(n int, what string) string {
-	if n == 1 {
+func plural(count int, what string) string {
+	if count == 1 {
 		return "1 " + what
 	}
-	return strconv.Itoa(n) + " " + what + "s"
+	return strconv.Itoa(count) + " " + what + "s"
 }
 
 // snippet is the match with a little context, on one line, at most about 100 characters.
-func snippet(s string, a, b int) string {
-	lo, hi := a, b
-	for i := 0; i < 20 && lo > 0; i++ {
-		lo = prevRune(s, lo)
+func snippet(text string, start, end int) string {
+	low, high := start, end
+	for i := 0; i < 20 && low > 0; i++ {
+		low = previousRune(text, low)
 	}
-	for i := 0; i < 20 && hi < len(s); i++ {
-		hi = nextRune(s, hi)
+	for i := 0; i < 20 && high < len(text); i++ {
+		high = nextRune(text, high)
 	}
-	if b-a > 80 {
-		lo, hi = a, a
-		for i := 0; i < 80 && hi < len(s); i++ {
-			hi = nextRune(s, hi)
+	if end-start > 80 {
+		low, high = start, start
+		for i := 0; i < 80 && high < len(text); i++ {
+			high = nextRune(text, high)
 		}
 	}
+
 	// Whole words only.
-	if lo > 0 && lo < a {
-		if i := strings.IndexAny(s[lo:a], " \n"); i >= 0 {
-			lo += i + 1
+	if low > 0 && low < start {
+		if space := strings.IndexAny(text[low:start], " \n"); space >= 0 {
+			low += space + 1
 		}
 	}
-	if hi < len(s) && hi > b {
-		if i := strings.LastIndexAny(s[b:hi], " \n"); i >= 0 {
-			hi = b + i
+	if high < len(text) && high > end {
+		if space := strings.LastIndexAny(text[end:high], " \n"); space >= 0 {
+			high = end + space
 		}
 	}
-	return squash(s[lo:hi])
+
+	return squash(text[low:high])
 }
 
-func prevRune(s string, i int) int {
+func previousRune(text string, i int) int {
 	i--
-	for i > 0 && s[i]&0xC0 == 0x80 {
+	for i > 0 && text[i]&0xC0 == 0x80 {
 		i--
 	}
 	return i
 }
 
-func nextRune(s string, i int) int {
+func nextRune(text string, i int) int {
 	i++
-	for i < len(s) && s[i]&0xC0 == 0x80 {
+	for i < len(text) && text[i]&0xC0 == 0x80 {
 		i++
 	}
 	return i
 }
 
-// sentenceAround widens [a, b) to the sentence or line holding it (at most 300 bytes each way).
-func sentenceAround(s string, a, b int) [2]int {
-	lo := a
-	for lo > 0 && a-lo < 300 {
-		c := s[lo-1]
-		if c == '\n' || (c == '.' || c == '!' || c == '?') && lo < len(s) && (s[lo] == ' ' || s[lo] == '\n') {
+// sentenceAround widens [start, end) to the sentence or line holding it (at most 300 bytes each way).
+func sentenceAround(text string, start, end int) [2]int {
+	low := start
+	for low > 0 && start-low < 300 {
+		character := text[low-1]
+		if character == '\n' || (character == '.' || character == '!' || character == '?') && low < len(text) && (text[low] == ' ' || text[low] == '\n') {
 			break
 		}
-		lo--
+		low--
 	}
-	hi := b
-	for hi < len(s) && hi-b < 300 {
-		c := s[hi]
-		if c == '\n' {
+
+	high := end
+	for high < len(text) && high-end < 300 {
+		character := text[high]
+		if character == '\n' {
 			break
 		}
-		hi++
-		if (c == '.' || c == '!' || c == '?') && (hi == len(s) || s[hi] == ' ' || s[hi] == '\n') {
+		high++
+		if (character == '.' || character == '!' || character == '?') && (high == len(text) || text[high] == ' ' || text[high] == '\n') {
 			break
 		}
 	}
-	for lo < a && s[lo]&0xC0 == 0x80 {
-		lo++
+
+	for low < start && text[low]&0xC0 == 0x80 {
+		low++
 	}
-	for hi < len(s) && s[hi]&0xC0 == 0x80 {
-		hi++
+	for high < len(text) && text[high]&0xC0 == 0x80 {
+		high++
 	}
-	return [2]int{lo, hi}
+	return [2]int{low, high}
 }
 
-// removeSpans cuts the spans out of s, each run of overlapping spans replaced by the removed marker.
-func removeSpans(s string, spans [][2]int) string {
+// removeSpans cuts the spans out of text, each run of overlapping spans replaced by the removed marker.
+func removeSpans(text string, spans [][2]int) string {
 	if len(spans) == 0 {
-		return s
+		return text
 	}
-	slices.SortFunc(spans, func(x, y [2]int) int { return x[0] - y[0] })
-	var b strings.Builder
+
+	slices.SortFunc(spans, func(first, second [2]int) int { return first[0] - second[0] })
+	var builder strings.Builder
 	last := 0
-	for _, sp := range spans {
-		if b.Len() > 0 && sp[0] <= last { // touches the span just cut
-			last = max(last, sp[1])
+	for _, span := range spans {
+		if builder.Len() > 0 && span[0] <= last { // touches the span just cut
+			last = max(last, span[1])
 			continue
 		}
-		b.WriteString(s[last:sp[0]])
-		if lead := strings.TrimRight(s[:sp[0]], " "); lead != "" && !strings.HasSuffix(lead, "\n") {
-			b.WriteString(" ")
+		builder.WriteString(text[last:span[0]])
+		if lead := strings.TrimRight(text[:span[0]], " "); lead != "" && !strings.HasSuffix(lead, "\n") {
+			builder.WriteString(" ")
 		}
-		b.WriteString(removed)
-		last = sp[1]
+		builder.WriteString(removed)
+		last = span[1]
 	}
-	b.WriteString(s[last:])
-	return strings.TrimSpace(strings.ReplaceAll(b.String(), "  ", " "))
+	builder.WriteString(text[last:])
+
+	return strings.TrimSpace(strings.ReplaceAll(builder.String(), "  ", " "))
 }
