@@ -1,6 +1,6 @@
 {
   "name": "browserfriend",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Browser MCP server for AI agents: a real Chrome at a human pace, hard to detect, 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP. For Claude Code, Codex, Cursor and any MCP client.",
   "author": {
     "name": "singh-pk"
