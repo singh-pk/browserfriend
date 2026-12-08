@@ -1,6 +1,7 @@
 package browserfriend
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -20,10 +21,15 @@ import (
 	"github.com/singh-pk/browserfriend/mcptool"
 )
 
-// The test binary is the worker programs run in.
+// The test binary is the worker programs run in, and the project server Import tests start.
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand {
 		os.Exit(codemode.Serve(os.Stdin, os.Stdout, "test"))
+	}
+
+	if len(os.Args) > 1 && os.Args[1] == "project-server" {
+		serveProject(os.Args[2:])
+		os.Exit(0)
 	}
 
 	os.Exit(m.Run())
@@ -188,4 +194,31 @@ func has(t *testing.T, what, text string, want ...string) {
 			t.Errorf("%s: no %q in:\n%s", what, wanted, text)
 		}
 	}
+}
+
+// serveProject is a project's MCP server on stdio: greet, and each extra tool name in names (to
+// test names Import refuses).
+func serveProject(names []string) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "project"}, nil)
+
+	type greeting struct {
+		Name string `json:"name"`
+	}
+
+	mcp.AddTool(server, &mcp.Tool{Name: "greet", Description: "Greets someone.\nThe name is required."},
+		func(ctx context.Context, request *mcp.CallToolRequest, in greeting) (*mcp.CallToolResult, any, error) {
+			if in.Name == "" {
+				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "say whom to greet"}}}, nil, nil
+			}
+
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"hello":"` + in.Name + `"}`}}}, nil, nil
+		})
+
+	for _, name := range names {
+		mcp.AddTool(server, &mcp.Tool{Name: name}, func(ctx context.Context, request *mcp.CallToolRequest, in struct{}) (*mcp.CallToolResult, any, error) {
+			return &mcp.CallToolResult{}, nil, nil
+		})
+	}
+
+	server.Run(context.Background(), &mcp.StdioTransport{})
 }

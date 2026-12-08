@@ -2,7 +2,7 @@
 
 [← Docs](README.md)
 
-browserfriend can be a feature of your own Go project. Your MCP server keeps one tool, under your own name. It holds browserfriend's functions (open, snapshot, click, type, tabs, settings…) next to your own functions, so one program can call both:
+browserfriend can be a feature of your own project, in any language. The agent sees one tool, under your project's name. It holds browserfriend's functions (open, snapshot, click, type, tabs, settings…) next to your own, so one program calls both:
 
 ```js
 const jobs = app.jobs({status: "new"});
@@ -10,19 +10,48 @@ app.open({url: jobs[0].url});
 return app.snapshot();
 ```
 
-The functions behave exactly as they do in the `bf` tool: human pacing, per-site gaps, the prompt-injection guard, and the browser's own profile.
+The browser functions behave exactly as they do in the `bf` tool: human pacing, per-site gaps, the prompt-injection guard, and the browser's own profile.
 
-- [Set it up](#set-it-up)
-- [The worker](#the-worker)
+- [Any language: your MCP server's tools in the tool](#any-language-your-mcp-servers-tools-in-the-tool)
+- [Go: in your own process](#go-in-your-own-process)
+- [Your code drives the browser](#your-code-drives-the-browser)
 - [The profile folder](#the-profile-folder)
 - [Your tool's description](#your-tools-description)
-- [Without Go](#without-go)
 
-## Set it up
+## Any language: your MCP server's tools in the tool
 
-```sh
-go get github.com/singh-pk/browserfriend
+Write your functions as ordinary tools of an MCP server, with your language's MCP SDK. Then describe your project's tool in a file:
+
+```jsonc
+// app.browserfriend.json
+{
+  "global": "app",                       // the tool's name, and what programs call: app.<function>
+  "intro": "App finds jobs and applies.", // one line before browserfriend's own intro
+  "home": "~/.app/browser",              // the browser profile and settings.json
+  "servers": {                           // as in any MCP client's mcpServers
+    "app": {"command": "python", "args": ["-m", "app.server"], "env": {}}
+  }
+}
 ```
+
+Point the MCP client at browserfriend with that file, instead of at your server:
+
+```json
+{"mcpServers": {"app": {"command": "npx", "args": ["-y", "browserfriend", "--config", "/path/to/app.browserfriend.json"]}}}
+```
+
+browserfriend starts each server once and keeps it connected. Each tool becomes `app.<tool>`:
+- **Help:** the tool's description is the function's help, and its first line is the catalog's line, so keep that line short.
+- **Arguments:** checked against the tool's input schema before the call.
+- **Results:** the tool's text comes back to the program, parsed when it is JSON. A tool error fails the call with its text.
+- **Limits:** program limits (time, calls, result size) cover these calls too.
+- **Names:** a name that clashes with a browserfriend function, or that isn't lowercase letters, digits and `_`, stops browserfriend at startup and says which.
+
+**Cost:** each call makes one more round trip on a pipe, 0.05–0.1 ms more than a browserfriend function in our tests. A click at human pace takes hundreds of milliseconds, and a model turn takes seconds.
+
+## Go: in your own process
+
+Go projects can do the same without a second process:
 
 ```go
 import (
@@ -33,7 +62,7 @@ import (
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand {
-		os.Exit(codemode.Serve(os.Stdin, os.Stdout, version)) // see "The worker"
+		os.Exit(codemode.Serve(os.Stdin, os.Stdout, version)) // programs run in this binary, started again
 	}
 
 	executable, _ := os.Executable()
@@ -45,10 +74,10 @@ func main() {
 	defer session.Close() // closes the tabs this session opened; the browser stays up, signed in
 
 	config := session.Config("app")
-	config.Intro = "Your tool's own words. " + config.Intro
+	config.Intro = "App finds jobs and applies. " + config.Intro
 	tool := mcptool.New(config)
-	session.AddTo(tool)                          // app.open, app.snapshot, app.click, ...
-	mcptool.Add(tool, jobsFunc, handleJobs)      // your own functions, in the same tool
+	session.AddTo(tool)                     // app.open, app.snapshot, app.click, ...
+	mcptool.Add(tool, jobsFunc, handleJobs) // your own functions, in the same tool
 
 	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "app", Version: version}, nil)
 	tool.Register(mcpServer)
@@ -56,20 +85,25 @@ func main() {
 }
 ```
 
-`Config(global)` gives the tool's settings: the global the programs call (`app`), browserfriend's intro and example on that global, the program limits from `settings.json`, the worker, and the notes the functions leave for the next result. Change what you need before `mcptool.New`. If you have notes of your own, wrap `Events` so the tool returns both.
+`Config(global)` gives the tool's settings: the global, browserfriend's intro and example on it, the program limits from `settings.json`, the worker, and the notes the functions leave for the next result. If you have notes of your own, wrap `Events` so the tool returns both. `session.Import(ctx, tool, servers)` adds MCP servers' tools here too, as `--config` does.
 
-## The worker
+Each program runs in a separate process with memory and time limits, so a runaway program can't take down your server. That process is your binary, started with `codemode.WorkerCommand`. Pass the same version to `codemode.Command` and `codemode.Serve`: the server refuses a worker from another build.
 
-Each program runs in a separate process with memory and time limits, so a runaway program can't take down your server. That process is your own binary, started with `codemode.WorkerCommand`, and the first lines of `main` above hand it to `codemode.Serve`. Pass the same version string to `codemode.Command` and to `codemode.Serve`: the server refuses a worker from a different build.
+## Your code drives the browser
+
+To use the browser from your own code, with no agent involved, start `browserfriend` (or `npx browserfriend`) with your language's MCP client and call its tool with a program:
+
+```python
+async with stdio_client(StdioServerParameters(command="npx", args=["-y", "browserfriend", "--home", home])) as (read, write):
+    async with ClientSession(read, write) as bf:
+        await bf.initialize()
+        result = await bf.call_tool("bf", {"code": 'bf.open({url: "https://example.com"}); return bf.snapshot()'})
+```
 
 ## The profile folder
 
-`Options.Home` holds the browser profile, its sign-ins, and `settings.json`. Give your project its own folder, such as `~/.app/browser`. Then its sign-ins stay apart from the person's `bf` browser and from other projects. Two projects that point at the same folder share one Chrome and its sign-ins, which is safe: they reuse the browser rather than fight over it.
+The home folder holds the browser profile, its sign-ins, and `settings.json`. Give your project its own, such as `~/.app/browser`. Then its sign-ins stay apart from the person's `bf` browser and from other projects. Processes that point at the same folder share one Chrome and its sign-ins, which is safe: they reuse the browser rather than fight over it.
 
 ## Your tool's description
 
-The model reads your tool's description on every turn, so keep yours short. Put a line about your project first, then browserfriend's intro, which explains programs, `batch`, `help`, and that page text is untrusted. `mcptool` adds the catalog of every function after it.
-
-## Without Go
-
-From any other language, run browserfriend as a separate MCP server next to your own (`npx browserfriend`, see [Install](install.md)). The agent then sees two tools, and a program can't call your functions and the browser's together. Embedding avoids both.
+The model reads your tool's description on every turn, so keep it short. Your intro comes first, then browserfriend's, which explains programs, `batch`, `help`, and that page text is untrusted. The catalog of every function follows, one line each.

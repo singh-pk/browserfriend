@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/target"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
@@ -66,6 +67,7 @@ type Session struct {
 	nextLoad        map[string]time.Time // per site, the earliest next page load
 	captchaSites    map[string]bool      // sites that showed a captcha
 	notes           []any                // notes for the next result
+	imported        []*mcp.ClientSession // the project servers whose tools Import added
 }
 
 // New reads the settings in options.Home and returns the server.
@@ -128,11 +130,16 @@ func objectSchema(required []string, properties mcptool.Object) mcptool.Object {
 	return schema
 }
 
-// Close closes the tabs the server opened. The browser keeps running, signed in, for the next session.
+// Close closes the tabs the server opened and ends the servers Import started. The browser keeps
+// running, signed in, for the next session.
 func (s *Session) Close() {
 	s.mutex.Lock()
-	connection := s.connection
+	connection, imported := s.connection, s.imported
 	s.mutex.Unlock()
+
+	for _, client := range imported {
+		client.Close()
+	}
 
 	if connection != nil && !connection.Closed() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
