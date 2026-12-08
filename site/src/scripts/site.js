@@ -1,6 +1,9 @@
-// The site's only script, on every page: the nav's frosted bar and section marks, things rising into view,
+// The site's only script, on every page: visit counting, the nav's frosted bar and section marks, things rising into view,
 // faster page opens, copy buttons, scrollable tables, the install tabs on the home page, the docs' "On this
 // page" highlight, and search. Everything works without it except search.
+
+// Real visits are counted.
+setUpAnalytics();
 
 // The nav turns frosted once the page has scrolled.
 setUpFrostedNav();
@@ -35,6 +38,23 @@ setUpSearch();
 // True once the page is scrolled all the way to the bottom (give or take a few pixels).
 function isScrolledToBottom() {
   return innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+}
+
+// Cloudflare's beacon loads only on the site's own address, so previews and local builds count nothing, and
+// not in a browser that tests and audits drive: one run by automation says so in navigator.webdriver, and
+// headless Chrome names itself in its user agent.
+function setUpAnalytics() {
+  const settings = document.querySelector("meta[name=analytics]");
+
+  const automated = navigator.webdriver || /HeadlessChrome/.test(navigator.userAgent);
+
+  if (!settings || location.hostname !== settings.dataset.host || automated) return;
+
+  const beacon = document.createElement("script");
+
+  beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  beacon.dataset.cfBeacon = JSON.stringify({ token: settings.dataset.token });
+  document.head.append(beacon);
 }
 
 function setUpFrostedNav() {
