@@ -7,6 +7,23 @@ const stick = () => nav.classList.toggle("stuck", scrollY > 8);
 addEventListener("scroll", stick, { passive: true });
 stick();
 
+// On the home page the nav marks the section being read: the last one whose top has passed 35% down the
+// screen, or the last of all once the page is scrolled to the bottom. Links to other pages are left alone.
+const spots = [...nav.querySelectorAll(".links a[href*='#']")].map(a => [a, document.getElementById(a.hash.slice(1))]).filter(([, s]) => s);
+if (spots.length) {
+  let cur;
+  const mark = () => {
+    const line = innerHeight * 0.35, end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    const i = end ? spots.length - 1 : spots.findLastIndex(([, s]) => s.getBoundingClientRect().top <= line);
+    if (i === cur) return;
+    cur = i;
+    spots.forEach(([a], k) => k === i ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  };
+  addEventListener("scroll", mark, { passive: true });
+  addEventListener("resize", mark, { passive: true });
+  mark();
+}
+
 // Things below the fold rise into place as they come into view: [data-reveal] itself, or with
 // data-reveal="each" each of its children, one after another. What is already on screen stays put.
 const io = "IntersectionObserver" in window && new IntersectionObserver(entries => {

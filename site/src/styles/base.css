@@ -108,7 +108,8 @@ footer { margin-top: clamp(72px, 9vw, 112px); background: var(--well); border-to
 .foot .brand svg { width: 22px; height: 22px; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 .foot nav a, .foot .brand { text-decoration: none; transition: color var(--t2); }
-.foot nav a:hover { color: var(--ink); }
+.foot nav a:hover, .foot nav a[aria-current="page"] { color: var(--ink); }
+.foot nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
 .foot .small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 0.8125rem; }
 @media (max-width: 47.5em) { .foot { grid-template-columns: 1fr; } }
 

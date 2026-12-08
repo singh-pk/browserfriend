@@ -3,12 +3,14 @@
 import Logo from "./Logo.astro";
 import { ANALYTICS_TOKEN, REPO } from "../lib/repo.mjs";
 import { release } from "../lib/landing.mjs";
+// The link to the page being read is marked, so the footer also says where you are.
+const here = Astro.url.pathname.replace(/(\.html|\/)$/, "") || "/";
 const LINKS = [["/docs", "Docs"], ["/docs/faq", "FAQ"], ["/docs/security", "Security"], [`${REPO}/releases`, "Releases"], ["https://www.npmjs.com/package/browserfriend", "npm"], [`${REPO}/blob/main/CONTRIBUTING.md`, "Contributing"], [REPO, "GitHub"]];
 ---
 <footer>
   <div class="wrap foot">
     <a class="brand" href="/"><Logo />browserfriend</a>
-    <nav aria-label="Project">{LINKS.map(([href, name]) => <a href={href}>{name}</a>)}</nav>
+    <nav aria-label="Project">{LINKS.map(([href, name]) => <a href={href} aria-current={href === here ? "page" : undefined}>{name}</a>)}</nav>
     <div class="small">
       <span>{release} · open source under <a class="link" href={`${REPO}/blob/main/LICENSE`}>Apache-2.0</a></span>
       <span>{ANALYTICS_TOKEN ? "Visits are counted with Cloudflare Web Analytics: no cookies, no personal data." : "No cookies, no personal data."}</span>
