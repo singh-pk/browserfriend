@@ -15,6 +15,7 @@ func TestThrowawayInChrome(t *testing.T) {
 	Require(t)
 
 	webSocket := Throwaway(t)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -28,6 +29,7 @@ func TestThrowawayInChrome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	pages, err := Pages(webSocket)
 	if _, ok := pages[string(tab.TargetID)]; err != nil || !ok {
 		t.Fatalf("pages %v %v", pages, err)

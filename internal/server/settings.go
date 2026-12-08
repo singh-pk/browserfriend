@@ -37,12 +37,14 @@ type Settings struct {
 // Defaults: a person's pace, no wait between pages on a site until it shows a captcha.
 func Defaults() Settings {
 	var settings Settings
+
 	settings.Browser.Port = 9230
 	settings.Browser.Kind = "chrome"
 	settings.Timing = cdp.DefaultTiming
 	settings.CaptchaGap = humanize.Range{30000, 90000}
 	settings.Guard = "cut"
 	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4
+
 	return settings
 }
 
@@ -90,6 +92,7 @@ func load(home string) (Settings, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return Defaults(), nil
 	}
+
 	if err != nil {
 		return Settings{}, err
 	}
@@ -100,6 +103,7 @@ func load(home string) (Settings, error) {
 // savePort keeps the browser's new port in the settings file, changing nothing else in it.
 func savePort(home string, port int) error {
 	file := filepath.Join(home, "settings.json")
+
 	fields := map[string]any{}
 	if data, err := os.ReadFile(file); err == nil {
 		if err := json.Unmarshal(data, &fields); err != nil {
@@ -111,10 +115,12 @@ func savePort(home string, port int) error {
 	if browserFields == nil {
 		browserFields = map[string]any{}
 	}
+
 	browserFields["port"] = port
 	fields["browser"] = browserFields
 
 	data, _ := json.MarshalIndent(fields, "", "  ")
+
 	return safefile.Write(file, append(data, '\n'), 0o600)
 }
 

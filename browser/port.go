@@ -53,11 +53,13 @@ func DecidePort(state PortState) PortAction {
 // session's browser answering settles it.
 func probePort(config Config) PortState {
 	var state PortState
+
 	profile := config.ProfileDir
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(config.Port))
 
 	if connection, err := net.DialTimeout("tcp", address, time.Second); err == nil {
 		connection.Close()
+
 		state.Busy = true
 		if running := IsRunning(config); running.Running && running.webSocket != "" {
 			state.Answers, state.webSocket = true, running.webSocket
@@ -79,6 +81,7 @@ func moveToFreePort(config *Config) error {
 	if err == nil {
 		err = config.SavePort(port)
 	}
+
 	if err == nil {
 		config.Port = port
 	}

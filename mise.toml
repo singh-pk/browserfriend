@@ -10,19 +10,22 @@ description = "tests that drive a real headless Chrome"
 run = "BF_CDP_TEST=1 go test -count=1 ./..."
 
 [tasks.lint]
-description = "tidy go.mod, gofumpt formatting, unused code, staticcheck on every OS: each must print nothing"
+description = "tidy go.mod, gofumpt formatting, blank lines (wsl), unused code, staticcheck on every OS: each must print nothing"
 run = '''
 set -e
 bin=$(mktemp -d)
 GOBIN=$bin go install mvdan.cc/gofumpt@v0.12.0
 GOBIN=$bin go install golang.org/x/tools/cmd/deadcode@v0.53.0
 GOBIN=$bin go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+# wsl's own go.mod pins an x/tools too old to read this Go's packages, so it is built with the one above.
+(cd "$bin" && go mod init wsl >/dev/null 2>&1 && go get github.com/bombsimon/wsl/v5/cmd/wsl@v5.9.0 golang.org/x/tools/go/packages@v0.53.0 2>/dev/null && go build -o wsl github.com/bombsimon/wsl/v5/cmd/wsl)
 # Each check must print nothing on stdout; stderr (such as go's download messages) is not a failure.
 quiet() { out=$("$@") || exit 1; [ -z "$out" ] || { echo "$1:"; echo "$out"; exit 1; }; }
 quiet go mod tidy -diff
 quiet $bin/gofumpt -l $(git ls-files '*.go')
 for os in darwin linux windows; do
   GOOS=$os quiet $bin/deadcode -test ./...
+  GOOS=$os $bin/wsl ./...
   GOOS=$os $bin/staticcheck ./...
 done
 '''

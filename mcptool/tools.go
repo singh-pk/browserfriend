@@ -34,6 +34,7 @@ type codeInput struct {
 func (t *Tool) describe() string {
 	var builder strings.Builder
 	builder.WriteString(t.config.Intro)
+
 	for _, name := range t.names() {
 		function := t.functions[name]
 		builder.WriteString(function.Name + "(" + signature(function.Schema, false) + ") — " + function.Summary + "\n")
@@ -52,6 +53,7 @@ func (t *Tool) env() codemode.Env {
 			if t.lookup(name) == nil {
 				return t.unknown(name)
 			}
+
 			return nil
 		},
 		Help: t.Help,
@@ -60,6 +62,7 @@ func (t *Tool) env() codemode.Env {
 			if result.IsError {
 				return "", errors.New(text(result))
 			}
+
 			return text(result), nil
 		},
 	}
@@ -110,16 +113,21 @@ func table(out json.RawMessage) (string, bool) {
 	}
 
 	keys := orderedKeys(out)
+
 	var builder strings.Builder
+
 	writer := csv.NewWriter(&builder)
 	writer.Write(keys)
+
 	for _, row := range rows {
 		values, ok := record(row, keys)
 		if !ok {
 			return "", false
 		}
+
 		writer.Write(values)
 	}
+
 	writer.Flush()
 
 	return builder.String(), true
@@ -162,9 +170,11 @@ func orderedKeys(out json.RawMessage) []string {
 	decoder.Token() // {
 
 	var keys []string
+
 	for decoder.More() {
 		key, _ := decoder.Token()
 		keys = append(keys, key.(string))
+
 		var skip json.RawMessage
 		decoder.Decode(&skip)
 	}

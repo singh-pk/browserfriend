@@ -19,18 +19,22 @@ type invisible struct {
 // stripInvisible removes zero-width, bidi and tag characters and reports what it removed.
 func stripInvisible(text string) (string, invisible) {
 	var hidden invisible
+
 	clean := true
+
 	for _, r := range text {
 		if isZeroWidth(r) || isBidi(r) || isTag(r) {
 			clean = false
 			break
 		}
 	}
+
 	if clean {
 		return text, hidden
 	}
 
 	var visible, tags strings.Builder
+
 	for _, r := range text {
 		switch {
 		case isTag(r):
@@ -48,5 +52,6 @@ func stripInvisible(text string) (string, invisible) {
 	}
 
 	hidden.tagText = strings.TrimSpace(tags.String())
+
 	return visible.String(), hidden
 }

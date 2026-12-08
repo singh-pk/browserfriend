@@ -19,12 +19,14 @@ const stuck = "return /(a+)+$/.test('a'.repeat(60) + 'b')"
 func startStuck(t *testing.T, limits Limits) (*exec.Cmd, func() error, *bytes.Buffer) {
 	t.Helper()
 	command := worker(t, WorkerCommand).Start()
+
 	in, err := command.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	var stderr bytes.Buffer
+
 	command.Stderr = &stderr
 
 	if err := command.Start(); err != nil {
@@ -43,6 +45,7 @@ func startStuck(t *testing.T, limits Limits) (*exec.Cmd, func() error, *bytes.Bu
 // exited waits up to within for command to end and returns its exit code, or fails.
 func exited(t *testing.T, command *exec.Cmd, within time.Duration) int {
 	t.Helper()
+
 	done := make(chan error, 1)
 	go func() { done <- command.Wait() }()
 
@@ -52,6 +55,7 @@ func exited(t *testing.T, command *exec.Cmd, within time.Duration) int {
 		if errors.As(err, &exitError) {
 			return exitError.ExitCode()
 		}
+
 		return 0
 	case <-time.After(within):
 		t.Fatalf("the worker still runs %s later", within)
@@ -69,6 +73,7 @@ func TestWorkerExitsWhenTheServerGoes(t *testing.T) {
 	closeIn()
 
 	start := time.Now()
+
 	if code := exited(t, command, grace+5*time.Second); code != 1 {
 		t.Errorf("exit code %d, want 1", code)
 	}
@@ -107,7 +112,9 @@ func TestWorkerExitsPastItsTimeLimit(t *testing.T) {
 // the program and says to restart.
 func TestWorkerRefusesAnotherVersion(t *testing.T) {
 	t.Parallel()
+
 	var counts counters
+
 	testWorker := worker(t, WorkerCommand)
 	testWorker.Version = "0.0.1-old"
 
@@ -120,10 +127,13 @@ func TestWorkerRefusesAnotherVersion(t *testing.T) {
 // A worker that is not sent a program to start with exits with 2 and says so.
 func TestWorkerNeedsAProgram(t *testing.T) {
 	t.Parallel()
+
 	for _, in := range []string{"", "hello\n", `{"op":"call"}` + "\n", `{"op":"start","code":"return 1"}` + "\n"} {
 		command := worker(t, WorkerCommand).Start()
 		command.Stdin = strings.NewReader(in)
+
 		var stderr bytes.Buffer
+
 		command.Stderr = &stderr
 
 		var exitError *exec.ExitError
@@ -165,12 +175,16 @@ func fakeServer(reader *lines, out *sender, hung chan<- message) {
 // gone.
 func TestProxy(t *testing.T) {
 	t.Parallel()
+
 	toServer, fromProxy := io.Pipe()
 	fromServer, toProxy := io.Pipe()
+
 	hung := make(chan message, 1)
 	go fakeServer(newLines(toServer, 0), &sender{writer: toProxy}, hung)
+
 	server := &proxy{out: &sender{writer: fromProxy}, waiting: map[int64]chan message{}}
 	stopped := make(chan struct{})
+
 	go server.read(newLines(fromServer, 0), func() { close(stopped) })
 
 	ctx := context.Background()
@@ -202,13 +216,16 @@ func TestProxy(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
+
 	if _, err := env.Call(cancelled, "echo", nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("Call out of time = %v", err)
 	}
 
 	// A call in flight when the server goes, and any call after, ends with errServerGone.
 	waiting := make(chan error, 1)
+
 	go func() { _, err := env.Call(ctx, "hang", nil); waiting <- err }()
+
 	<-hung
 	toProxy.Close()
 	<-stopped
@@ -229,6 +246,7 @@ func TestProxy(t *testing.T) {
 // A call that cannot be sent (the pipe to the server is closed) fails as the server being gone.
 func TestProxySendFails(t *testing.T) {
 	t.Parallel()
+
 	pipeReader, pipeWriter := io.Pipe()
 	pipeReader.Close()
 
@@ -241,6 +259,7 @@ func TestProxySendFails(t *testing.T) {
 // Once Serve returns, no exit timer fires, set before or after. (That they fire is in the tests above.)
 func TestExitTimersStop(t *testing.T) {
 	t.Parallel()
+
 	codes := make(chan int, 2)
 	timers := &exitTimers{exit: func(code int) { codes <- code }}
 

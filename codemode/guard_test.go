@@ -11,6 +11,7 @@ import (
 // is an Error saying why, and the next program runs as usual.
 func TestGuardEndsTheWorker(t *testing.T) {
 	t.Parallel()
+
 	limits := testLimits
 	limits.Time = time.Minute
 
@@ -24,10 +25,12 @@ func TestGuardEndsTheWorker(t *testing.T) {
 		`return "x".repeat(1 << 30).length`:     "the program crashed", // over the memory limit, or the race detector's allocator gives up first
 	} {
 		start := time.Now()
+
 		_, err := isolated(t, limits, code)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", code, err, want)
 		}
+
 		t.Logf("%s: %v in %s", code, err, time.Since(start).Round(time.Millisecond))
 
 		if out, err := isolated(t, limits, "return rf.echo({ok: true})"); err != nil || out != `{"ok":true}` {

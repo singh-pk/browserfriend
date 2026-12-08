@@ -116,10 +116,12 @@ func (b *Browser) create(ctx context.Context, params map[string]any, work bool) 
 	}
 
 	b.opened.add(b.address, created.TargetID, false)
+
 	tab, err := b.Attach(ctx, created.TargetID)
 	if err != nil {
 		b.opened.drop(created.TargetID)
 		b.Call(ctx, "Target.closeTarget", map[string]any{"targetId": created.TargetID}, nil)
+
 		return nil, err
 	}
 
@@ -144,6 +146,7 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 	b.mutex.Lock()
 	b.tabs[attached.SessionID] = tab
 	b.mutex.Unlock()
+
 	go tab.dispatch()
 
 	if err := tab.Call(ctx, "Page.enable", nil, nil); err != nil {
@@ -173,6 +176,7 @@ func (t *Tab) Detach(ctx context.Context) error {
 // would raise its window over the person's work), and Show reports ErrHidden.
 func (t *Tab) Show(ctx context.Context) error {
 	t.unminimize(ctx)
+
 	var state string
 	if err := t.Eval(ctx, `document.visibilityState`, &state); err != nil {
 		return err
@@ -234,9 +238,11 @@ func (t *Tab) dispatch() {
 			t.mutex.Lock()
 			t.dialogs = append(t.dialogs, dialog.Type+": "+dialog.Message)
 			t.mutex.Unlock()
+
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
+
 				t.Call(ctx, "Page.handleJavaScriptDialog", map[string]any{"accept": dialog.Type == "alert"}, nil)
 			}()
 		case "Page.frameNavigated":
@@ -276,6 +282,7 @@ func (t *Tab) Dialogs() []string {
 
 	dialogs := t.dialogs
 	t.dialogs = nil
+
 	return dialogs
 }
 
@@ -301,6 +308,7 @@ func (t *Tab) Call(ctx context.Context, method string, params, result any) error
 func (t *Tab) Close(ctx context.Context) error {
 	t.forget()
 	t.browser.opened.drop(t.TargetID)
+
 	return t.browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": t.TargetID}, nil)
 }
 
@@ -321,6 +329,7 @@ func (t *Tab) navigate(ctx context.Context, pageURL string, until chan struct{})
 	pageURL = t.browser.opened.url(pageURL) // from the dev sandbox while it is on
 	drain(t.loaded)
 	drain(t.ready)
+
 	var result struct {
 		FrameID   cdp.FrameID `json:"frameId"`
 		ErrorText string      `json:"errorText"`
@@ -369,6 +378,7 @@ func (t *Tab) mainFrame(ctx context.Context) (cdp.FrameID, error) {
 	t.mutex.Lock()
 	frame := t.frame
 	t.mutex.Unlock()
+
 	if frame != "" {
 		return frame, nil
 	}
@@ -394,6 +404,7 @@ func (t *Tab) mainFrame(ctx context.Context) (cdp.FrameID, error) {
 func randomName() string {
 	randomBytes := make([]byte, 6)
 	rand.Read(randomBytes)
+
 	return "w" + hex.EncodeToString(randomBytes)
 }
 
@@ -413,6 +424,7 @@ func (t *Tab) isolatedWorld(ctx context.Context) (runtime.ExecutionContextID, er
 	t.mutex.Lock()
 	world := t.world
 	t.mutex.Unlock()
+
 	if world != 0 {
 		return world, nil
 	}
@@ -444,14 +456,17 @@ func (t *Tab) Eval(ctx context.Context, expression string, out any) error {
 		}
 
 		var result runtime.EvaluateResult
+
 		err = t.Call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "contextId": world, "returnByValue": true, "awaitPromise": true}, &result)
 		if err != nil {
 			if attempt == 0 && strings.Contains(err.Error(), "context") {
 				t.mutex.Lock()
 				t.world, t.frame = 0, "" // navigated meanwhile: make a new world
 				t.mutex.Unlock()
+
 				continue
 			}
+
 			return err
 		}
 
@@ -460,12 +475,14 @@ func (t *Tab) Eval(ctx context.Context, expression string, out any) error {
 			if result.ExceptionDetails.Exception != nil && result.ExceptionDetails.Exception.Description != "" {
 				message = result.ExceptionDetails.Exception.Description
 			}
+
 			return errors.New("script error: " + message)
 		}
 
 		if out != nil && result.Result != nil && len(result.Result.Value) > 0 {
 			return jsonv2.Unmarshal(result.Result.Value, out, chromedp.DefaultUnmarshalOptions)
 		}
+
 		return nil
 	}
 

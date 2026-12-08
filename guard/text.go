@@ -13,11 +13,13 @@ func shorten(text string, limit int) string {
 	if utf8.RuneCountInString(text) <= limit {
 		return text
 	}
+
 	if limit < 2 {
 		return ""
 	}
 
 	runes := []rune(text)
+
 	cut := limit - 1
 	for i := cut; i > limit*2/3; i-- {
 		if runes[i] == ' ' {
@@ -25,5 +27,6 @@ func shorten(text string, limit int) string {
 			break
 		}
 	}
+
 	return strings.TrimRight(string(runes[:cut]), " ,;:-") + "…"
 }

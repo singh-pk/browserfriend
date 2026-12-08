@@ -50,6 +50,7 @@ type noteInput struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
+
 	fixture := &fixture{}
 	fixture.tool = New(Config{
 		Global: "ex", Intro: "Run a program.\nFunctions:\n", Example: "return ex.status()",
@@ -58,8 +59,10 @@ func newFixture(t *testing.T) *fixture {
 		Events: func() []any {
 			fixture.mutex.Lock()
 			defer fixture.mutex.Unlock()
+
 			events := fixture.events
 			fixture.events = nil
+
 			return events
 		},
 	})
@@ -81,6 +84,7 @@ func newFixture(t *testing.T) *fixture {
 			case "panic":
 				panic("boom")
 			}
+
 			return nil, errors.New("plain")
 		})
 	Add(fixture.tool, Func{Name: "page_click", Summary: "click an element", Description: "Clicks.", Schema: Object{"type": "object", "required": []string{"ref"}, "properties": Object{
@@ -97,16 +101,19 @@ func newFixture(t *testing.T) *fixture {
 	fixture.tool.Register(server)
 
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()
+
 	session, err := server.Connect(t.Context(), serverTransport, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { session.Close() })
 
 	fixture.client, err = mcp.NewClient(&mcp.Implementation{Name: "client"}, nil).Connect(t.Context(), clientTransport, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { fixture.client.Close() })
 
 	return fixture
@@ -115,6 +122,7 @@ func newFixture(t *testing.T) *fixture {
 // program runs code through the MCP tool and returns every text of its result, and whether it failed.
 func (f *fixture) program(t *testing.T, code string) (string, bool) {
 	t.Helper()
+
 	result, err := f.client.CallTool(t.Context(), &mcp.CallToolParams{Name: "ex", Arguments: map[string]any{"code": code}})
 	if err != nil {
 		t.Fatal(err)

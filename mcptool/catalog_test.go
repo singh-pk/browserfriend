@@ -45,6 +45,7 @@ func TestUnknownName(t *testing.T) {
 // The catalog's signature is compact; help's spells out every enum value.
 func TestSignature(t *testing.T) {
 	t.Parallel()
+
 	schema := Object{"type": "object", "required": []string{"b", "a"}, "properties": Object{
 		"a": Object{"type": "string"}, "b": Object{"type": "integer"}, "c": Object{"type": "string", "enum": []string{"1", "2", "3", "4", "5", "6"}},
 		"d": Object{"type": "number"}, "e": Object{"type": "array", "items": Object{"type": "boolean"}},
@@ -68,6 +69,7 @@ func TestSignature(t *testing.T) {
 // Parameter notes are the parameters with a description, sorted by name.
 func TestParameterNotes(t *testing.T) {
 	t.Parallel()
+
 	schema := Object{"type": "object", "properties": Object{
 		"z":    Object{"type": "string", "description": "Last."},
 		"rows": Object{"type": "array", "description": "Rows."},
@@ -78,4 +80,3 @@ func TestParameterNotes(t *testing.T) {
 		t.Errorf("parameterNotes = %q", got)
 	}
 }
-

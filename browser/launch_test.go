@@ -37,9 +37,11 @@ func TestLaunch(t *testing.T) {
 	if got, failure := launch(fakeExecutable(t, `echo "DevTools listening on `+webSocket+`" >&2`), nil, 10*time.Second); got != webSocket || failure != "" {
 		t.Errorf("started: %q %q", got, failure)
 	}
+
 	if got, failure := launch(fakeExecutable(t, `echo "no debugging" >&2; exit 3`), nil, 10*time.Second); got != "" || !strings.HasPrefix(failure, "The browser exited before its debugging port opened (exit status 3") {
 		t.Errorf("exited: %q %q", got, failure)
 	}
+
 	if _, failure := launch(filepath.Join(t.TempDir(), "missing"), nil, 10*time.Second); !strings.HasPrefix(failure, "Could not start the browser: ") {
 		t.Errorf("missing exe: %q", failure)
 	}
@@ -50,9 +52,13 @@ func TestLaunch(t *testing.T) {
 func TestAwaitDevTools(t *testing.T) {
 	t.Parallel()
 
-	const webSocket = "ws://127.0.0.1:9333/devtools/browser/abc"
-	const silent = "Browser started but its debugging port did not answer within 0 seconds."
+	const (
+		webSocket = "ws://127.0.0.1:9333/devtools/browser/abc"
+		silent    = "Browser started but its debugging port did not answer within 0 seconds."
+	)
+
 	exitErr := errors.New("exit status 1")
+
 	for _, test := range []struct {
 		name      string
 		ready     []string // sent on ready before it closes; nil: ready stays open
@@ -74,6 +80,7 @@ func TestAwaitDevTools(t *testing.T) {
 			for _, address := range test.ready {
 				ready <- address
 			}
+
 			if test.ready != nil {
 				close(ready)
 			}
@@ -94,6 +101,7 @@ func TestAwaitDevTools(t *testing.T) {
 // The debugging address comes from a whole "DevTools listening on" line of the browser's stderr file.
 func TestDevToolsURLIn(t *testing.T) {
 	t.Parallel()
+
 	for input, want := range map[string]string{
 		"\nDevTools listening on ws://127.0.0.1:9333/devtools/browser/0b6c\n":                 "ws://127.0.0.1:9333/devtools/browser/0b6c",
 		"[1:2:WARNING] x\nDevTools listening on ws://127.0.0.1:9333/devtools/browser/a\nmore": "ws://127.0.0.1:9333/devtools/browser/a",
@@ -111,6 +119,7 @@ func TestDevToolsURLIn(t *testing.T) {
 
 func TestArgValue(t *testing.T) {
 	t.Parallel()
+
 	for _, test := range []struct {
 		args []string
 		want string

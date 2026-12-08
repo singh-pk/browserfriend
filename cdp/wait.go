@@ -32,6 +32,7 @@ const waitJS = `new Promise(res => {
 func (t *Tab) WaitFor(ctx context.Context, condition string, out any) (bool, error) {
 	for ctx.Err() == nil {
 		var raw json.RawMessage
+
 		err := t.Eval(ctx, fmt.Sprintf(waitJS, condition, remainingMS(ctx)), &raw)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -42,8 +43,10 @@ func (t *Tab) WaitFor(ctx context.Context, condition string, out any) (bool, err
 				if !t.awaitLoad(ctx) {
 					return false, nil
 				}
+
 				continue
 			}
+
 			return false, err
 		}
 
@@ -54,6 +57,7 @@ func (t *Tab) WaitFor(ctx context.Context, condition string, out any) (bool, err
 		if out != nil {
 			return true, json.Unmarshal(raw, out)
 		}
+
 		return true, nil
 	}
 

@@ -17,6 +17,7 @@ import (
 // Connect needs a tab registry and a browser that answers.
 func TestConnect(t *testing.T) {
 	t.Parallel()
+
 	fake := newFake(t, nil)
 	if _, err := Connect(testContext(t), fake.address, nil); err == nil || !strings.Contains(err.Error(), "tab registry") {
 		t.Errorf("connected without a tab registry: %v", err)
@@ -28,6 +29,7 @@ func TestConnect(t *testing.T) {
 	}
 
 	fake.server.Close()
+
 	if _, err := Connect(testContext(t), fake.address, &Tabs{}); err == nil {
 		t.Error("connected to a closed server")
 	}
@@ -37,16 +39,19 @@ func TestConnect(t *testing.T) {
 // serial: swaps os.Stderr.
 func TestConnectLogs(t *testing.T) {
 	t.Setenv("BF_CDP_LOG", "1")
+
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	stderr := os.Stderr
+
 	os.Stderr = writer
 	defer func() { os.Stderr = stderr }()
 
 	fake := newFake(t, nil)
+
 	browser, err := Connect(testContext(t), fake.address, &Tabs{})
 	if err != nil {
 		t.Fatal(err)
@@ -59,15 +64,20 @@ func TestConnectLogs(t *testing.T) {
 
 	browser.Close()
 	<-browser.closed
+
 	os.Stderr = stderr
+
 	writer.Close()
+
 	raw, _ := io.ReadAll(reader)
 	out := string(raw)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	found := false
+
 	for _, line := range lines {
 		if strings.Contains(line, "Test.logged") {
 			found = true
+
 			if len(line) > 320 || !strings.HasSuffix(line, "…") || !utf8.ValidString(line) {
 				t.Errorf("logged line not cut to 300 bytes of valid text: %d bytes %q", len(line), line)
 			}
@@ -88,17 +98,22 @@ func TestCallMatchesRepliesByID(t *testing.T) {
 		case "Test.fast":
 			return reply{result: map[string]any{"n": 2}}, true
 		}
+
 		return reply{}, false
 	})
 
 	browser := connect(t, fake)
-	var slow struct {
-		N int `json:"n"`
-	}
-	var slowErr error
-	var group sync.WaitGroup
+
+	var (
+		slow struct {
+			N int `json:"n"`
+		}
+		slowErr error
+		group   sync.WaitGroup
+	)
 	group.Go(func() { slowErr = browser.Call(testContext(t), "Test.slow", map[string]any{"x": 1}, &slow) })
 	fake.waitFor("Test.slow", 1)
+
 	var fast struct {
 		N int `json:"n"`
 	}
@@ -107,6 +122,7 @@ func TestCallMatchesRepliesByID(t *testing.T) {
 	}
 
 	group.Wait()
+
 	if slowErr != nil || slow.N != 1 {
 		t.Fatalf("slow: %v %+v (answered out of order, must still match by id)", slowErr, slow)
 	}
@@ -133,6 +149,7 @@ func TestCallErrors(t *testing.T) {
 		case "Test.odd":
 			return reply{result: []any{1}}, true // not the object asked for
 		}
+
 		return reply{}, false
 	})
 
@@ -151,6 +168,7 @@ func TestCallErrors(t *testing.T) {
 	browser.mutex.Lock()
 	left := len(browser.pending)
 	browser.mutex.Unlock()
+
 	if left != 0 {
 		t.Errorf("%d pending calls left after timeout", left)
 	}
@@ -176,6 +194,7 @@ func TestNonTextFramesAreSkipped(t *testing.T) {
 	fake.writeMu.Lock()
 	websocket.Message.Send(connection, []byte{1, 2, 3}) // a binary frame
 	fake.writeMu.Unlock()
+
 	if err := browser.Call(testContext(t), "Test.ping", nil, nil); err != nil || browser.Closed() {
 		t.Fatalf("connection must survive a binary frame: %v", err)
 	}
@@ -186,12 +205,14 @@ func TestConnectionClosed(t *testing.T) {
 	fake := newFake(t, func(message fakeMessage) (reply, bool) { return reply{drop: true}, message.Method == "Test.hang" })
 	browser := connect(t, fake)
 	fake.waitForConnection(t, browser)
+
 	if browser.Closed() {
 		t.Fatal("closed too early")
 	}
 
 	callErr := make(chan error, 1)
 	go func() { callErr <- browser.Call(context.Background(), "Test.hang", nil, nil) }()
+
 	fake.waitFor("Test.hang", 1)
 	fake.close()
 
@@ -205,6 +226,7 @@ func TestConnectionClosed(t *testing.T) {
 	}
 
 	<-browser.closed
+
 	if !browser.Closed() {
 		t.Error("Closed() false after close")
 	}
@@ -218,6 +240,7 @@ func TestConnectionClosed(t *testing.T) {
 func TestBrowserClose(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, nil)
+
 	browser, tab := newTab(t, fake)
 	if err := browser.Close(); err != nil {
 		t.Fatal(err)
@@ -226,6 +249,7 @@ func TestBrowserClose(t *testing.T) {
 	browser.mutex.Lock()
 	routed := len(browser.tabs)
 	browser.mutex.Unlock()
+
 	if routed != 0 {
 		t.Errorf("%d tabs still routed", routed)
 	}
@@ -241,10 +265,13 @@ func TestBrowserClose(t *testing.T) {
 
 func TestQueue(t *testing.T) {
 	t.Parallel()
+
 	events := newQueue()
 	events.push(event{Method: "a"})
 	events.push(event{Method: "b"})
+
 	got := make(chan string, 3)
+
 	go func() {
 		for {
 			popped, ok := events.pop()
@@ -262,16 +289,19 @@ func TestQueue(t *testing.T) {
 	}
 
 	events.push(event{Method: "c"})
+
 	if <-got != "c" {
 		t.Fatal("pop must wake for a later push")
 	}
 
 	events.close()
+
 	if _, ok := <-got; ok {
 		t.Fatal("pop must end after close")
 	}
 
 	events.push(event{Method: "d"})
+
 	if _, ok := events.pop(); ok {
 		t.Error("push after close must be dropped")
 	}

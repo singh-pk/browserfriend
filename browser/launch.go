@@ -46,18 +46,22 @@ func launchDirect(executable string, args []string, wait time.Duration) (webSock
 	if err != nil {
 		return "", "Could not start the browser: " + err.Error()
 	}
+
 	command.Stderr = stderrWriter
 
 	if err := command.Start(); err != nil {
 		stderrReader.Close()
 		stderrWriter.Close()
+
 		return "", "Could not start the browser: " + err.Error()
 	}
+
 	stderrWriter.Close() // the child holds its own copy
 
 	return awaitDevTools(ReadDevToolsURL(stderrReader), func() <-chan error {
 		exited := make(chan error, 1)
 		go func() { exited <- command.Wait() }()
+
 		return exited
 	}(), wait)
 }
@@ -117,6 +121,7 @@ func awaitDevTools(ready <-chan string, exited <-chan error, wait time.Duration)
 			if ok {
 				return webSocket, ""
 			}
+
 			return "", gone(err)
 		case <-timeout.C:
 		}

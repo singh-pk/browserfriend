@@ -73,6 +73,7 @@ func Connect(ctx context.Context, wsURL string, tabs *Tabs) (*Browser, error) {
 	}
 
 	browser := &Browser{connection: connection, pending: map[int64]chan *cdproto.Message{}, tabs: map[target.SessionID]*Tab{}, closed: make(chan struct{}), opened: tabs, address: wsURL}
+
 	browser.SetTiming(DefaultTiming)
 	go browser.read()
 
@@ -92,6 +93,7 @@ func (b *Browser) Closed() bool {
 // Close closes the connection. Tabs opened through it stay open unless closed first.
 func (b *Browser) Close() error {
 	b.mutex.Lock()
+
 	tabs := make([]*Tab, 0, len(b.tabs))
 	for _, tab := range b.tabs {
 		tabs = append(tabs, tab)
@@ -116,12 +118,14 @@ func (b *Browser) read() {
 			}
 
 			b.mutex.Lock()
+
 			b.err = err
 			for id, replies := range b.pending {
 				close(replies)
 				delete(b.pending, id)
 			}
 			b.mutex.Unlock()
+
 			return
 		}
 
@@ -130,15 +134,18 @@ func (b *Browser) read() {
 			replies := b.pending[message.ID]
 			delete(b.pending, message.ID)
 			b.mutex.Unlock()
+
 			if replies != nil {
 				replies <- message
 			}
+
 			continue
 		}
 
 		b.mutex.Lock()
 		tab := b.tabs[message.SessionID]
 		b.mutex.Unlock()
+
 		if tab != nil {
 			tab.events.push(event{Method: string(message.Method), Params: message.Params})
 		}
@@ -149,6 +156,7 @@ func (b *Browser) read() {
 func (b *Browser) call(ctx context.Context, session target.SessionID, method string, params, result any) error {
 	id := b.nextID.Add(1)
 	message := &cdproto.Message{ID: id, SessionID: session, Method: cdproto.MethodType(method)}
+
 	if params != nil {
 		encoded, err := jsonv2.Marshal(params, chromedp.DefaultMarshalOptions)
 		if err != nil {
@@ -165,6 +173,7 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 		b.mutex.Unlock()
 		return fmt.Errorf("%w: %w", ErrClosed, b.err)
 	}
+
 	b.pending[id] = replies
 	b.mutex.Unlock()
 
@@ -172,6 +181,7 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 		b.mutex.Lock()
 		delete(b.pending, id)
 		b.mutex.Unlock()
+
 		return err
 	}
 
@@ -180,6 +190,7 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 		b.mutex.Lock()
 		delete(b.pending, id)
 		b.mutex.Unlock()
+
 		return ctx.Err()
 	case answer, ok := <-replies:
 		if !ok {
@@ -193,6 +204,7 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 		if result != nil && len(answer.Result) > 0 {
 			return jsonv2.Unmarshal(answer.Result, result, chromedp.DefaultUnmarshalOptions)
 		}
+
 		return nil
 	}
 }
@@ -218,6 +230,7 @@ type queue struct {
 func newQueue() *queue {
 	created := &queue{}
 	created.condition = sync.NewCond(&created.mutex)
+
 	return created
 }
 

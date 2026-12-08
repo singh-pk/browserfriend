@@ -37,12 +37,15 @@ func TestValidate(t *testing.T) {
 	} {
 		config := good
 		change(&config)
+
 		if err := config.Validate(); !errors.Is(err, ErrBadConfig) {
 			t.Errorf("%s: %v", name, err)
 		}
+
 		if _, err := Ensure(config); !errors.Is(err, ErrBadConfig) {
 			t.Errorf("%s: Ensure %v", name, err)
 		}
+
 		if err := Close(config); !errors.Is(err, ErrBadConfig) {
 			t.Errorf("%s: Close %v", name, err)
 		}
@@ -50,6 +53,7 @@ func TestValidate(t *testing.T) {
 
 	for _, port := range []int{1, 65535} {
 		config := good
+
 		config.Port = port
 		if err := config.Validate(); err != nil {
 			t.Errorf("port %d refused: %v", port, err)
@@ -62,10 +66,12 @@ func TestValidateWithoutSavePort(t *testing.T) {
 	t.Parallel()
 
 	config := quietConfig(t)
+
 	config.SavePort = nil
 	if _, err := Ensure(config); !errors.Is(err, ErrBadConfig) || !strings.Contains(err.Error(), "SavePort") {
 		t.Errorf("Ensure without SavePort: %v", err)
 	}
+
 	if err := Close(config); err != nil {
 		t.Errorf("Close without SavePort: %v", err)
 	}
@@ -87,10 +93,12 @@ func TestConfigNames(t *testing.T) {
 	}
 
 	config := temporaryConfig(t)
+
 	config.Name = ""
 	if err := config.Validate(); err != nil {
 		t.Errorf("no name refused: %v", err)
 	}
+
 	if config.name() != "the browser" {
 		t.Errorf("no name: %q", config.name())
 	}
@@ -111,15 +119,19 @@ func TestEnsureDir(t *testing.T) {
 	if err := (Config{}).ensureDir(folder); err != nil {
 		t.Fatal(err)
 	}
+
 	if info, err := os.Stat(folder); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
 		t.Errorf("folder not made private: %v", err)
 	}
+
 	if err := (Config{}).ensureDir("relative/dir"); err == nil {
 		t.Error("a relative folder was made")
 	}
 
 	var asked os.FileMode
+
 	refused := errors.New("the data was deleted")
+
 	config := Config{EnsureDir: func(_ string, permissions os.FileMode) error { asked = permissions; return refused }}
 	if err := config.ensureDir(folder); err != refused || asked != 0o700 {
 		t.Errorf("EnsureDir: %v, asked for %v", err, asked)
@@ -144,12 +156,14 @@ func TestWriteFileTemporaryName(t *testing.T) {
 			}
 		})
 	}
+
 	group.Wait()
 
 	record, err := os.ReadFile(config.SessionFile)
 	if err != nil || len(record) != 4096 || strings.Count(string(record), string(record[:1])) != 4096 {
 		t.Errorf("mixed or missing record: %d bytes, %v", len(record), err)
 	}
+
 	if info, err := os.Stat(config.SessionFile); err == nil && runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("record mode %v", info.Mode().Perm())
 	}
@@ -167,8 +181,10 @@ func TestMovedOff(t *testing.T) {
 	t.Parallel()
 
 	config := temporaryConfig(t)
+
 	lock := config.lock()
 	defer lock.unlock()
+
 	if _, ok := lock.movedOff(config.Port); ok {
 		t.Error("followed a move before any")
 	}
@@ -177,13 +193,16 @@ func TestMovedOff(t *testing.T) {
 	if movedTo, ok := lock.movedOff(9333); !ok || movedTo != 20001 {
 		t.Errorf("from the old port: %d %v", movedTo, ok)
 	}
+
 	if _, ok := lock.movedOff(20001); ok {
 		t.Error("followed a move from the new port")
 	}
 
 	other := temporaryConfig(t) // another profile: a lock of its own
+
 	otherLock := other.lock()
 	defer otherLock.unlock()
+
 	if otherLock == lock {
 		t.Error("two profiles share a lock")
 	}

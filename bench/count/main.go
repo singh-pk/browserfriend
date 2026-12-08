@@ -16,7 +16,9 @@ func main() {
 	base := total(".")
 	files := os.Args[1:]
 	counts := make([]int, len(files))
+
 	var waitGroup sync.WaitGroup
+
 	limit := make(chan struct{}, 8)
 
 	for i, file := range files {
@@ -28,12 +30,15 @@ func main() {
 			if err != nil {
 				log.Fatal(err)
 			}
+
 			if len(data) == 0 {
 				data = []byte(".")
 			}
+
 			counts[i] = total(string(data)) - base
 		})
 	}
+
 	waitGroup.Wait()
 
 	for i, file := range files {
@@ -47,6 +52,7 @@ func total(prompt string) int {
 		"--system-prompt", "Reply ok.", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence")
 	cmd.Stdin = strings.NewReader(prompt)
 	cmd.Stderr = os.Stderr
+
 	out, err := cmd.Output()
 	if err != nil {
 		log.Fatal(err)
@@ -62,5 +68,6 @@ func total(prompt string) int {
 	if err := json.Unmarshal(out, &result); err != nil {
 		log.Fatal(err)
 	}
+
 	return result.Usage.Input + result.Usage.CacheCreate + result.Usage.CacheRead
 }

@@ -88,18 +88,22 @@ func (s *Server) open(ctx context.Context, arguments args) (any, error) {
 	if !strings.Contains(address, "://") {
 		address = "https://" + address
 	}
+
 	if parsed, err := url.Parse(address); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return nil, errors.New("open takes an http or https address")
 	}
 
-	var tab *cdp.Tab
-	var id string
-	var err error
+	var (
+		tab *cdp.Tab
+		id  string
+		err error
+	)
 	if arguments.Tab == "" {
 		tab, id, err = s.newTab(ctx)
 	} else {
 		tab, id, err = s.tab(ctx, arguments.Tab)
 	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -107,6 +111,7 @@ func (s *Server) open(ctx context.Context, arguments args) (any, error) {
 	if err := s.pace(ctx, address); err != nil {
 		return nil, err
 	}
+
 	if err := tab.Open(ctx, address); err != nil {
 		return nil, err
 	}
@@ -120,6 +125,7 @@ func (s *Server) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+
 	tab, err := connection.NewWindow(ctx)
 	if err != nil {
 		return nil, "", err
@@ -127,9 +133,11 @@ func (s *Server) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	s.tabCount++
 	id := "t" + strconv.Itoa(s.tabCount)
 	s.targetIDs[id], s.attached[id], s.currentTab = string(tab.TargetID), tab, id
+
 	return tab, id, nil
 }
 
@@ -168,6 +176,7 @@ func (s *Server) typeText(ctx context.Context, arguments args) (any, error) {
 		if err := tab.SelectAll(ctx); err != nil {
 			return nil, err
 		}
+
 		if err := tab.Press(ctx, "Backspace"); err != nil {
 			return nil, err
 		}
@@ -200,6 +209,7 @@ func (s *Server) selectOption(ctx context.Context, arguments args) (any, error) 
 		Type, Text string
 		Options    []string
 	}
+
 	raw, err := page.Query(ctx, tab, `const element = pageTools.element(`+cdp.QuoteJS(arguments.Ref)+`); if (!element || element.tagName !== 'SELECT') return null;
 const options = [...element.options].map(o => o.text.trim()), want = `+cdp.QuoteJS(strings.ToLower(arguments.Option))+`;
 let i = options.findIndex(o => o.toLowerCase() === want); if (i < 0) i = options.findIndex(o => o.toLowerCase().startsWith(want));
@@ -210,12 +220,15 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 	if err == nil && string(raw) == "null" {
 		err = errors.New(arguments.Ref + " is not a dropdown on the page now: take a new snapshot (for a custom dropdown, click it, then click the option)")
 	}
+
 	if err == nil {
 		err = json.Unmarshal(raw, &pick)
 	}
+
 	if err == nil && pick.Text == "" {
 		err = fmt.Errorf("no option %q; the options are %q", arguments.Option, pick.Options)
 	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -228,6 +241,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 	if err == nil && string(got) != strconv.Quote(pick.Text) {
 		err = fmt.Errorf("typing %q did not pick %q (the dropdown shows %s)", pick.Type, pick.Text, got)
 	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -262,6 +276,7 @@ func (s *Server) scroll(ctx context.Context, arguments args) (any, error) {
 	if err := tab.Wheel(ctx, dy); err != nil {
 		return nil, err
 	}
+
 	if err := tab.ScrollEnd(ctx); err != nil {
 		return nil, err
 	}
@@ -292,15 +307,18 @@ func (s *Server) wait(ctx context.Context, arguments args) (any, error) {
 		if err := clock.Sleep(ctx, time.Duration(arguments.Milliseconds)*time.Millisecond); err != nil {
 			return nil, err
 		}
+
 		return s.status(ctx, tab, id)
 	}
 
 	waitCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+
 	ok, err := tab.WaitFor(waitCtx, "document.body && document.body.innerText.includes("+cdp.QuoteJS(arguments.Text)+")", nil)
 	if err == nil && !ok {
 		err = fmt.Errorf("%q did not appear within 30 s", arguments.Text)
 	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -328,9 +346,11 @@ func (s *Server) close(ctx context.Context, arguments args) (any, error) {
 	}
 
 	err = tab.Close(ctx)
+
 	s.mutex.Lock()
 	delete(s.targetIDs, id)
 	delete(s.attached, id)
+
 	if s.currentTab == id {
 		s.currentTab = ""
 	}

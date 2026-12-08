@@ -59,5 +59,6 @@ func (t *Tool) check(function *function, args json.RawMessage) (json.RawMessage,
 func (t *Tool) invalid(function *function, why string) error {
 	why = strings.ReplaceAll(why, "validating root: ", "")
 	why = strings.ReplaceAll(why, "validating /properties/", "")
+
 	return fmt.Errorf("%s: invalid arguments: %s\n\n%s", function.Name, why, t.help(function))
 }

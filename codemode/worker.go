@@ -26,11 +26,13 @@ const WorkerCommand = "codemode-worker"
 // server closes the pipe, and grace past the program's time limit in any case.
 func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int {
 	guard(os.Stderr)
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	server := &proxy{out: &sender{writer: out}, waiting: map[int64]chan message{}}
 	reader := newLines(in, 0)
+
 	start, err := reader.next()
 	if err != nil || start.Operation != operationStart || start.Limits == nil {
 		fmt.Fprintln(os.Stderr, "codemode-worker: no program to run:", err)
@@ -40,18 +42,22 @@ func Serve(in io.Reader, out io.Writer, version string, exit func(code int)) int
 	if start.Version != version {
 		refusal := fmt.Sprintf("the server was updated: restart the session (this session runs %s, the installed server is %s)", start.Version, version)
 		server.out.send(message{Operation: operationDone, Text: refusal, Failed: true})
+
 		return 1
 	}
 
 	timers := &exitTimers{exit: exit}
 	defer timers.stop()
+
 	timers.after(start.Limits.Time+grace, "the program outlived its time limit")
+
 	go server.read(reader, func() {
 		cancel()
 		timers.after(grace, "the server closed the pipe")
 	})
 
 	result, err := Run(ctx, server.env(ctx, start.Global, start.Names), *start.Limits, start.Code)
+
 	done := message{Operation: operationDone, Text: string(result)} // a string, so the server gets the JSON byte for byte
 	if err != nil {
 		done = message{Operation: operationDone, Text: err.Error(), Failed: true}
@@ -77,6 +83,7 @@ type exitTimers struct {
 func (t *exitTimers) after(delay time.Duration, why string) {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
+
 	if t.stopped {
 		return
 	}
@@ -96,6 +103,7 @@ func (t *exitTimers) after(delay time.Duration, why string) {
 func (t *exitTimers) stop() {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
+
 	t.stopped = true
 
 	for _, timer := range t.timers {
@@ -119,6 +127,7 @@ func (p *proxy) read(reader *lines, stop context.CancelFunc) {
 		reply, err := reader.next()
 		if err != nil {
 			p.mutex.Lock()
+
 			p.gone = true
 			for id, waiter := range p.waiting {
 				close(waiter)
@@ -127,6 +136,7 @@ func (p *proxy) read(reader *lines, stop context.CancelFunc) {
 			p.mutex.Unlock()
 
 			stop()
+
 			return
 		}
 
@@ -150,11 +160,13 @@ func (p *proxy) ask(ctx context.Context, request message) (string, error) {
 	}
 
 	replies := make(chan message, 1)
+
 	p.mutex.Lock()
 	if p.gone {
 		p.mutex.Unlock()
 		return "", errServerGone
 	}
+
 	p.next++
 	request.ID = p.next
 	p.waiting[request.ID] = replies
@@ -169,9 +181,11 @@ func (p *proxy) ask(ctx context.Context, request message) (string, error) {
 		if !ok {
 			return "", errServerGone
 		}
+
 		if reply.Failed {
 			return "", errors.New(reply.Text)
 		}
+
 		return reply.Text, nil
 	case <-ctx.Done():
 		return "", ctx.Err()

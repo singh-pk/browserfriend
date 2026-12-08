@@ -4,6 +4,7 @@ import "testing"
 
 func TestShorten(t *testing.T) {
 	t.Parallel()
+
 	for _, test := range []struct {
 		input string
 		limit int
@@ -26,6 +27,7 @@ func TestShorten(t *testing.T) {
 
 func TestSquash(t *testing.T) {
 	t.Parallel()
+
 	if got := squash("  a \n\t b  c "); got != "a b c" {
 		t.Errorf("squash = %q", got)
 	}

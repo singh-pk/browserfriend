@@ -38,6 +38,7 @@ func TestFailures(t *testing.T) {
 // Arguments the schema allows but In cannot hold fail the call, naming the function.
 func TestUndecodableArguments(t *testing.T) {
 	t.Parallel()
+
 	fixture := newFixture(t)
 	if result := fixture.tool.functions["note"].run(t.Context(), json.RawMessage(`{"text": 3}`)); !result.IsError || !strings.HasPrefix(text(result), "arguments for note: ") {
 		t.Errorf("undecodable: %s", text(result))
@@ -68,6 +69,7 @@ func TestEvents(t *testing.T) {
 // Misconfiguration is a programming error, found at once.
 func TestMisuse(t *testing.T) {
 	t.Parallel()
+
 	good := Config{Global: "ex", Example: "return ex.a()", Limits: codemode.Limits{Time: time.Second, Calls: 1, Result: 1, Parallel: 1}, Worker: testWorker}
 	for name, mess := range map[string]func(*Config){
 		"without a worker":         func(config *Config) { config.Worker = codemode.Worker{} },
@@ -85,6 +87,7 @@ func TestMisuse(t *testing.T) {
 
 	tool := New(good)
 	none := func(context.Context, struct{}) (any, error) { return nil, nil }
+
 	for _, bad := range []string{"", "ex.a", "A", "1a", "a-b", "_a"} {
 		panics(t, "Add "+bad, func() { Add(tool, Func{Name: bad, Schema: Object{"type": "object"}}, none) })
 	}
@@ -99,11 +102,13 @@ func TestMisuse(t *testing.T) {
 
 func panics(t *testing.T, name string, function func()) {
 	t.Helper()
+
 	defer func() {
 		if recover() == nil {
 			t.Errorf("%s did not panic", name)
 		}
 	}()
+
 	function()
 }
 
@@ -129,6 +134,7 @@ func TestText(t *testing.T) {
 // Results are compact, and keep < > & as they are, as JSON.stringify does.
 func TestCompactJSON(t *testing.T) {
 	t.Parallel()
+
 	if got := compactJSON(map[string]any{"a": "<b>&", "n": []int{1, 2}}); got != `{"a":"<b>&","n":[1,2]}` {
 		t.Errorf("compactJSON = %s", got)
 	}

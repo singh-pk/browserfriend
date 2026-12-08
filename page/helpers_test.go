@@ -21,6 +21,7 @@ func chromeTab(t *testing.T) (context.Context, *cdp.Tab) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	connection.SetTiming(cdp.Timing{Pace: 0.05, InputAckMs: 8000})
 	t.Cleanup(func() { connection.Close() })
 

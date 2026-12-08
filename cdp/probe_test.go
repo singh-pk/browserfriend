@@ -10,9 +10,13 @@ import (
 
 func TestMainWorldAndRuntimeProbe(t *testing.T) {
 	t.Parallel()
-	var mutex sync.Mutex
-	var value any = "hello"
-	var expression string
+
+	var (
+		mutex      sync.Mutex
+		value      any = "hello"
+		expression string
+	)
+
 	answer := func(next any) { mutex.Lock(); value = next; mutex.Unlock() }
 	fake := newFake(t, func(message fakeMessage) (reply, bool) {
 		if message.Method != "Runtime.evaluate" {
@@ -21,14 +25,18 @@ func TestMainWorldAndRuntimeProbe(t *testing.T) {
 
 		mutex.Lock()
 		defer mutex.Unlock()
+
 		expression, _ = message.Params["expression"].(string)
+
 		if value == "fail" {
 			return reply{err: "Internal error"}, true
 		}
+
 		return evaluated(value), true
 	})
 
 	_, tab := newTab(t, fake)
+
 	result, err := tab.MainWorld(testContext(t), `done("hello")`)
 	if err != nil || result != "hello" {
 		t.Fatalf("MainWorld: %q %v", result, err)
@@ -37,11 +45,13 @@ func TestMainWorldAndRuntimeProbe(t *testing.T) {
 	mutex.Lock()
 	sent := expression
 	mutex.Unlock()
+
 	if !strings.Contains(sent, "createElement('script')") || !strings.Contains(sent, `done(\"hello\")`) {
 		t.Errorf("expression does not run the code as a page script: %s", sent)
 	}
 
 	answer(nil)
+
 	if _, err := tab.MainWorld(testContext(t), "done(1)"); err == nil || !strings.Contains(err.Error(), "did not run") {
 		t.Errorf("blocked script: %v", err)
 	}
@@ -51,17 +61,20 @@ func TestMainWorldAndRuntimeProbe(t *testing.T) {
 		want  bool
 	}{{"true", true}, {"false", false}} {
 		answer(test.value)
+
 		if watched, err := tab.RuntimeWatched(testContext(t)); err != nil || watched != test.want {
 			t.Errorf("RuntimeWatched with %v: %v %v", test.value, watched, err)
 		}
 	}
 
 	answer(nil)
+
 	if _, err := tab.RuntimeWatched(testContext(t)); err == nil {
 		t.Error("RuntimeWatched must fail when the probe does not run")
 	}
 
 	answer("fail")
+
 	if _, err := tab.MainWorld(testContext(t), "done(1)"); err == nil || !strings.Contains(err.Error(), "Internal error") {
 		t.Errorf("a failed evaluation: %v", err)
 	}
@@ -87,6 +100,7 @@ func TestQuoteJS(t *testing.T) {
 // the page, and a second client that turns Runtime on is detected.
 func TestRuntimeProbe(t *testing.T) {
 	t.Parallel()
+
 	browser, tab, ctx := chromeTab(t)
 	if watched, err := tab.RuntimeWatched(ctx); err != nil || watched {
 		t.Fatalf("server tab looks watched: %v %v", watched, err)

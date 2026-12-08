@@ -21,6 +21,7 @@ func MkdirAll(directory string, permissions os.FileMode) error {
 	if !filepath.IsAbs(directory) {
 		return fmt.Errorf("refusing to create %q: not an absolute path (is the home set?)", directory)
 	}
+
 	return os.MkdirAll(directory, permissions)
 }
 
@@ -38,6 +39,7 @@ func Write(file string, data []byte, permissions os.FileMode) error {
 	if err != nil {
 		return err
 	}
+
 	temporary := temporaryFile.Name()
 	_, err = temporaryFile.Write(data)
 	err = errors.Join(err, temporaryFile.Close())
@@ -45,12 +47,15 @@ func Write(file string, data []byte, permissions os.FileMode) error {
 	if info, statErr := os.Stat(file); err == nil && statErr == nil {
 		err = os.Chmod(temporary, info.Mode().Perm()&permissions)
 	}
+
 	if err == nil {
 		err = rename(temporary, file)
 	}
+
 	if err != nil {
 		os.Remove(temporary)
 	}
+
 	return err
 }
 
@@ -63,6 +68,7 @@ func rename(from, to string) error {
 			!errors.Is(err, fs.ErrPermission) && !errors.Is(err, syscall.Errno(32)) { // ERROR_SHARING_VIOLATION
 			return err
 		}
+
 		time.Sleep(wait)
 	}
 }
@@ -73,6 +79,7 @@ func createTemp(file string, permissions os.FileMode) (*os.File, error) {
 	for {
 		var random [8]byte
 		rand.Read(random[:])
+
 		created, err := os.OpenFile(file+"."+hex.EncodeToString(random[:])+".tmp", os.O_RDWR|os.O_CREATE|os.O_EXCL, permissions)
 		if !errors.Is(err, fs.ErrExist) {
 			return created, err

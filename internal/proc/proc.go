@@ -21,14 +21,17 @@ func On(directory string) []int {
 	}
 
 	var pids []int
+
 	for _, pid := range candidates(directory) {
 		if pid == os.Getpid() {
 			continue
 		}
+
 		args, alive, err := Args(pid)
 		if err != nil || !alive {
 			continue
 		}
+
 		for _, argument := range args {
 			if names(argument, directory) {
 				pids = append(pids, pid)
@@ -36,6 +39,7 @@ func On(directory string) []int {
 			}
 		}
 	}
+
 	return pids
 }
 
@@ -51,6 +55,7 @@ func names(argument, directory string) bool {
 	}
 
 	inside, ok := strings.CutPrefix(argument, strings.TrimSuffix(directory, string(os.PathSeparator)))
+
 	return ok && (inside == "" || os.IsPathSeparator(inside[0]))
 }
 
@@ -62,5 +67,6 @@ func HasArg(args []string, flag string) bool {
 			return true
 		}
 	}
+
 	return false
 }

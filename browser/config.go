@@ -62,6 +62,7 @@ func (c Config) Validate() error {
 	if c.SavePort == nil {
 		return fmt.Errorf("%w: no SavePort", ErrBadConfig)
 	}
+
 	return nil
 }
 
@@ -69,6 +70,7 @@ func (c Config) Validate() error {
 // the port.
 func (c Config) validateUse() error {
 	var why string
+
 	switch {
 	case c.ProfileDir == "" || !filepath.IsAbs(c.ProfileDir):
 		why = fmt.Sprintf("ProfileDir %q is not an absolute path", c.ProfileDir)
@@ -91,6 +93,7 @@ func (c Config) name() string {
 	if c.Name == "" {
 		return "the browser"
 	}
+
 	return c.Name
 }
 
@@ -98,6 +101,7 @@ func (c Config) name() string {
 func (c Config) title() string {
 	name := c.name()
 	first, size := utf8.DecodeRuneInString(name)
+
 	return string(unicode.ToUpper(first)) + name[size:]
 }
 
@@ -106,6 +110,7 @@ func (c Config) browserKind() string {
 	if c.Browser == "" {
 		return "chrome"
 	}
+
 	return c.Browser
 }
 
@@ -114,6 +119,7 @@ func (c Config) ensureDir(folder string) error {
 	if c.EnsureDir != nil {
 		return c.EnsureDir(folder, 0o700)
 	}
+
 	return safefile.MkdirAll(folder, 0o700)
 }
 

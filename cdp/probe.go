@@ -22,6 +22,7 @@ func (t *Tab) MainWorld(ctx context.Context, code string) (string, error) {
   root.removeAttribute(%q);
   return v;
 })()`, QuoteJS(pageScript), attribute, attribute)
+
 	var out *string
 	if err := t.Eval(ctx, script, &out); err != nil {
 		return "", err

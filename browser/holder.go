@@ -89,6 +89,7 @@ func waitFor(timeout time.Duration, condition func() bool) bool {
 		if condition() {
 			return true
 		}
+
 		if time.Now().After(deadline) {
 			return false
 		}
@@ -107,6 +108,7 @@ func holderWith(profile string, processArgs func(int) ([]string, bool, error)) (
 		if lockfileHeld(profile) {
 			return 0, unknownHolder
 		}
+
 		return 0, noHolder
 	}
 
@@ -142,6 +144,7 @@ func endHelpers(config Config) error {
 	}
 
 	killHelpers(profile)
+
 	if waitFor(5*time.Second, func() bool { return len(helpersOn(profile)) == 0 }) {
 		return nil
 	}
@@ -162,6 +165,7 @@ func killHelpers(profile string) {
 // on exactly the profile folder (proc.On also lists processes on folders inside it).
 func helpersOn(profile string) []int {
 	var pids []int
+
 	for _, pid := range proc.On(profile) {
 		if args, alive, err := proc.Args(pid); err == nil && alive && isHelper(args) && ownsProfile(args, profile) {
 			pids = append(pids, pid)

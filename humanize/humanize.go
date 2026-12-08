@@ -40,6 +40,7 @@ func Span(source Source, bounds Range) time.Duration {
 
 	median := math.Sqrt(float64(low) * float64(high))
 	sigma := math.Log(float64(high)/float64(low)) / (2 * 1.645) // ±1.645σ holds 90% of a normal
+
 	return clamp(logNormal(source, time.Duration(median), sigma), low/2, high*2)
 }
 

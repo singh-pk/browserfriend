@@ -47,13 +47,16 @@ func main() {
 	model := flag.String("model", "sonnet", "model")
 	out := flag.String("out", "bench/out/agent", "output folder")
 	pace := flag.Float64("pace", 1, "browserfriend's timing.pace (0: no humanized pauses)")
+
 	flag.Parse()
 
 	os.MkdirAll(*out, 0o755)
+
 	binary, err := filepath.Abs(filepath.Join(*out, "browserfriend"))
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	if output, err := exec.Command("go", "build", "-o", binary, "./cmd/browserfriend").CombinedOutput(); err != nil {
 		log.Fatalf("build: %v %s", err, output)
 	}
@@ -67,12 +70,15 @@ func main() {
 		task   task
 		run    int
 	}
+
 	var jobs []job
+
 	for run := 1; run <= *runs; run++ {
 		for _, task := range tasks {
 			if *only != "" && !slices.Contains(strings.Split(*only, ","), task.Name) {
 				continue
 			}
+
 			for _, config := range strings.Split(*configs, ",") {
 				jobs = append(jobs, job{config, task, run})
 			}
@@ -93,9 +99,12 @@ func main() {
 	)
 	for _, next := range jobs {
 		waitGroup.Add(1)
+
 		slots <- struct{}{}
+
 		go func() {
 			defer func() { <-slots; waitGroup.Done() }()
+
 			outcome := runOne(next.config, next.task, next.run, *model, binary, headless, *pace)
 			data, _ := json.Marshal(outcome)
 
@@ -107,6 +116,7 @@ func main() {
 			log.Printf("%-14s %-10s run %d: ok=%v in=%d out=%d turns=%d %.0fs %s", outcome.Config, outcome.Task, outcome.Run, outcome.OK, outcome.InputTokens, outcome.OutputTokens, outcome.Turns, outcome.Seconds, outcome.Why)
 		}()
 	}
+
 	waitGroup.Wait()
 
 	summary(all)
@@ -125,6 +135,7 @@ func mcpConfig(config, home, binary, headless string, pace float64) (map[string]
 	if err != nil {
 		return nil, err
 	}
+
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
 
@@ -132,14 +143,17 @@ func mcpConfig(config, home, binary, headless string, pace float64) (map[string]
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {
 		return nil, err
 	}
+
 	return map[string]any{"bf": map[string]any{"command": binary, "args": []string{"--home", home}}}, nil
 }
 
 func runOne(config string, task task, run int, model, binary, headless string, pace float64) result {
 	outcome := result{Config: config, Task: task.Name, Run: run}
 	testSite := newSite()
+
 	httpServer := httptest.NewServer(testSite)
 	defer httpServer.Close()
+
 	home, _ := os.MkdirTemp("", "bf-agent-")
 	defer os.RemoveAll(home)
 
@@ -148,20 +162,25 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 		outcome.Why = err.Error()
 		return outcome
 	}
+
 	configFile := filepath.Join(home, "mcp.json")
 	data, _ := json.Marshal(map[string]any{"mcpServers": servers})
 	os.WriteFile(configFile, data, 0o600)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
+
 	cmd := exec.CommandContext(ctx, "claude", "-p", strings.ReplaceAll(task.Prompt, "{site}", httpServer.URL), "--model", model,
 		"--output-format", "json", "--mcp-config", configFile, "--strict-mcp-config", "--tools", "", "--permission-mode", "bypassPermissions",
 		"--setting-sources", "", "--no-session-persistence", "--system-prompt", system, "--max-turns", "60")
+
 	var stdout, stderr bytes.Buffer
+
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	start := time.Now()
 	err = cmd.Run()
 	outcome.Seconds = time.Since(start).Seconds()
+
 	if config == "browserfriend" {
 		browser.Close(browser.Config{ProfileDir: filepath.Join(home, "profile"), SessionFile: filepath.Join(home, "browser-session"), Port: portOf(home)})
 	}
@@ -186,6 +205,7 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 	outcome.Answer, outcome.Turns, outcome.Cost = out.Result, out.Turns, out.Cost
 	outcome.InputTokens, outcome.OutputTokens = out.Usage.InputTokens+out.Usage.CacheCreationTokens+out.Usage.CacheReadTokens, out.Usage.OutputTokens
 	outcome.OK, outcome.Why = task.Check(out.Result, testSite)
+
 	return outcome
 }
 
@@ -193,8 +213,10 @@ func portOf(home string) int {
 	var settings struct {
 		Browser struct{ Port int } `json:"browser"`
 	}
+
 	data, _ := os.ReadFile(filepath.Join(home, "settings.json"))
 	json.Unmarshal(data, &settings)
+
 	return settings.Browser.Port
 }
 
@@ -205,6 +227,7 @@ func summary(all []result) {
 		runs, correct, input, output, turns int
 		seconds, cost                       float64
 	}
+
 	byConfig := map[string]*totals{}
 	for _, outcome := range all {
 		total := byConfig[outcome.Config]
@@ -217,6 +240,7 @@ func summary(all []result) {
 		if outcome.OK {
 			total.correct++
 		}
+
 		total.input += outcome.InputTokens
 		total.output += outcome.OutputTokens
 		total.turns += outcome.Turns
@@ -228,9 +252,11 @@ func summary(all []result) {
 	for name := range byConfig {
 		names = append(names, name)
 	}
+
 	sort.Strings(names)
 
 	fmt.Printf("\n%-14s %7s %12s %10s %8s %8s %8s\n", "config", "correct", "input tok", "output tok", "turns", "seconds", "cost $")
+
 	for _, name := range names {
 		total := byConfig[name]
 		count := float64(total.runs)

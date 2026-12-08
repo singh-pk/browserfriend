@@ -14,6 +14,7 @@ func TestStopProcess(t *testing.T) {
 	t.Parallel()
 
 	config := quietConfig(t)
+
 	hung := fakeHolder(t, config.ProfileDir)
 	if err := stopProcess(config, hung.Process.Pid); err != nil {
 		t.Fatal(err)
@@ -27,6 +28,7 @@ func TestStopProcess(t *testing.T) {
 // This process never stops itself, and kill(0) and kill(-1) would reach its group or every process.
 func TestStopProcessRefusesItself(t *testing.T) {
 	t.Parallel()
+
 	for _, pid := range []int{0, -1, os.Getpid()} {
 		if err := stopProcess(temporaryConfig(t), pid); err == nil || !strings.Contains(err.Error(), "cannot be stopped") {
 			t.Errorf("pid %d: %v", pid, err)
@@ -42,6 +44,7 @@ func TestStopProcessEndsHelpersLeftBehind(t *testing.T) {
 	hung := fakeHolder(t, config.ProfileDir)
 	helper := fakeProcess(t, config.ProfileDir, "--type=gpu-process")
 	start := time.Now()
+
 	if err := stopProcess(config, hung.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +52,7 @@ func TestStopProcessEndsHelpersLeftBehind(t *testing.T) {
 	if alive(t, hung.Process.Pid) || alive(t, helper.Process.Pid) {
 		t.Error("a process is left on the profile")
 	}
+
 	if took := time.Since(start); took > 8*time.Second {
 		t.Errorf("took %s", took)
 	}
@@ -61,7 +65,9 @@ func TestStopProcessKillsOneThatIgnoresTerm(t *testing.T) {
 	config := quietConfig(t)
 	command := waiting(t, "trap '' TERM", "--user-data-dir="+config.ProfileDir)
 	start := time.Now()
+
 	lockTo(t, config.ProfileDir, command.Process.Pid)
+
 	if err := stopProcess(config, command.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +75,7 @@ func TestStopProcessKillsOneThatIgnoresTerm(t *testing.T) {
 	if alive(t, command.Process.Pid) {
 		t.Error("it still runs")
 	}
+
 	if took := time.Since(start); took < 10*time.Second {
 		t.Errorf("killed after %s, before the 10s it is given to close", took)
 	}
@@ -80,6 +87,7 @@ func TestKill(t *testing.T) {
 
 	command := waiting(t, "trap '' TERM")
 	kill(command.Process.Pid)
+
 	if !waitFor(2*time.Second, func() bool { return !alive(t, command.Process.Pid) }) {
 		t.Error("it still runs")
 	}

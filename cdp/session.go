@@ -40,12 +40,14 @@ func Open(ctx context.Context, wsURL string, where Where, tabs *Tabs) (*Session,
 	} else {
 		tab, err = browser.NewTab(connectCtx, where == Background)
 	}
+
 	if err != nil {
 		browser.Close()
 		return nil, err
 	}
 
 	session := &Session{Browser: browser, Tab: tab, stop: make(chan struct{})}
+
 	go func() {
 		select {
 		case <-ctx.Done():
@@ -61,6 +63,7 @@ func Open(ctx context.Context, wsURL string, where Where, tabs *Tabs) (*Session,
 func (s *Session) Close() {
 	s.once.Do(func() {
 		close(s.stop)
+
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		s.Tab.Close(ctx)
 		cancel()

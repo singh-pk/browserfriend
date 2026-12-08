@@ -31,10 +31,12 @@ func main() {
 		}
 
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+
 		session, err := cdp.Open(ctx, webSocket, cdp.Front, &cdp.Tabs{})
 		if err == nil {
 			if err = session.Tab.Open(ctx, target[0]); err == nil {
 				session.Tab.Settle(ctx, time.Second)
+
 				var text string
 				if err = session.Tab.Eval(ctx, target[1], &text); err == nil {
 					var value any
@@ -43,12 +45,14 @@ func main() {
 					err = os.WriteFile(filepath.Join(out, name+".json"), data, 0o644)
 				}
 			}
+
 			session.Close()
 		}
 
 		if err != nil {
 			log.Printf("%s: %v", name, err)
 		}
+
 		cancel()
 		stop()
 	}

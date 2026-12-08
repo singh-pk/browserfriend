@@ -18,6 +18,7 @@ import (
 func Start(t testing.TB, command *exec.Cmd, directory string) error {
 	t.Helper()
 	ownGroup(command)
+
 	if err := command.Start(); err != nil {
 		return err
 	}
@@ -27,6 +28,7 @@ func Start(t testing.TB, command *exec.Cmd, directory string) error {
 		command.Wait()
 		Gone(t, directory)
 	})
+
 	return nil
 }
 
@@ -34,16 +36,20 @@ func Start(t testing.TB, command *exec.Cmd, directory string) error {
 // left.
 func Gone(t testing.TB, directory string) {
 	t.Helper()
+
 	deadline := time.Now().Add(10 * time.Second)
+
 	for {
 		left := proc.On(directory)
 		if len(left) == 0 {
 			return
 		}
+
 		if time.Now().After(deadline) {
 			t.Logf("processes still using %s: %v", directory, left)
 			return
 		}
+
 		time.Sleep(50 * time.Millisecond)
 	}
 }

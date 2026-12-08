@@ -67,6 +67,7 @@ func hostOf(key string) string {
 	}
 
 	host, _, _ := strings.Cut(key, "/")
+
 	return host
 }
 
@@ -104,6 +105,7 @@ func (o *Tabs) add(address string, id target.ID, show bool) {
 func (o *Tabs) drop(id target.ID) {
 	o.mutex.Lock()
 	defer o.mutex.Unlock()
+
 	delete(o.shown, id)
 	delete(o.owner, id)
 }
@@ -136,6 +138,7 @@ func (o *Tabs) take(address string) []target.ID {
 	defer o.mutex.Unlock()
 
 	var out []target.ID
+
 	key := browserKey(address)
 	for id := range o.owner {
 		if o.mine(id, key) {
@@ -151,6 +154,7 @@ func (o *Tabs) take(address string) []target.ID {
 // CloseOpened closes every tab the connection's registry holds for its browser, as the process ends.
 func CloseOpened(ctx context.Context, browser *Browser) []target.ID {
 	var closed []target.ID
+
 	for _, id := range browser.opened.take(browser.address) {
 		if browser.Call(ctx, "Target.closeTarget", map[string]any{"targetId": id}, nil) == nil {
 			closed = append(closed, id)

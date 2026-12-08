@@ -47,6 +47,7 @@ func signature(schema Object, full bool) string {
 	requiredKeys, _ := schema["required"].([]string)
 
 	var optionalKeys []string
+
 	for key := range properties {
 		if !slices.Contains(requiredKeys, key) {
 			optionalKeys = append(optionalKeys, key)
@@ -56,6 +57,7 @@ func signature(schema Object, full bool) string {
 	slices.Sort(optionalKeys)
 
 	parts := make([]string, 0, len(properties))
+
 	for _, key := range slices.Concat(requiredKeys, optionalKeys) {
 		name := key
 		if !slices.Contains(requiredKeys, key) {
@@ -104,6 +106,7 @@ func parameterNotes(schema Object) []string {
 	properties, _ := schema["properties"].(Object)
 
 	var notes []string
+
 	for _, key := range slices.Sorted(maps.Keys(properties)) {
 		property, _ := properties[key].(Object)
 		if description, _ := property["description"].(string); description != "" {

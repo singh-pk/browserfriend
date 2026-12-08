@@ -24,6 +24,7 @@ func recordSession(config Config, webSocket string) error {
 func readSession(config Config) string {
 	contents, _ := os.ReadFile(config.SessionFile)
 	webSocket, _, _ := strings.Cut(strings.TrimSpace(string(contents)), "\n")
+
 	return webSocket
 }
 
@@ -43,6 +44,7 @@ func ownedWebSocket(config Config, webSocket string) bool {
 	}
 
 	pid, held := holder(profile)
+
 	return held == ourHolder && browserPID(webSocket) == pid
 }
 

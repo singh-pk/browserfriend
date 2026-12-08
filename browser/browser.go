@@ -96,6 +96,7 @@ func IsRunning(config Config) Running {
 	defer cancel()
 
 	request, _ := http.NewRequestWithContext(ctx, "GET", URL(config)+"/json/version", nil)
+
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		return Running{}
@@ -128,7 +129,8 @@ func Ensure(config Config) (string, error) {
 	lock := config.lock()
 	defer lock.unlock()
 
-	note := ""    // a port move, said before a later failure
+	note := "" // a port move, said before a later failure
+
 	for range 3 { // closing a stale browser frees the port or the profile; then decide again
 		state := probePort(config)
 
@@ -139,6 +141,7 @@ func Ensure(config Config) (string, error) {
 			if err := stopProcess(config, state.holderPID); err != nil {
 				return "", err
 			}
+
 			continue
 		case Refuse:
 			return "", errors.New(config.title() + " is open but does not answer. Quit it and try again.")
@@ -156,6 +159,7 @@ func Ensure(config Config) (string, error) {
 			if err := moveToFreePort(&config); err != nil {
 				return "", fmt.Errorf("port %d is taken by another program, and moving to another port failed: %v", oldPort, err)
 			}
+
 			lock.from, lock.to = oldPort, config.Port
 			note = fmt.Sprintf("Port %d is taken by another program, so %s now uses port %d (saved in settings). ", oldPort, config.name(), config.Port)
 		}
@@ -164,6 +168,7 @@ func Ensure(config Config) (string, error) {
 		if err != nil {
 			return "", errors.New(note + err.Error())
 		}
+
 		if !again {
 			return webSocket, nil
 		}

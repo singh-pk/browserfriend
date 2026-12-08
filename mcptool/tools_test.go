@@ -39,6 +39,7 @@ func TestOneTool(t *testing.T) {
 func TestProgramCombines(t *testing.T) {
 	t.Parallel()
 	fixture := newFixture(t)
+
 	out, isErr := fixture.program(t, `const s = ex.status(); return {ok: s.ok, twice: ex.note({text: "ab", times: 2}), once: ex.note({text: "c"}), b: ex.batch([["note", {text: "x"}], ["nope", {}]])}`)
 	if isErr || !strings.Contains(out, `"twice":"abab"`) || !strings.Contains(out, `"once":"c"`) || !strings.Contains(out, `{"ok":"x"}`) || !strings.Contains(out, "the functions are") {
 		t.Fatalf("%s %v", out, isErr)
@@ -89,6 +90,7 @@ func TestRunProgramRecovers(t *testing.T) {
 // program wrote them.
 func TestPlain(t *testing.T) {
 	t.Parallel()
+
 	for out, want := range map[string]string{
 		`"text"`:                                "text",
 		`"a\nb"`:                                "a\nb",
@@ -106,6 +108,7 @@ func TestPlain(t *testing.T) {
 		`1e21`:                    `1e21`,
 	} {
 		got := plain(json.RawMessage(out))
+
 		text, isString := got.(string)
 		if !isString {
 			text = string(got.(json.RawMessage))

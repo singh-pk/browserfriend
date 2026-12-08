@@ -23,6 +23,7 @@ func limitOS(max uint64) {
 
 	limit := syscall.Rlimit{Cur: pages*uint64(os.Getpagesize()) + 4*max}
 	limit.Max = limit.Cur
+
 	var current syscall.Rlimit
 	if syscall.Getrlimit(syscall.RLIMIT_AS, &current) == nil && current.Max < limit.Max {
 		return // a tighter limit is already set

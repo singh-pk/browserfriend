@@ -107,6 +107,7 @@ return {text: ''}`, readDeviceAndBrowserInfoBehaviour,
 
 func main() {
 	only := flag.String("only", "", "site names, comma-separated (default: all)")
+
 	flag.Parse()
 
 	dir, err := os.MkdirTemp("", "bf-detect-")
@@ -119,34 +120,41 @@ func main() {
 	if output, err := exec.Command("go", "build", "-o", executable, "./cmd/browserfriend").CombinedOutput(); err != nil {
 		log.Fatalf("build: %v %s", err, output)
 	}
+
 	version, _ := exec.Command("git", "describe", "--tags", "--always", "--dirty").Output()
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
 
 	home := filepath.Join(dir, "home")
 	os.MkdirAll(home, 0o700)
+
 	settings, _ := json.Marshal(map[string]any{
 		"browser": map[string]any{"port": port}, "guard": "off",
 		"program": map[string]any{"time_ms": 180000, "result": 2_000_000},
 	})
+
 	os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600)
 	defer browser.Close(browser.Config{ProfileDir: filepath.Join(home, "profile"), SessionFile: filepath.Join(home, "browser-session"), Port: port})
 
 	ctx := context.Background()
+
 	session, err := mcp.NewClient(&mcp.Implementation{Name: "detect"}, nil).Connect(ctx, &mcp.CommandTransport{Command: exec.Command(executable, "--home", home)}, nil)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer session.Close()
+
 	chromeVersion, _ := exec.Command(browser.Find(browser.Config{}), "--version").Output() // the user agent hides the minor version
 	chrome := regexp.MustCompile(`[\d.]+`).FindString(string(chromeVersion))
 
 	bots := 0
+
 	for _, site := range detectors {
 		if *only != "" && !slices.Contains(strings.Split(*only, ","), site.name) {
 			continue
@@ -161,6 +169,7 @@ func main() {
 		result.Browser, result.Version = chrome, strings.TrimSpace(string(version))
 		save(result)
 		log.Printf("%-32s %-11s %s", site.name, result.Verdict, result.Summary)
+
 		if result.Verdict == "bot" {
 			bots++
 		}
@@ -169,6 +178,7 @@ func main() {
 	if err := writeTable(); err != nil {
 		log.Fatal(err)
 	}
+
 	if bots > 0 {
 		log.Fatalf("%d sites flag the browser", bots)
 	}
@@ -182,6 +192,7 @@ func run(ctx context.Context, session *mcp.ClientSession, code string) (string, 
 	}
 
 	var builder strings.Builder
+
 	for _, content := range result.Content {
 		if text, ok := content.(*mcp.TextContent); ok {
 			builder.WriteString(text.Text)
@@ -191,6 +202,7 @@ func run(ctx context.Context, session *mcp.ClientSession, code string) (string, 
 	if result.IsError {
 		return "", fmt.Errorf("%s", builder.String())
 	}
+
 	return builder.String(), nil
 }
 
@@ -206,6 +218,7 @@ try {
 	result := Result{Name: site.name, URL: site.url, Checks: map[string]any{}, When: start.Format(time.RFC3339)}
 
 	output, err := run(ctx, session, code)
+
 	var shown page
 	switch {
 	case err != nil:
@@ -219,6 +232,7 @@ try {
 	}
 
 	result.Seconds = time.Since(start).Round(100 * time.Millisecond).Seconds()
+
 	return result
 }
 
@@ -226,10 +240,12 @@ const results = "detect/results"
 
 func save(result Result) {
 	os.MkdirAll(results, 0o755)
+
 	data, _ := json.MarshalIndent(result, "", "  ")
 	os.WriteFile(filepath.Join(results, result.Name+".json"), append(data, '\n'), 0o644)
 
 	history, _ := json.Marshal(map[string]any{"name": result.Name, "verdict": result.Verdict, "summary": result.Summary, "browser": result.Browser, "browserfriend": result.Version, "when": result.When})
+
 	file, err := os.OpenFile(filepath.Join(results, "history.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err == nil {
 		file.Write(append(history, '\n'))
@@ -240,8 +256,10 @@ func save(result Result) {
 // writeTable puts the latest result of every site into the README, between its detect markers.
 func writeTable() error {
 	const doc, start, end = "README.md", "<!-- detect:start -->", "<!-- detect:end -->"
+
 	var builder strings.Builder
 	builder.WriteString(start + "\n| Site | Result | Details | Last run |\n|---|---|---|---|\n")
+
 	files, _ := filepath.Glob(filepath.Join(results, "*.json"))
 	sort.Strings(files)
 
@@ -261,6 +279,7 @@ func writeTable() error {
 		fmt.Fprintf(&builder, "| [%s](%s) | %s\u00a0%s | %s | [%s](%s), Chrome %s |\n", result.Name, result.URL, mark, result.Verdict,
 			strings.ReplaceAll(result.Summary, "|", "/"), result.When[:10], file, major)
 	}
+
 	builder.WriteString(end)
 
 	readme, err := os.ReadFile(doc)
@@ -272,6 +291,7 @@ func writeTable() error {
 	if startAt < 0 || endAt < startAt {
 		return fmt.Errorf("%s has no %s ... %s", doc, start, end)
 	}
+
 	return os.WriteFile(doc, []byte(string(readme[:startAt])+builder.String()+string(readme[endAt+len(end):])), 0o644)
 }
 
@@ -307,6 +327,7 @@ func readRebrowser(shown page, result *Result) {
 		}
 
 		checked++
+
 		switch match[1] {
 		case "🔴", "🟡":
 			result.Checks[match[2]] = map[string]string{"🔴": "fail", "🟡": "warn"}[match[1]]
@@ -326,6 +347,7 @@ func readRebrowser(shown page, result *Result) {
 // sannysoft: the intoli table (passed / failed) and the fpscanner table (ok / FAIL).
 func readSannysoft(shown page, result *Result) {
 	checked := 0
+
 	for _, row := range shown.Rows {
 		if len(row) < 2 {
 			continue
@@ -356,11 +378,13 @@ func readCreepJS(shown page, result *Result) {
 		}
 
 		value, _ := strconv.Atoi(match[1])
+
 		return value, true
 	}
 
 	like, foundLike := get(`(\d+)% like headless`)
 	headless, foundHeadless := get(`(\d+)% headless`)
+
 	stealth, foundStealth := get(`(\d+)% stealth`)
 	if !(foundLike && foundHeadless && foundStealth) {
 		result.Verdict, result.Summary = "unknown", "headless / stealth scores not found (still computing, or layout changed)"
@@ -373,8 +397,10 @@ func readCreepJS(shown page, result *Result) {
 	if headless > 0 || stealth > 0 {
 		result.Verdict, result.Summary = "bot", fmt.Sprintf("headless %d%%, stealth %d%% (like headless %d%%)", headless, stealth, like)
 		result.Flags = []string{"headless or stealth score above 0"}
+
 		return
 	}
+
 	result.Verdict, result.Summary = "human", fmt.Sprintf("headless 0%%, stealth 0%% (like headless %d%%, normal for desktop Chrome)", like)
 }
 
@@ -386,6 +412,7 @@ func readBrowserScan(shown page, result *Result) {
 	}
 
 	known := map[string]bool{"WebDriver": true, "WebDriver Advance": true, "Selenium": true, "NightmareJS": true, "PhantomJS": true, "Awesomium": true, "Cef": true, "CefSharp": true, "Coaches": true, "FMiner": true, "Born": true, "Phantomas": true, "Rhino": true, "Webdriverio": true, "Headless Chrome": true, "CDP": true, "Dev Tool": true}
+
 	bodyLines, checked := lines(body), 0
 	for i := 0; i+1 < len(bodyLines); i++ {
 		if !known[bodyLines[i]] {
@@ -393,6 +420,7 @@ func readBrowserScan(shown page, result *Result) {
 		}
 
 		checked++
+
 		result.Checks[bodyLines[i]] = bodyLines[i+1]
 		if bodyLines[i+1] != "Normal" {
 			result.Flags = append(result.Flags, bodyLines[i]+": "+bodyLines[i+1])
@@ -424,9 +452,11 @@ func isBot(shown page, marker string, result *Result) {
 	}
 
 	checked := 0
+
 	for key, value := range reply.Details {
 		if flagged, ok := value.(bool); ok {
 			checked++
+
 			result.Checks[key] = flagged
 			if flagged {
 				result.Flags = append(result.Flags, key)
@@ -435,6 +465,7 @@ func isBot(shown page, marker string, result *Result) {
 	}
 
 	verdictFromFlags(result, checked)
+
 	result.Checks["isBot"] = reply.IsBot
 	if reply.IsBot && result.Verdict != "bot" {
 		result.Verdict, result.Summary = "bot", "isBot true"
@@ -452,12 +483,14 @@ func readDeviceAndBrowserInfoBehaviour(shown page, result *Result) {
 
 // BotD: detection result and per-detector results.
 func readBotD(shown page, result *Result) {
-	var overall struct {
-		Bot bool `json:"bot"`
-	}
-	var perDetector map[string]struct {
-		Bot bool `json:"bot"`
-	}
+	var (
+		overall struct {
+			Bot bool `json:"bot"`
+		}
+		perDetector map[string]struct {
+			Bot bool `json:"bot"`
+		}
+	)
 	if !jsonAfter(shown.Text, "Detection result:", &overall) || !jsonAfter(shown.Text, "Detectors:", &perDetector) {
 		result.Verdict, result.Summary = "unknown", "result JSON not found"
 		return
@@ -472,6 +505,7 @@ func readBotD(shown page, result *Result) {
 
 	result.Checks["bot"] = overall.Bot
 	verdictFromFlags(result, len(perDetector))
+
 	if overall.Bot && result.Verdict != "bot" {
 		result.Verdict, result.Summary = "bot", "bot true"
 	}
@@ -487,6 +521,7 @@ func readIncolumitas(shown page, result *Result) {
 	if jsonAfter(shown.Text, "New Detection Tests", &newTests) {
 		for name, value := range newTests {
 			checked++
+
 			result.Checks[name] = value
 			if value != "OK" {
 				result.Flags = append(result.Flags, name)
@@ -499,6 +534,7 @@ func readIncolumitas(shown page, result *Result) {
 		for group, tests := range old {
 			for name, value := range tests {
 				checked++
+
 				result.Checks[group+"."+name] = value
 				switch {
 				case value == "OK":
@@ -530,6 +566,7 @@ func readPixelscan(shown page, result *Result) {
 	for i := 0; i+1 < len(pageLines); i++ {
 		if pageLines[i+1] == "Clear" || pageLines[i+1] == "Detected" {
 			checked++
+
 			result.Checks[pageLines[i]] = pageLines[i+1]
 			if pageLines[i+1] == "Detected" {
 				result.Flags = append(result.Flags, pageLines[i])
@@ -539,6 +576,7 @@ func readPixelscan(shown page, result *Result) {
 
 	result.Checks["verdict_shown"] = strings.Join(shown.Shown, " / ")
 	verdictFromFlags(result, checked)
+
 	if len(shown.Shown) != 1 || !strings.Contains(shown.Shown[0], "Human") {
 		result.Verdict, result.Summary = "bot", "shown verdict: "+strings.Join(shown.Shown, " / ")
 	} else if result.Verdict == "human" {
@@ -552,6 +590,7 @@ func jsonAfter(text, marker string, target any) bool {
 	if markerAt < 0 {
 		return false
 	}
+
 	braceOffset := strings.Index(text[markerAt:], "{")
 	if braceOffset < 0 {
 		return false
@@ -568,18 +607,22 @@ func jsonAfter(text, marker string, target any) bool {
 			}
 		}
 	}
+
 	return false
 }
 
 func lines(text string) []string {
 	var out []string
+
 	scanner := bufio.NewScanner(strings.NewReader(text))
 	scanner.Buffer(make([]byte, 1<<20), 1<<20)
+
 	for scanner.Scan() {
 		if line := strings.TrimSpace(scanner.Text()); line != "" {
 			out = append(out, line)
 		}
 	}
+
 	return out
 }
 
@@ -587,5 +630,6 @@ func firstLine(text string) string {
 	if all := lines(text); len(all) > 0 {
 		return all[0]
 	}
+
 	return "empty"
 }

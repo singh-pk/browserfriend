@@ -73,6 +73,7 @@ var digraphs = func() map[string]bool {
 	for _, pair := range strings.Fields("th he in er an re on at en nd ti es or te of ed is it al ar st to nt ng se ha as ou io le ve co me de hi ri ro ic ne ea ra ce li ch ll be ma si om ur") {
 		set[pair] = true
 	}
+
 	return set
 }()
 
@@ -116,6 +117,7 @@ type Key struct {
 // Next returns the timing for typing character after whatever this session typed last.
 func (t *Typist) Next(character rune) Key {
 	hold := t.hold(character)
+
 	var before time.Duration
 	if t.hasPrevious {
 		// The interval runs key down to key down; the previous key's hold already used part of it.
@@ -123,16 +125,19 @@ func (t *Typist) Next(character rune) Key {
 		if before < Milliseconds(t.style.MinUpMs) {
 			before = Milliseconds(t.style.MinUpMs) + time.Duration(t.source.exponential()*float64(10*time.Millisecond))
 		}
+
 		before += t.think(t.previous, character)
 	}
 
 	t.previous, t.hasPrevious = character, true
 	t.field++
 	t.total++
+
 	t.held = hold
 	if character != ' ' {
 		t.lastNonSpace = character
 	}
+
 	return Key{Before: before, Hold: hold}
 }
 
@@ -141,6 +146,7 @@ func (t *Typist) Next(character rune) Key {
 func (t *Typist) interval(previous, character rune) time.Duration {
 	mean := t.mean * t.keyFactor(previous, character) * t.drift()
 	milliseconds := mean*t.style.Mu + mean*t.style.Sigma*t.source.normal() + mean*t.style.Tau*t.source.exponential()
+
 	return clamp(Milliseconds(milliseconds), Milliseconds(t.style.Interval[0]), Milliseconds(t.style.Interval[1]))
 }
 
@@ -162,6 +168,7 @@ func (t *Typist) keyFactor(previous, character rune) float64 {
 	if previous == ' ' && unicode.IsLetter(character) || previous == '\n' {
 		factor *= t.style.WordStart
 	}
+
 	switch {
 	case (character == ' ' || character == '\n') && sentenceEnd(previous):
 		factor *= t.style.AfterSentence
@@ -182,6 +189,7 @@ func (t *Typist) keyFactor(previous, character rune) float64 {
 	case punctuation(character):
 		factor *= t.style.Symbol
 	}
+
 	return factor
 }
 
@@ -191,6 +199,7 @@ func (t *Typist) drift() float64 {
 	warm := t.style.WarmUp * math.Exp(-float64(t.field)/t.style.WarmKeys)
 	tired := t.style.Tire * (1 - math.Exp(-float64(t.total)/t.style.TireKeys))
 	t.wander = t.style.WanderAR*t.wander + t.style.WanderSD*t.source.normal()
+
 	return (1 + warm + tired) * math.Exp(t.wander)
 }
 
@@ -208,6 +217,7 @@ func (t *Typist) think(previous, character rune) time.Duration {
 	case t.lastNonSpace == ',' || t.lastNonSpace == ';' || t.lastNonSpace == ':':
 		chance = t.style.ThinkClause
 	}
+
 	if t.source.float() >= chance {
 		return 0
 	}
@@ -220,6 +230,7 @@ func (t *Typist) hold(character rune) time.Duration {
 	if shifted(character) {
 		median = time.Duration(float64(median) * t.style.HoldShift)
 	}
+
 	return clamp(logNormal(t.source, median, t.style.HoldSigma), Milliseconds(t.style.Hold[0]), Milliseconds(t.style.Hold[1]))
 }
 

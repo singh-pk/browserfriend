@@ -48,11 +48,13 @@ func TestCheckAt(t *testing.T) {
 	t.Parallel()
 	fake := newFakeBrowser(t)
 	watched := "false"
+
 	fake.set(func() {
 		fake.evaluate = func(expression string) any {
 			if strings.Contains(expression, "prepareStackTrace") {
 				return watched
 			}
+
 			return `{"ua":"Mozilla/5.0 (Macintosh) Chrome/142.0.0.0 Safari/537.36","wd":false,"plugins":5,"langs":["en-US"],"chrome":true}`
 		}
 	})
@@ -61,15 +63,18 @@ func TestCheckAt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !check.OK || check.RuntimeWatched || check.Plugins != 5 || strings.Contains(check.Note, "runtimeEnableLeak") {
 		t.Errorf("clean browser: %+v", check)
 	}
+
 	methods := strings.Join(fake.methodsCalled(), " ")
 	if !strings.Contains(methods, "Target.createTarget") || !strings.Contains(methods, "Target.closeTarget") || strings.Contains(methods, "Runtime.enable") {
 		t.Errorf("protocol use: %s", methods)
 	}
 
 	fake.set(func() { watched = "true" })
+
 	check, err = CheckAt(context.Background(), fake.webSocket, &cdp.Tabs{})
 	if err != nil || !check.RuntimeWatched || !strings.HasPrefix(check.Note, "Another DevTools client") {
 		t.Errorf("watched tab: %+v %v", check, err)
@@ -77,6 +82,7 @@ func TestCheckAt(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
+
 	if _, err := CheckAt(ctx, fake.webSocket, &cdp.Tabs{}); err == nil {
 		t.Error("a context that ends during the wait must fail the check")
 	}
@@ -100,6 +106,7 @@ func TestCheckAtUnreadable(t *testing.T) {
 			if strings.Contains(expression, "prepareStackTrace") {
 				return nil
 			}
+
 			return `{"ua":"Chrome","wd":false,"plugins":5,"langs":["en"],"chrome":true}`
 		}},
 	} {
@@ -108,6 +115,7 @@ func TestCheckAtUnreadable(t *testing.T) {
 
 			fake := newFakeBrowser(t)
 			fake.set(func() { fake.evaluate = test.evaluate })
+
 			if _, err := CheckAt(context.Background(), fake.webSocket, &cdp.Tabs{}); err == nil {
 				t.Error("passed")
 			}

@@ -56,8 +56,10 @@ func newLines(reader io.Reader, max int) *lines {
 
 func (l *lines) next() (message, error) {
 	var buffer []byte
+
 	for {
 		chunk, err := l.reader.ReadSlice('\n')
+
 		buffer = append(buffer, chunk...)
 		if l.max > 0 && len(buffer) > l.max {
 			return message{}, fmt.Errorf("%w: a line over %d MB", errGarbled, l.max>>20)
@@ -71,6 +73,7 @@ func (l *lines) next() (message, error) {
 			if err == io.EOF && len(buffer) > 0 {
 				err = io.ErrUnexpectedEOF
 			}
+
 			return message{}, err
 		}
 	}
@@ -98,6 +101,8 @@ func (s *sender) send(outgoing message) error {
 
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
+
 	_, err = s.writer.Write(append(encoded, '\n'))
+
 	return err
 }

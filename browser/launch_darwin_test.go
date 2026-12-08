@@ -18,6 +18,7 @@ func TestOpenArgs(t *testing.T) {
 	t.Parallel()
 
 	got := openArgs("/Applications/Google Chrome.app", "/p/browser-stderr.log", []string{"--remote-debugging-port=9333", "--user-data-dir=/p"})
+
 	want := []string{"-g", "-n", "-a", "/Applications/Google Chrome.app", "--stderr", "/p/browser-stderr.log", "--args", "--remote-debugging-port=9333", "--user-data-dir=/p"}
 	if !slices.Equal(got, want) {
 		t.Errorf("open %q, want %q", got, want)
@@ -33,25 +34,33 @@ func TestOpenInBackground(t *testing.T) {
 	profile := filepath.Join(t.TempDir(), "profile")
 	args := []string{"--remote-debugging-port=9333", "--user-data-dir=" + profile}
 	file := filepath.Join(profile, stderrFile)
+
 	const webSocket = "ws://127.0.0.1:9333/devtools/browser/abc"
+
 	var got []string
+
 	started := func(openArguments []string) ([]byte, error) {
 		got = openArguments
+
 		if _, err := os.Stat(file); err == nil {
 			t.Error("the last launch's stderr file was not removed before open")
 		}
+
 		return nil, os.WriteFile(file, []byte("starting\nDevTools listening on "+webSocket+"\n"), 0o600)
 	}
 
 	if err := os.MkdirAll(profile, 0o700); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := os.WriteFile(file, []byte("DevTools listening on ws://127.0.0.1:1/devtools/browser/old\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	if address, failure := openInBackground(started, "/A/Chrome.app", args, 5*time.Second); address != webSocket || failure != "" {
 		t.Fatalf("openInBackground = %q, %q", address, failure)
 	}
+
 	if !slices.Equal(got, openArgs("/A/Chrome.app", file, args)) {
 		t.Errorf("open %q", got)
 	}
@@ -78,11 +87,13 @@ func TestOpenInBackgroundCannotPrepare(t *testing.T) {
 
 	notAFolder := filepath.Join(t.TempDir(), "file")
 	os.WriteFile(notAFolder, nil, 0o600)
+
 	stuck := t.TempDir()
 	os.MkdirAll(filepath.Join(stuck, stderrFile, "x"), 0o700) // a folder that is not empty
 
 	for _, profile := range []string{filepath.Join(notAFolder, "profile"), stuck} {
 		opened := false
+
 		runOpen := func([]string) ([]byte, error) { opened = true; return nil, nil }
 		if _, failure := openInBackground(runOpen, "/A/Chrome.app", []string{"--user-data-dir=" + profile}, time.Second); !strings.HasPrefix(failure, "Could not start the browser: ") || opened {
 			t.Errorf("%s: %q, open run %v", profile, failure, opened)
@@ -97,6 +108,7 @@ func TestLaunchInBackground(t *testing.T) {
 
 	profile := filepath.Join(t.TempDir(), "profile")
 	missing := filepath.Join(t.TempDir(), "No Such Browser.app")
+
 	_, failure := launch(missing+"/Contents/MacOS/No Such Browser", []string{"--user-data-dir=" + profile}, time.Second)
 	if !strings.HasPrefix(failure, "Could not start the browser: ") {
 		t.Errorf("a missing app bundle: %q", failure)

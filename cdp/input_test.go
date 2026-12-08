@@ -18,6 +18,7 @@ import (
 func TestType(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, nil)
+
 	_, tab := newTab(t, fake)
 	if err := tab.Type(testContext(t), "aB!é\n"); err != nil {
 		t.Fatal(err)
@@ -52,6 +53,7 @@ func TestTypeExactText(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, nil)
 	_, tab := newTab(t, fake)
+
 	want := "Hello, I am Asha. I've led 12 teams (payments & search) — \"ok\" 100%? Yes!\nThanks."
 	for range 2 { // a second field in the same session
 		if err := tab.Type(testContext(t), want); err != nil {
@@ -60,6 +62,7 @@ func TestTypeExactText(t *testing.T) {
 	}
 
 	var typed strings.Builder
+
 	for _, message := range fake.inputs() {
 		switch {
 		case message.Method == "Input.insertText":
@@ -78,6 +81,7 @@ func TestTypeExactText(t *testing.T) {
 func TestTypist(t *testing.T) {
 	t.Parallel()
 	_, tab := newTab(t, newFake(t, nil))
+
 	first := tab.typist()
 	if tab.typist() != first {
 		t.Error("a new typing session for the same style")
@@ -86,6 +90,7 @@ func TestTypist(t *testing.T) {
 	slow := humanize.Default
 	slow.WPM = [2]float64{10, 12}
 	tab.browser.SetTiming(Timing{Typing: slow})
+
 	if typist := tab.typist(); typist == first || typist.Style() != slow {
 		t.Error("the typing session kept its style after the timing changed")
 	}
@@ -159,12 +164,14 @@ func TestPressAndSelectAll(t *testing.T) {
 func TestClickAndWheel(t *testing.T) {
 	t.Parallel()
 	fake := newFake(t, nil)
+
 	_, tab := newTab(t, fake)
 	if err := tab.Click(testContext(t), 500, 300); err != nil {
 		t.Fatal(err)
 	}
 
 	inputs := fake.inputs()
+
 	count := len(inputs)
 	if count < 7 {
 		t.Fatalf("only %d mouse events", count)
@@ -192,12 +199,14 @@ func TestClickAndWheel(t *testing.T) {
 	}
 
 	before := len(fake.inputs())
+
 	if err := tab.Wheel(testContext(t), -360); err != nil {
 		t.Fatal(err)
 	}
 
 	wheel := fake.inputs()[before:]
 	sum := 0.0
+
 	for _, message := range wheel {
 		if message.Params["type"] != "mouseWheel" || message.Params["x"] != 500.0 {
 			t.Errorf("wheel event %v", message.Params)
@@ -219,6 +228,7 @@ func TestInputErrorsStopEarly(t *testing.T) {
 
 	_, tab := newTab(t, fake)
 	ctx := testContext(t)
+
 	for name, action := range map[string]func() error{
 		"click":  func() error { return tab.Click(ctx, 10, 10) },
 		"type":   func() error { return tab.Type(ctx, "ab") },
@@ -229,6 +239,7 @@ func TestInputErrorsStopEarly(t *testing.T) {
 		"wheel":  func() error { return tab.Wheel(ctx, 100) },
 	} {
 		before := len(fake.inputs())
+
 		if err := action(); err == nil || !strings.Contains(err.Error(), "Target crashed") {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -265,6 +276,7 @@ func TestInputSecondEventFails(t *testing.T) {
 // Every pause in an action ends with its context: the action stops there and sends nothing more.
 func TestInputStopsWhenContextEnds(t *testing.T) {
 	t.Parallel()
+
 	long := humanize.Range{60_000, 60_000}
 
 	for _, test := range []struct {
@@ -290,8 +302,10 @@ func TestInputStopsWhenContextEnds(t *testing.T) {
 			timing := Timing{Pace: 1, InputAckMs: 8000}
 			test.timing(&timing)
 			browser.SetTiming(timing)
+
 			ctx, cancel := context.WithCancel(context.Background())
 			time.AfterFunc(100*time.Millisecond, cancel)
+
 			if err := test.action(ctx, tab); !errors.Is(err, context.Canceled) {
 				t.Errorf("err %v, want canceled", err)
 			}
@@ -321,13 +335,16 @@ func TestInputToATabThatTakesNone(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+
 			var restored atomic.Bool
+
 			fake := newFake(t, func(message fakeMessage) (reply, bool) {
 				switch message.Method {
 				case "Input.dispatchKeyEvent":
 					if test.answersAfterRestore && restored.Load() {
 						return reply{}, true
 					}
+
 					return reply{drop: true}, true
 				case "Browser.getWindowForTarget":
 					return reply{result: map[string]any{"windowId": 5, "bounds": map[string]any{"windowState": test.state}}}, true
@@ -336,13 +353,16 @@ func TestInputToATabThatTakesNone(t *testing.T) {
 				case "Runtime.evaluate":
 					return evaluated(test.visibility), true
 				}
+
 				return reply{}, false
 			})
 
 			browser, tab := newTab(t, fake)
 			browser.SetTiming(Timing{InputAckMs: 100})
+
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
+
 			err := tab.SelectAll(ctx)
 			if test.want == nil && err != nil || test.want != nil && !errors.Is(err, test.want) {
 				t.Fatalf("err %v, want %v", err, test.want)
@@ -364,6 +384,7 @@ func TestTypeAndClick(t *testing.T) {
 	t.Parallel()
 	browser, tab, ctx := chromeTab(t)
 	browser.SetTiming(fast)
+
 	page := `<title>f</title><input id=a style="position:absolute;left:20px;top:20px;width:300px;height:30px">
 <button id=b style="position:absolute;left:20px;top:80px;width:100px;height:30px" onclick="this.textContent='clicked:'+event.isTrusted">go</button>
 <script>document.getElementById('a').addEventListener('keydown', e => { if (e.isTrusted) document.title = 'trusted' })</script>`

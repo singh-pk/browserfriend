@@ -16,13 +16,16 @@ import (
 func evaluates(t *testing.T, answer func(fake *fakeChrome, number int64, expression string) reply) (*fakeChrome, *atomic.Int64) {
 	t.Helper()
 	fake := newFake(t, nil)
+
 	var count atomic.Int64
+
 	fake.setHandle(func(message fakeMessage) (reply, bool) {
 		if message.Method != "Runtime.evaluate" {
 			return reply{}, false
 		}
 
 		expression, _ := message.Params["expression"].(string)
+
 		return answer(fake, count.Add(1), expression), true
 	})
 
@@ -36,8 +39,12 @@ func loaded(fake *fakeChrome) func() {
 
 func TestWaitFor(t *testing.T) {
 	t.Parallel()
-	var mutex sync.Mutex
-	var lastExpression string
+
+	var (
+		mutex          sync.Mutex
+		lastExpression string
+	)
+
 	fake, _ := evaluates(t, func(_ *fakeChrome, _ int64, expression string) reply {
 		mutex.Lock()
 		lastExpression = expression
@@ -51,10 +58,12 @@ func TestWaitFor(t *testing.T) {
 		case strings.Contains(expression, "ODD"):
 			return evaluated("not an object")
 		}
+
 		return reply{result: map[string]any{"result": map[string]any{"type": "object", "value": map[string]any{"n": 3}}}}
 	})
 
 	_, tab := newTab(t, fake)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
@@ -68,6 +77,7 @@ func TestWaitFor(t *testing.T) {
 	mutex.Lock()
 	sent := lastExpression
 	mutex.Unlock()
+
 	if !strings.Contains(sent, "(document.querySelector('#x'))") || !strings.Contains(sent, "MutationObserver") {
 		t.Errorf("wait script %s", sent)
 	}
@@ -90,6 +100,7 @@ func TestWaitFor(t *testing.T) {
 
 	done, stop := context.WithCancel(context.Background())
 	stop()
+
 	if ok, err := tab.WaitFor(done, "1", nil); ok || err != nil {
 		t.Errorf("ended context: %v %v", ok, err)
 	}
@@ -121,12 +132,15 @@ func TestWaitForAcrossNavigation(t *testing.T) {
 				if number == 2 && test.loads {
 					response.after = loaded(fake)
 				}
+
 				return response
 			})
 
 			_, tab := newTab(t, fake)
+
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
+
 			if ok, err := tab.WaitFor(ctx, "NAV", nil); ok != test.ok || err != nil || count.Load() != test.evaluations {
 				t.Errorf("%v %v after %d evaluations", ok, err, count.Load())
 			}
@@ -139,6 +153,7 @@ func TestWaitForErrorAfterContextEnds(t *testing.T) {
 	t.Parallel()
 	fake, _ := evaluates(t, func(*fakeChrome, int64, string) reply { return reply{drop: true} })
 	_, tab := newTab(t, fake)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
@@ -179,13 +194,17 @@ func TestSettle(t *testing.T) {
 				if test.loads {
 					response.after = loaded(fake)
 				}
+
 				return response
 			})
 
 			_, tab := newTab(t, fake)
+
 			ctx, cancel := context.WithTimeout(context.Background(), test.bounds)
 			defer cancel()
+
 			tab.Settle(ctx, 50*time.Millisecond)
+
 			if count.Load() != test.evaluations {
 				t.Errorf("%d evaluations, want %d", count.Load(), test.evaluations)
 			}
@@ -208,10 +227,12 @@ func TestScrollEnd(t *testing.T) {
 				if !strings.Contains(expression, "scrollend") {
 					t.Errorf("scroll script %s", expression)
 				}
+
 				return reply{err: test.err}
 			})
 
 			_, tab := newTab(t, fake)
+
 			err := tab.ScrollEnd(testContext(t))
 			if test.want == "" && err != nil || test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want)) {
 				t.Errorf("%v, want %q", err, test.want)
@@ -237,6 +258,7 @@ func TestNavigated(t *testing.T) {
 
 func TestRemainingMS(t *testing.T) {
 	t.Parallel()
+
 	if remainingMS(context.Background()) != 60_000 {
 		t.Error("no deadline: a minute")
 	}
@@ -261,6 +283,7 @@ func TestRemainingMS(t *testing.T) {
 func TestScrollEndBackgroundTab(t *testing.T) {
 	t.Parallel()
 	browser := headless(t)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -271,7 +294,9 @@ func TestScrollEndBackgroundTab(t *testing.T) {
 		}
 
 		tab.Navigate(ctx, "data:text/html,"+url.PathEscape(`<div style="height:5000px">tall</div>`))
+
 		start := time.Now()
+
 		if err := tab.ScrollEnd(ctx); err != nil {
 			t.Fatal(err)
 		}

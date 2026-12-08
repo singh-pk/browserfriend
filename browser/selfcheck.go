@@ -89,12 +89,15 @@ func judgeSigns(raw string) (BrowserCheck, error) {
 	if check.Webdriver {
 		check.Problems = append(check.Problems, "navigator.webdriver is true: the browser was started with automation flags. Close it and start it again without them.")
 	}
+
 	if check.Headless {
 		check.Problems = append(check.Problems, "the browser runs headless. Close it and start it again in a normal window.")
 	}
+
 	if len(check.Languages) == 0 {
 		check.Problems = append(check.Problems, "navigator.languages is empty, as in test browsers.")
 	}
+
 	if signs.Plugins == 0 {
 		check.Problems = append(check.Problems, "no PDF viewer plugin, as in headless or stripped-down browsers.")
 	}

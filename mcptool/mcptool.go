@@ -81,8 +81,10 @@ func fail(message string) *mcp.CallToolResult {
 // compactJSON is value as compact JSON, without the HTML escaping JSON.stringify doesn't do either.
 func compactJSON(value any) string {
 	var builder strings.Builder
+
 	encoder := json.NewEncoder(&builder)
 	encoder.SetEscapeHTML(false)
+
 	if err := encoder.Encode(value); err != nil {
 		panic(err)
 	}

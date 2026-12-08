@@ -17,6 +17,7 @@ func TestLaunchArgsHaveNoAutomationFlags(t *testing.T) {
 	t.Parallel()
 
 	args := LaunchArgs(Config{Port: 9333, ProfileDir: "/tmp/a-profile"})
+
 	banned := []string{
 		"--enable-automation", "--headless", "--disable-blink-features", "--remote-allow-origins",
 		"--disable-extensions", "--disable-popup-blocking", "--disable-default-apps", "--test-type", "--use-mock-keychain", "--password-store=basic",
@@ -41,6 +42,7 @@ func TestLaunchArgsHaveNoAutomationFlags(t *testing.T) {
 
 func TestURL(t *testing.T) {
 	t.Parallel()
+
 	if got := URL(Config{Port: 9333}); got != "http://127.0.0.1:9333" {
 		t.Errorf("URL %s", got)
 	}
@@ -54,9 +56,11 @@ func TestFind(t *testing.T) {
 	folder := t.TempDir()
 	executable := filepath.Join(folder, "chrome")
 	os.WriteFile(executable, []byte("#!/bin/sh\n"), 0o755)
+
 	if got := Find(Config{Executable: executable, Browser: "chrome"}); got != executable {
 		t.Errorf("an existing configured executable wins: %q", got)
 	}
+
 	if got := Find(Config{Executable: filepath.Join(folder, "missing"), Browser: "no-such-browser"}); got != "" {
 		t.Errorf("unknown browser with a missing executable: %q", got)
 	}
@@ -77,12 +81,14 @@ func TestIsRunning(t *testing.T) {
 	t.Parallel()
 
 	fake := newFakeBrowser(t)
+
 	config := fake.config(Config{})
 	if running := IsRunning(config); !running.Running || running.Version != "Chrome/142.0.0.0" || running.webSocket != fake.webSocket || WebSocketURL(config) != fake.webSocket {
 		t.Errorf("running browser: %+v", running)
 	}
 
 	fake.set(func() { fake.status = 500 })
+
 	if IsRunning(config).Running {
 		t.Error("a 500 is not a browser")
 	}
@@ -109,6 +115,7 @@ func TestReadDevToolsURL(t *testing.T) {
 // A browser counts as on the session's port only at 127.0.0.1 on exactly that port.
 func TestOnPort(t *testing.T) {
 	t.Parallel()
+
 	for webSocket, want := range map[string]bool{
 		"ws://127.0.0.1:9333/devtools/browser/x":  true,
 		"ws://[::1]:9333/devtools/browser/x":      false,
@@ -134,20 +141,24 @@ func TestEnsureWithoutLaunching(t *testing.T) {
 	if _, err := Ensure(config); err == nil || err.Error() != "could not find no-such-browser: set the browser's executable in settings" || fake.called("Target.createTarget") {
 		t.Errorf("Ensure beside someone else's browser: %v", err)
 	}
+
 	if saved != 0 {
 		t.Errorf("port moved although nothing could be launched: %v", saved)
 	}
 
 	recordSession(config, fake.webSocket)
+
 	if webSocket, err := Ensure(config); err != nil || webSocket != fake.webSocket {
 		t.Errorf("Ensure: %q %v", webSocket, err)
 	}
 
 	gone := config
+
 	gone.Port = closedPort(t)
 	if _, err := Ensure(gone); err == nil || !strings.Contains(err.Error(), "could not find") {
 		t.Errorf("Ensure with no browser: %v", err)
 	}
+
 	if exists(config.ProfileDir) {
 		t.Error("profile directory made although nothing was started")
 	}
@@ -163,6 +174,7 @@ func TestEnsureLaunches(t *testing.T) {
 	config := temporaryConfig(t)
 	config.SessionFile = filepath.Join(filepath.Dir(config.SessionFile), "sessions", "a", "browser-session")
 	config.Port = freedPort(t)
+
 	config.Executable = launchingExecutable(t, fake)
 	if webSocket, err := Ensure(config); err != nil || webSocket != fake.webSocket {
 		t.Fatalf("ensure: %q %v", webSocket, err)
@@ -171,6 +183,7 @@ func TestEnsureLaunches(t *testing.T) {
 	if webSocket := readSession(config); webSocket != fake.webSocket || len(fake.paramsOf("Target.createTarget")) != 0 {
 		t.Errorf("recorded %q", webSocket)
 	}
+
 	for _, folder := range []string{config.ProfileDir, filepath.Dir(config.SessionFile)} {
 		if info, err := os.Stat(folder); err != nil || info.Mode().Perm() != 0o700 && runtime.GOOS != "windows" {
 			t.Errorf("%s not made private: %v", folder, err)
@@ -191,6 +204,7 @@ func TestEnsureRefusesBrowserOffItsPort(t *testing.T) {
 
 	elsewhere := newFakeBrowser(t)
 	config := quietConfig(t)
+
 	config.Executable = fakeExecutable(t, `echo x >> "$(dirname "$0")/ran"; echo "DevTools listening on `+elsewhere.webSocket+`" >&2`)
 	if _, err := Ensure(config); err == nil || err.Error() != "The test browser would not start cleanly. Quit it and try again." {
 		t.Errorf("browser off its port: %v", err)
@@ -199,9 +213,11 @@ func TestEnsureRefusesBrowserOffItsPort(t *testing.T) {
 	if !elsewhere.closed.Load() {
 		t.Error("the browser that came up elsewhere was left running")
 	}
+
 	if webSocket := readSession(config); webSocket != "" {
 		t.Errorf("recorded %q", webSocket)
 	}
+
 	if count := launches(config.Executable); count != 3 {
 		t.Errorf("launched %d times, want 3", count)
 	}
@@ -231,6 +247,7 @@ func TestEnsureRefusedProfile(t *testing.T) {
 
 	config := quietConfig(t)
 	config.Executable = fakeExecutable(t, `echo "launched" > "$(dirname "$0")/ran"`)
+
 	config.EnsureDir = func(string, os.FileMode) error { return errors.New("the data was deleted") }
 	if _, err := Ensure(config); err == nil || err.Error() != "Could not prepare the browser profile: the data was deleted" {
 		t.Errorf("refused profile: %v", err)
@@ -246,6 +263,7 @@ func TestEnsureLaunchFails(t *testing.T) {
 	t.Parallel()
 
 	config := quietConfig(t)
+
 	config.Executable = fakeExecutable(t, `echo "no debugging" >&2; exit 3`)
 	if _, err := Ensure(config); err == nil || !strings.HasPrefix(err.Error(), "The browser exited before its debugging port opened (exit status 3") {
 		t.Errorf("ensure: %v", err)
@@ -260,6 +278,7 @@ func TestEnsureUncheckableProfile(t *testing.T) {
 	config := quietConfig(t)
 	config.Executable = fakeExecutable(t, `echo "launched" > "$(dirname "$0")/ran"`)
 	holdLockfile(t, config.ProfileDir)
+
 	if _, err := Ensure(config); err == nil || err.Error() != "The test browser is open but does not answer. Quit it and try again." {
 		t.Errorf("ensure: %v", err)
 	}
@@ -278,6 +297,7 @@ func TestEnsureReplacesAStaleBrowser(t *testing.T) {
 	config := temporaryConfig(t)
 	config.Port = freedPort(t)
 	config.Executable = launchingExecutable(t, fake)
+
 	stale := fakeHolder(t, config.ProfileDir)
 	if webSocket, err := Ensure(config); err != nil || webSocket != fake.webSocket {
 		t.Fatalf("ensure: %q %v", webSocket, err)
@@ -286,6 +306,7 @@ func TestEnsureReplacesAStaleBrowser(t *testing.T) {
 	if alive(t, stale.Process.Pid) {
 		t.Error("the stale browser still runs")
 	}
+
 	if count := launches(config.Executable); count != 1 {
 		t.Errorf("launched %d times", count)
 	}
@@ -302,6 +323,7 @@ func TestEnsureMovesOffATakenPort(t *testing.T) {
 	config.Executable = launchingExecutable(t, fake)
 	saved := 0
 	config.SavePort = func(port int) error { saved = port; return nil }
+
 	webSocket, err := Ensure(config)
 	if err != nil || saved == 0 || saved == config.Port || fake.port != saved || !onPort(webSocket, saved) {
 		t.Fatalf("ensure: %q %v, saved port %d", webSocket, err, saved)
@@ -309,10 +331,12 @@ func TestEnsureMovesOffATakenPort(t *testing.T) {
 
 	readOnly := temporaryConfig(t) // another session: config's own calls now follow its move (TestEnsureOneSessionOnTakenPort)
 	readOnly.Port, readOnly.Executable = config.Port, config.Executable
+
 	readOnly.SavePort = func(int) error { return errors.New("settings are read-only") }
 	if _, err := Ensure(readOnly); err == nil || !strings.Contains(err.Error(), "moving to another port failed: settings are read-only") {
 		t.Fatalf("unsaved move: %v", err)
 	}
+
 	if count := launches(config.Executable); count != 1 {
 		t.Errorf("launched %d times, want only the first", count)
 	}
@@ -325,6 +349,7 @@ func TestEnsureMovedThenFailed(t *testing.T) {
 	config := temporaryConfig(t)
 	config.Port = silentListener(t)
 	config.Executable = fakeExecutable(t, `exit 3`)
+
 	from := config.Port
 	if _, err := Ensure(config); err == nil || !strings.HasPrefix(err.Error(), "Port ") || !strings.Contains(err.Error(), "taken by another program, so the test browser now uses port") || !strings.Contains(err.Error(), "exited before its debugging port opened") {
 		t.Errorf("moved, then failed: %v (from %d)", err, from)
@@ -342,10 +367,12 @@ func TestEnsureOneSessionConcurrently(t *testing.T) {
 	config.Executable = launchingExecutable(t, fake)
 
 	var group sync.WaitGroup
+
 	failures := make([]error, 4)
 	for i := range failures {
 		group.Go(func() { _, failures[i] = Ensure(config) })
 	}
+
 	group.Wait()
 
 	for _, err := range failures {
@@ -353,6 +380,7 @@ func TestEnsureOneSessionConcurrently(t *testing.T) {
 			t.Errorf("ensure: %v", err)
 		}
 	}
+
 	if count := launches(config.Executable); count != 1 {
 		t.Errorf("launched %d times", count)
 	}
@@ -365,20 +393,25 @@ func TestEnsureOneSessionConcurrently(t *testing.T) {
 func TestEnsureOneSessionOnTakenPort(t *testing.T) {
 	fake := unstartedFakeBrowser(t)
 	config := temporaryConfig(t)
+
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer listener.Close()
+
 	config.Port = listener.Addr().(*net.TCPAddr).Port
 	config.Executable = launchingExecutable(t, fake)
 
 	var group sync.WaitGroup
+
 	webSockets := make([]string, 4)
+
 	failures := make([]error, 4)
 	for i := range failures {
 		group.Go(func() { webSockets[i], failures[i] = Ensure(config) })
 	}
+
 	group.Wait()
 
 	for i, err := range failures {
@@ -386,6 +419,7 @@ func TestEnsureOneSessionOnTakenPort(t *testing.T) {
 			t.Errorf("ensure %d: %q, %v (first: %q)", i, webSockets[i], err, webSockets[0])
 		}
 	}
+
 	if count := launches(config.Executable); count != 1 {
 		t.Errorf("launched %d times", count)
 	}
@@ -393,9 +427,11 @@ func TestEnsureOneSessionOnTakenPort(t *testing.T) {
 	// Once the other program lets go, a Config naming the old port (the person set it back) is used
 	// as it is: the move is followed only while the old port is taken.
 	listener.Close()
+
 	if back, err := Ensure(config); err != nil || back == webSockets[0] || !onPort(back, config.Port) {
 		t.Errorf("back on the freed port: %q, %v", back, err)
 	}
+
 	if count := launches(config.Executable); count != 2 {
 		t.Errorf("launched %d times in all, want a second launch on the freed port", count)
 	}

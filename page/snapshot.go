@@ -36,6 +36,7 @@ func (p *Part) UnmarshalJSON(data []byte) error {
 	}
 
 	p.Control = new(Control)
+
 	return json.Unmarshal(data, p.Control)
 }
 
@@ -57,7 +58,9 @@ func TakeSnapshot(ctx context.Context, tab Tab, full bool) (Snapshot, error) {
 	}
 
 	var snapshot Snapshot
+
 	err := tab.Eval(ctx, "(() => { "+lib+"return ("+snapshotJS+")("+cdp.QuoteJS(scope)+"); })()", &snapshot)
+
 	return snapshot, err
 }
 
@@ -65,6 +68,7 @@ func TakeSnapshot(ctx context.Context, tab Tab, full bool) (Snapshot, error) {
 // [name](ref), with its role unless it is a link, its value and state, and with links its target.
 func (s Snapshot) Text(links bool) string {
 	var builder strings.Builder
+
 	for _, line := range s.Lines {
 		for _, part := range line {
 			control := part.Control
@@ -80,9 +84,11 @@ func (s Snapshot) Text(links bool) string {
 					label += ": " + control.Name
 				}
 			}
+
 			if control.Value != "" {
 				label += " = " + strconv.Quote(control.Value)
 			}
+
 			if control.State != "" {
 				label += " (" + control.State + ")"
 			}
@@ -94,6 +100,7 @@ func (s Snapshot) Text(links bool) string {
 
 			builder.WriteString("[" + label + "](" + target + ")")
 		}
+
 		builder.WriteByte('\n')
 	}
 
@@ -104,6 +111,7 @@ func (s Snapshot) Text(links bool) string {
 // its scripts) and returns its JSON result. ref(el) gives an element's ref, for ClickRef and the rest.
 func Query(ctx context.Context, tab Tab, body string) (json.RawMessage, error) {
 	var out json.RawMessage
+
 	err := tab.Eval(ctx, "(() => { "+lib+"const ref = el => pageTools.ref(el); return (() => {\n"+body+"\n})(); })()", &out)
 	if len(out) == 0 {
 		out = json.RawMessage("null")
