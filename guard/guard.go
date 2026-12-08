@@ -3,29 +3,25 @@
 //
 // Scan finds instructions aimed at AI agents, canary traps ("include the word X", "start your answer
 // with"), exfiltration and command requests, lookalike letters, and zero-width, bidi and Unicode tag
-// characters. It returns a verdict, the findings and a sanitized text: invisible characters removed and
-// the sentences around block findings cut out.
+// characters. It returns the findings and a sanitized text: invisible characters removed and the
+// sentences around block findings cut out.
 package guard
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 )
 
 // Finding is one rule hit.
 type Finding struct {
-	Rule     string `json:"rule"`
-	Severity string `json:"severity"`
-	Category string `json:"category"`
-	Snippet  string `json:"snippet,omitempty"`
+	Rule     string
+	Severity string // block | warn
 }
 
 // Report is what Scan found.
 type Report struct {
-	Verdict   string    `json:"verdict"` // clean | warn | block
-	Findings  []Finding `json:"findings,omitempty"`
-	Sanitized string    `json:"sanitized"` // the text to hand the model instead of the original
+	Findings  []Finding
+	Sanitized string // the text to hand the model instead of the original
 }
 
 // removed replaces a sentence cut out of the sanitized text.
@@ -34,62 +30,49 @@ const removed = "[removed: possible prompt injection]"
 // maxFindings caps the findings one report carries.
 const maxFindings = 12
 
-// Scan checks text with the built-in rules and any extra ones.
-func Scan(text string, extra ...Rule) Report {
-	report := Report{Verdict: pass}
+// Scan checks text with the built-in rules.
+func Scan(text string) Report {
+	var report Report
 
 	visible, hidden := stripInvisible(text)
 	for _, check := range []struct {
-		count      int
-		rule, what string
+		found bool
+		rule  string
 	}{
-		{hidden.zeroWidth, "invisible_chars", "zero-width character"},
-		{hidden.bidi, "bidi_override", "bidi control character"},
-		{hidden.tags, "unicode_tags", "Unicode tag character"},
+		{hidden.zeroWidth, "invisible_chars"},
+		{hidden.bidi, "bidi_override"},
+		{hidden.tags, "unicode_tags"},
 	} {
-		if check.count > 0 {
-			report.add(Finding{Rule: check.rule, Severity: warn, Category: categoryHidden, Snippet: plural(check.count, check.what) + " removed"})
+		if check.found {
+			report.add(Finding{Rule: check.rule, Severity: warn})
 		}
 	}
 
-	all := slices.Concat(rules, extra)
-	cut := report.match(visible, all)
+	cut := report.match(visible)
 	// Tag characters can spell an invisible message: check it too (it is already out of visible).
-	report.match(hidden.tagText, all)
-
-	for _, finding := range report.Findings {
-		if finding.Severity == block {
-			report.Verdict = block
-			break
-		}
-
-		report.Verdict = warn
-	}
+	report.match(hidden.tagText)
 
 	report.Sanitized = removeSpans(visible, cut)
 
 	return report
 }
 
-// match adds the findings of rules in text and returns the spans of text to cut. The rules read text
-// with lookalike letters folded; spans map back to text.
-func (rep *Report) match(text string, rules []Rule) [][2]int {
+// match adds the findings of the rules in text and returns the spans of text to cut. The rules read
+// text with lookalike letters folded; spans map back to text.
+func (rep *Report) match(text string) [][2]int {
 	foldedText := fold(text)
-	if len(foldedText.disguised) > 0 {
-		rep.add(Finding{
-			Rule: "lookalike_letters", Severity: warn, Category: categoryHidden,
-			Snippet: plural(len(foldedText.disguised), "word") + " written with lookalike letters: " + shorten(strings.Join(foldedText.disguised[:min(3, len(foldedText.disguised))], ", "), 80),
-		})
+	if foldedText.disguised {
+		rep.add(Finding{Rule: "lookalike_letters", Severity: warn})
 	}
 
 	var cut [][2]int
 
 	for _, rule := range rules {
 		for _, foldedSpan := range rule.find(foldedText.text) {
-			span := foldedText.back(foldedSpan)
-			rep.add(Finding{Rule: rule.ID, Severity: rule.Severity, Category: rule.Category, Snippet: snippet(text, span[0], span[1])})
+			rep.add(Finding{Rule: rule.id, Severity: rule.severity})
 
-			if rule.Severity == block {
+			if rule.severity == block {
+				span := foldedText.back(foldedSpan)
 				cut = append(cut, sentenceAround(text, span[0], span[1]))
 			}
 		}
@@ -98,71 +81,11 @@ func (rep *Report) match(text string, rules []Rule) [][2]int {
 	return cut
 }
 
-// add appends finding unless the same rule already reported the same snippet.
+// add appends finding unless the same rule already reported it.
 func (rep *Report) add(finding Finding) {
 	if len(rep.Findings) < maxFindings && !slices.Contains(rep.Findings, finding) {
 		rep.Findings = append(rep.Findings, finding)
 	}
-}
-
-func plural(count int, what string) string {
-	if count == 1 {
-		return "1 " + what
-	}
-
-	return strconv.Itoa(count) + " " + what + "s"
-}
-
-// snippet is the match with a little context, on one line, at most about 100 characters.
-func snippet(text string, start, end int) string {
-	low, high := start, end
-	for i := 0; i < 20 && low > 0; i++ {
-		low = previousRune(text, low)
-	}
-
-	for i := 0; i < 20 && high < len(text); i++ {
-		high = nextRune(text, high)
-	}
-
-	if end-start > 80 {
-		low, high = start, start
-		for i := 0; i < 80 && high < len(text); i++ {
-			high = nextRune(text, high)
-		}
-	}
-
-	// Whole words only.
-	if low > 0 && low < start {
-		if space := strings.IndexAny(text[low:start], " \n"); space >= 0 {
-			low += space + 1
-		}
-	}
-
-	if high < len(text) && high > end {
-		if space := strings.LastIndexAny(text[end:high], " \n"); space >= 0 {
-			high = end + space
-		}
-	}
-
-	return squash(text[low:high])
-}
-
-func previousRune(text string, i int) int {
-	i--
-	for i > 0 && text[i]&0xC0 == 0x80 {
-		i--
-	}
-
-	return i
-}
-
-func nextRune(text string, i int) int {
-	i++
-	for i < len(text) && text[i]&0xC0 == 0x80 {
-		i++
-	}
-
-	return i
 }
 
 // sentenceAround widens [start, end) to the sentence or line holding it (at most 300 bytes each way).
