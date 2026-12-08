@@ -13,7 +13,7 @@ import (
 // the network is idle when its request events say nothing is in flight. The only durations are a
 // quiet window (how long "nothing changed" must last) and the caller's context deadline.
 
-// waitJS resolves with cond's value once it is truthy, checking it now and after every DOM change. It
+// waitJS resolves with condition's value once it is truthy, checking it now and after every DOM change. It
 // gives up (resolves null) after ms, so an abandoned wait never leaves an observer on the page.
 const waitJS = `new Promise(res => {
   const ok = () => { try { return (%s) } catch (e) { return null } };
@@ -26,17 +26,18 @@ const waitJS = `new Promise(res => {
   setTimeout(() => finish(null), %d);
 })`
 
-// WaitFor waits until cond (a JavaScript expression run in the isolated world) is truthy and decodes its
+// WaitFor waits until condition (a JavaScript expression run in the isolated world) is truthy and decodes its
 // value into out (nil to ignore). A navigation in between is followed: the wait starts again on the new
 // document once it has loaded. It returns false when ctx ends first.
-func (t *Tab) WaitFor(ctx context.Context, cond string, out any) (bool, error) {
+func (t *Tab) WaitFor(ctx context.Context, condition string, out any) (bool, error) {
 	for ctx.Err() == nil {
 		var raw json.RawMessage
-		err := t.Eval(ctx, fmt.Sprintf(waitJS, cond, remainingMS(ctx)), &raw)
+		err := t.Eval(ctx, fmt.Sprintf(waitJS, condition, remainingMS(ctx)), &raw)
 		if err != nil {
 			if ctx.Err() != nil {
 				return false, nil
 			}
+
 			if navigated(err) {
 				if !t.awaitLoad(ctx) {
 					return false, nil
@@ -45,14 +46,17 @@ func (t *Tab) WaitFor(ctx context.Context, cond string, out any) (bool, error) {
 			}
 			return false, err
 		}
+
 		if len(raw) == 0 || string(raw) == "null" || string(raw) == "false" {
 			return false, nil // the page-side bound ran out with ctx
 		}
+
 		if out != nil {
 			return true, json.Unmarshal(raw, out)
 		}
 		return true, nil
 	}
+
 	return false, nil
 }
 
@@ -66,12 +70,13 @@ const quietJS = `new Promise(res => {
 // Settle waits after an action for the page to react: when it navigates, until the new page has loaded;
 // then until its DOM has gone quiet for quiet. ctx bounds the whole wait.
 func (t *Tab) Settle(ctx context.Context, quiet time.Duration) {
-	ms := int(quiet / time.Millisecond)
+	milliseconds := int(quiet / time.Millisecond)
 	for try := 0; try < 3 && ctx.Err() == nil; try++ {
-		err := t.Eval(ctx, fmt.Sprintf(quietJS, ms, ms), nil)
+		err := t.Eval(ctx, fmt.Sprintf(quietJS, milliseconds, milliseconds), nil)
 		if err == nil || !navigated(err) {
 			return
 		}
+
 		if !t.awaitLoad(ctx) {
 			return
 		}
@@ -102,6 +107,7 @@ func (t *Tab) ScrollEnd(ctx context.Context) error {
 	if err != nil && navigated(err) {
 		return nil
 	}
+
 	return err
 }
 
@@ -118,14 +124,15 @@ func (t *Tab) awaitLoad(ctx context.Context) bool {
 
 // navigated reports an evaluation that failed because the document went away under it.
 func navigated(err error) bool {
-	s := err.Error()
-	return strings.Contains(s, "context") || strings.Contains(s, "navigat") || strings.Contains(s, "Inspected target")
+	message := err.Error()
+	return strings.Contains(message, "context") || strings.Contains(message, "navigat") || strings.Contains(message, "Inspected target")
 }
 
 // remainingMS is the page-side bound for a wait: what is left of ctx, or a minute without a deadline.
 func remainingMS(ctx context.Context) int {
-	if d, ok := ctx.Deadline(); ok {
-		return max(1, int(time.Until(d)/time.Millisecond))
+	if deadline, ok := ctx.Deadline(); ok {
+		return max(1, int(time.Until(deadline)/time.Millisecond))
 	}
+
 	return 60_000
 }

@@ -13,44 +13,48 @@ import (
 
 // evaluates is a fake whose Runtime.evaluate is answered by answer, given the evaluation's number (from
 // 1) and expression; it counts the evaluations.
-func evaluates(t *testing.T, answer func(f *fakeChrome, n int64, expr string) reply) (*fakeChrome, *atomic.Int64) {
+func evaluates(t *testing.T, answer func(fake *fakeChrome, number int64, expression string) reply) (*fakeChrome, *atomic.Int64) {
 	t.Helper()
-	f := newFake(t, nil)
-	var n atomic.Int64
-	f.setHandle(func(m fakeMsg) (reply, bool) {
-		if m.Method != "Runtime.evaluate" {
+	fake := newFake(t, nil)
+	var count atomic.Int64
+	fake.setHandle(func(message fakeMessage) (reply, bool) {
+		if message.Method != "Runtime.evaluate" {
 			return reply{}, false
 		}
-		expr, _ := m.Params["expression"].(string)
-		return answer(f, n.Add(1), expr), true
+
+		expression, _ := message.Params["expression"].(string)
+		return answer(fake, count.Add(1), expression), true
 	})
-	return f, &n
+
+	return fake, &count
 }
 
 // loaded fires the tab's load event, as a page that finished loading does.
-func loaded(f *fakeChrome) func() {
-	return func() { f.event("S1", "Page.loadEventFired", map[string]any{}) }
+func loaded(fake *fakeChrome) func() {
+	return func() { fake.event("S1", "Page.loadEventFired", map[string]any{}) }
 }
 
 func TestWaitFor(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	var lastExpr string
-	f, _ := evaluates(t, func(_ *fakeChrome, _ int64, expr string) reply {
+	var lastExpression string
+	fake, _ := evaluates(t, func(_ *fakeChrome, _ int64, expression string) reply {
 		mu.Lock()
-		lastExpr = expr
+		lastExpression = expression
 		mu.Unlock()
+
 		switch {
-		case strings.Contains(expr, "NEVER"):
+		case strings.Contains(expression, "NEVER"):
 			return reply{result: map[string]any{"result": map[string]any{"type": "object", "subtype": "null", "value": nil}}}
-		case strings.Contains(expr, "BROKEN"):
+		case strings.Contains(expression, "BROKEN"):
 			return reply{err: "Internal error"}
-		case strings.Contains(expr, "ODD"):
+		case strings.Contains(expression, "ODD"):
 			return evaluated("not an object")
 		}
 		return reply{result: map[string]any{"result": map[string]any{"type": "object", "value": map[string]any{"n": 3}}}}
 	})
-	_, tab := newTab(t, f)
+
+	_, tab := newTab(t, fake)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
@@ -60,24 +64,30 @@ func TestWaitFor(t *testing.T) {
 	if ok, err := tab.WaitFor(ctx, "document.querySelector('#x')", &out); !ok || err != nil || out.N != 3 {
 		t.Fatalf("WaitFor: %v %v %+v", ok, err, out)
 	}
+
 	mu.Lock()
-	sent := lastExpr
+	sent := lastExpression
 	mu.Unlock()
 	if !strings.Contains(sent, "(document.querySelector('#x'))") || !strings.Contains(sent, "MutationObserver") {
 		t.Errorf("wait script %s", sent)
 	}
+
 	if ok, err := tab.WaitFor(ctx, "1", nil); !ok || err != nil {
 		t.Errorf("WaitFor without out: %v %v", ok, err)
 	}
+
 	if ok, err := tab.WaitFor(ctx, "NEVER", nil); ok || err != nil {
 		t.Errorf("page-side timeout: %v %v", ok, err)
 	}
+
 	if ok, err := tab.WaitFor(ctx, "BROKEN", nil); ok || err == nil {
 		t.Errorf("other errors are returned: %v %v", ok, err)
 	}
+
 	if ok, err := tab.WaitFor(ctx, "ODD", &out); !ok || err == nil {
 		t.Errorf("a value that does not decode: %v %v", ok, err)
 	}
+
 	done, stop := context.WithCancel(context.Background())
 	stop()
 	if ok, err := tab.WaitFor(done, "1", nil); ok || err != nil {
@@ -89,33 +99,36 @@ func TestWaitFor(t *testing.T) {
 // wait with ctx.
 func TestWaitForAcrossNavigation(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name  string
-		loads bool
-		ok    bool
-		evals int64
+
+	for _, test := range []struct {
+		name        string
+		loads       bool
+		ok          bool
+		evaluations int64
 	}{
 		{"page loads", true, true, 3},
 		{"page never loads", false, false, 2},
 	} {
-		t.Run(c.name, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			f, n := evaluates(t, func(f *fakeChrome, n int64, _ string) reply {
-				if n > 2 {
+			fake, count := evaluates(t, func(fake *fakeChrome, number int64, _ string) reply {
+				if number > 2 {
 					return evaluated("found")
 				}
+
 				// Both of Eval's attempts hit a destroyed context; the page then finishes loading, or not.
-				r := reply{err: "Execution context was destroyed."}
-				if n == 2 && c.loads {
-					r.after = loaded(f)
+				response := reply{err: "Execution context was destroyed."}
+				if number == 2 && test.loads {
+					response.after = loaded(fake)
 				}
-				return r
+				return response
 			})
-			_, tab := newTab(t, f)
+
+			_, tab := newTab(t, fake)
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
-			if ok, err := tab.WaitFor(ctx, "NAV", nil); ok != c.ok || err != nil || n.Load() != c.evals {
-				t.Errorf("%v %v after %d evaluations", ok, err, n.Load())
+			if ok, err := tab.WaitFor(ctx, "NAV", nil); ok != test.ok || err != nil || count.Load() != test.evaluations {
+				t.Errorf("%v %v after %d evaluations", ok, err, count.Load())
 			}
 		})
 	}
@@ -124,10 +137,11 @@ func TestWaitForAcrossNavigation(t *testing.T) {
 // An evaluation cut short by the end of ctx is not an error: the wait just did not succeed.
 func TestWaitForErrorAfterContextEnds(t *testing.T) {
 	t.Parallel()
-	f, _ := evaluates(t, func(*fakeChrome, int64, string) reply { return reply{drop: true} })
-	_, tab := newTab(t, f)
+	fake, _ := evaluates(t, func(*fakeChrome, int64, string) reply { return reply{drop: true} })
+	_, tab := newTab(t, fake)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
+
 	if ok, err := tab.WaitFor(ctx, "1", nil); ok || err != nil {
 		t.Errorf("%v %v", ok, err)
 	}
@@ -137,39 +151,43 @@ func TestWaitForErrorAfterContextEnds(t *testing.T) {
 // and never loads ends with ctx, and other errors end it at once.
 func TestSettle(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name   string
-		err    string
-		loads  bool
-		evals  int64
-		bounds time.Duration
+
+	for _, test := range []struct {
+		name        string
+		err         string
+		loads       bool
+		evaluations int64
+		bounds      time.Duration
 	}{
 		{"quiet page", "", false, 1, 5 * time.Second},
 		{"keeps navigating", "Inspected target navigated or closed", true, 3, 5 * time.Second},
 		{"navigates, never loads", "Inspected target navigated or closed", false, 1, 100 * time.Millisecond},
 		{"other error", "Internal error", true, 1, 5 * time.Second},
 	} {
-		t.Run(c.name, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			f, n := evaluates(t, func(f *fakeChrome, _ int64, expr string) reply {
-				if !strings.Contains(expr, "setTimeout") || !strings.Contains(expr, "50") {
-					t.Errorf("quiet script %s", expr)
+			fake, count := evaluates(t, func(fake *fakeChrome, _ int64, expression string) reply {
+				if !strings.Contains(expression, "setTimeout") || !strings.Contains(expression, "50") {
+					t.Errorf("quiet script %s", expression)
 				}
-				if c.err == "" {
+
+				if test.err == "" {
 					return reply{}
 				}
-				r := reply{err: c.err}
-				if c.loads {
-					r.after = loaded(f)
+
+				response := reply{err: test.err}
+				if test.loads {
+					response.after = loaded(fake)
 				}
-				return r
+				return response
 			})
-			_, tab := newTab(t, f)
-			ctx, cancel := context.WithTimeout(context.Background(), c.bounds)
+
+			_, tab := newTab(t, fake)
+			ctx, cancel := context.WithTimeout(context.Background(), test.bounds)
 			defer cancel()
 			tab.Settle(ctx, 50*time.Millisecond)
-			if n.Load() != c.evals {
-				t.Errorf("%d evaluations, want %d", n.Load(), c.evals)
+			if count.Load() != test.evaluations {
+				t.Errorf("%d evaluations, want %d", count.Load(), test.evaluations)
 			}
 		})
 	}
@@ -178,23 +196,25 @@ func TestSettle(t *testing.T) {
 // ScrollEnd: a navigation ends the wait without error; other errors are returned.
 func TestScrollEnd(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ name, err, want string }{
+
+	for _, test := range []struct{ name, err, want string }{
 		{"scroll over", "", ""},
 		{"navigated", "Inspected target navigated or closed", ""},
 		{"other error", "Internal error", "Internal error"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			f, _ := evaluates(t, func(_ *fakeChrome, _ int64, expr string) reply {
-				if !strings.Contains(expr, "scrollend") {
-					t.Errorf("scroll script %s", expr)
+			fake, _ := evaluates(t, func(_ *fakeChrome, _ int64, expression string) reply {
+				if !strings.Contains(expression, "scrollend") {
+					t.Errorf("scroll script %s", expression)
 				}
-				return reply{err: c.err}
+				return reply{err: test.err}
 			})
-			_, tab := newTab(t, f)
-			err := tab.ScrollEnd(ctxT(t))
-			if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
-				t.Errorf("%v, want %q", err, c.want)
+
+			_, tab := newTab(t, fake)
+			err := tab.ScrollEnd(testContext(t))
+			if test.want == "" && err != nil || test.want != "" && (err == nil || !strings.Contains(err.Error(), test.want)) {
+				t.Errorf("%v, want %q", err, test.want)
 			}
 		})
 	}
@@ -202,14 +222,15 @@ func TestScrollEnd(t *testing.T) {
 
 func TestNavigated(t *testing.T) {
 	t.Parallel()
-	for msg, want := range map[string]bool{
+
+	for message, want := range map[string]bool{
 		"Cannot find context with specified id": true,
 		"Execution context was destroyed.":      true,
 		"Inspected target navigated or closed":  true,
 		"Internal error":                        false,
 	} {
-		if navigated(errors.New(msg)) != want {
-			t.Errorf("navigated(%q) != %v", msg, want)
+		if navigated(errors.New(message)) != want {
+			t.Errorf("navigated(%q) != %v", message, want)
 		}
 	}
 }
@@ -219,13 +240,17 @@ func TestRemainingMS(t *testing.T) {
 	if remainingMS(context.Background()) != 60_000 {
 		t.Error("no deadline: a minute")
 	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	if ms := remainingMS(ctx); ms < 1500 || ms > 2000 {
-		t.Errorf("remaining %d ms", ms)
+
+	if remaining := remainingMS(ctx); remaining < 1500 || remaining > 2000 {
+		t.Errorf("remaining %d ms", remaining)
 	}
-	past, cancel2 := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
-	defer cancel2()
+
+	past, cancelPast := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancelPast()
+
 	if remainingMS(past) != 1 {
 		t.Error("a passed deadline still gives the page 1 ms")
 	}
@@ -235,22 +260,26 @@ func TestRemainingMS(t *testing.T) {
 // page with nothing scrolling.
 func TestScrollEndBackgroundTab(t *testing.T) {
 	t.Parallel()
-	b := headless(t)
+	browser := headless(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	for _, bg := range []bool{false, true} {
-		tab, err := b.NewTab(ctx, bg)
+
+	for _, background := range []bool{false, true} {
+		tab, err := browser.NewTab(ctx, background)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		tab.Navigate(ctx, "data:text/html,"+url.PathEscape(`<div style="height:5000px">tall</div>`))
 		start := time.Now()
 		if err := tab.ScrollEnd(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if d := time.Since(start); d > time.Duration(scrollMaxMS+500)*time.Millisecond {
-			t.Errorf("background %v: ScrollEnd took %v", bg, d)
+
+		if elapsed := time.Since(start); elapsed > time.Duration(scrollMaxMS+500)*time.Millisecond {
+			t.Errorf("background %v: ScrollEnd took %v", background, elapsed)
 		}
+
 		tab.Close(ctx)
 	}
 }

@@ -23,19 +23,19 @@ import (
 // fakeChrome is a DevTools websocket endpoint that answers commands from a script, so the session
 // layer can be tested without a browser.
 type fakeChrome struct {
-	t    *testing.T
-	srv  *httptest.Server
-	ws   string // websocket URL to Connect to
-	mu   sync.Mutex
-	wmu  sync.Mutex
-	conn *websocket.Conn
-	msgs []fakeMsg
+	t          *testing.T
+	server     *httptest.Server
+	address    string // websocket URL to Connect to
+	mu         sync.Mutex
+	writeMu    sync.Mutex
+	connection *websocket.Conn
+	messages   []fakeMessage
 	// handle answers a command; ok false falls back to defaultReply. Change it with setHandle once the
 	// fake serves.
-	handle func(m fakeMsg) (r reply, ok bool)
+	handle func(message fakeMessage) (response reply, ok bool)
 }
 
-type fakeMsg struct {
+type fakeMessage struct {
 	ID        int64          `json:"id"`
 	SessionID string         `json:"sessionId"`
 	Method    string         `json:"method"`
@@ -50,87 +50,97 @@ type reply struct {
 	after  func()        // runs once the answer is sent
 }
 
-func newFake(t *testing.T, handle func(fakeMsg) (reply, bool)) *fakeChrome {
+func newFake(t *testing.T, handle func(fakeMessage) (reply, bool)) *fakeChrome {
 	t.Helper()
-	f := &fakeChrome{t: t, handle: handle}
-	f.srv = httptest.NewServer(websocket.Server{
+	fake := &fakeChrome{t: t, handle: handle}
+	fake.server = httptest.NewServer(websocket.Server{
 		Handshake: func(*websocket.Config, *http.Request) error { return nil },
-		Handler:   f.serve,
+		Handler:   fake.serve,
 	})
-	t.Cleanup(f.srv.Close)
-	f.ws = "ws" + strings.TrimPrefix(f.srv.URL, "http") + "/devtools/browser/fake"
-	return f
+
+	t.Cleanup(fake.server.Close)
+	fake.address = "ws" + strings.TrimPrefix(fake.server.URL, "http") + "/devtools/browser/fake"
+
+	return fake
 }
 
 // refuse answers method with a protocol error.
-func refuse(method, msg string) func(fakeMsg) (reply, bool) {
-	return func(m fakeMsg) (reply, bool) { return reply{err: msg}, m.Method == method }
+func refuse(method, errorMessage string) func(fakeMessage) (reply, bool) {
+	return func(message fakeMessage) (reply, bool) { return reply{err: errorMessage}, message.Method == method }
 }
 
 // setHandle replaces the script while the connection is live.
-func (f *fakeChrome) setHandle(h func(fakeMsg) (reply, bool)) {
+func (f *fakeChrome) setHandle(handle func(fakeMessage) (reply, bool)) {
 	f.mu.Lock()
-	f.handle = h
+	f.handle = handle
 	f.mu.Unlock()
 }
 
-func (f *fakeChrome) serve(ws *websocket.Conn) {
+func (f *fakeChrome) serve(socket *websocket.Conn) {
 	f.mu.Lock()
-	f.conn = ws
+	f.connection = socket
 	f.mu.Unlock()
+
 	for {
 		var data string
-		if err := websocket.Message.Receive(ws, &data); err != nil {
+		if err := websocket.Message.Receive(socket, &data); err != nil {
 			return
 		}
-		var m fakeMsg
-		if err := json.Unmarshal([]byte(data), &m); err != nil {
+
+		var message fakeMessage
+		if err := json.Unmarshal([]byte(data), &message); err != nil {
 			f.t.Errorf("fake chrome: bad message %q: %v", data, err)
 			continue
 		}
+
 		f.mu.Lock()
-		f.msgs = append(f.msgs, m)
+		f.messages = append(f.messages, message)
 		handle := f.handle
 		f.mu.Unlock()
-		r, ok := reply{}, false
+
+		response, ok := reply{}, false
 		if handle != nil {
-			r, ok = handle(m)
+			response, ok = handle(message)
 		}
 		if !ok {
-			r = defaultReply(m)
+			response = defaultReply(message)
 		}
-		if r.drop {
+
+		if response.drop {
 			continue
 		}
-		if r.delay > 0 {
-			go func() { time.Sleep(r.delay); f.answer(m, r) }()
+
+		if response.delay > 0 {
+			go func() { time.Sleep(response.delay); f.answer(message, response) }()
 		} else {
-			f.answer(m, r)
+			f.answer(message, response)
 		}
 	}
 }
 
-func (f *fakeChrome) answer(m fakeMsg, r reply) {
-	out := map[string]any{"id": m.ID}
-	if m.SessionID != "" {
-		out["sessionId"] = m.SessionID
+func (f *fakeChrome) answer(message fakeMessage, response reply) {
+	out := map[string]any{"id": message.ID}
+	if message.SessionID != "" {
+		out["sessionId"] = message.SessionID
 	}
+
 	switch {
-	case r.err != "":
-		out["error"] = map[string]any{"code": -32000, "message": r.err}
-	case r.result != nil:
-		out["result"] = r.result
+	case response.err != "":
+		out["error"] = map[string]any{"code": -32000, "message": response.err}
+	case response.result != nil:
+		out["result"] = response.result
 	default:
 		out["result"] = map[string]any{}
 	}
+
 	f.send(out)
-	if r.after != nil {
-		r.after()
+	if response.after != nil {
+		response.after()
 	}
 }
 
-func defaultReply(m fakeMsg) reply {
-	switch m.Method {
+func defaultReply(message fakeMessage) reply {
+	switch message.Method {
 	case "Target.createTarget":
 		return reply{result: map[string]any{"targetId": "T1"}}
 	case "Target.attachToTarget":
@@ -142,6 +152,7 @@ func defaultReply(m fakeMsg) reply {
 	case "Runtime.evaluate":
 		return reply{result: map[string]any{"result": map[string]any{"type": "string", "value": "ok"}}}
 	}
+
 	return reply{}
 }
 
@@ -150,14 +161,14 @@ func evaluated(value any) reply {
 	return reply{result: map[string]any{"result": map[string]any{"type": "string", "value": value}}}
 }
 
-func (f *fakeChrome) send(v any) {
-	b, _ := json.Marshal(v)
+func (f *fakeChrome) send(value any) {
+	encoded, _ := json.Marshal(value)
 	f.mu.Lock()
-	c := f.conn
+	connection := f.connection
 	f.mu.Unlock()
-	f.wmu.Lock()
-	defer f.wmu.Unlock()
-	websocket.Message.Send(c, string(b))
+	f.writeMu.Lock()
+	defer f.writeMu.Unlock()
+	websocket.Message.Send(connection, string(encoded))
 }
 
 // event sends a protocol event on a tab's session.
@@ -168,131 +179,146 @@ func (f *fakeChrome) event(session, method string, params any) {
 func (f *fakeChrome) close() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.conn.Close()
+	f.connection.Close()
 }
 
 // calls returns the commands received for method.
-func (f *fakeChrome) calls(method string) []fakeMsg {
-	return f.matching(func(m string) bool { return m == method })
+func (f *fakeChrome) calls(method string) []fakeMessage {
+	return f.matching(func(name string) bool { return name == method })
 }
 
 // inputs returns the Input.* commands received.
-func (f *fakeChrome) inputs() []fakeMsg {
-	return f.matching(func(m string) bool { return strings.HasPrefix(m, "Input.") })
+func (f *fakeChrome) inputs() []fakeMessage {
+	return f.matching(func(name string) bool { return strings.HasPrefix(name, "Input.") })
 }
 
-func (f *fakeChrome) matching(match func(method string) bool) []fakeMsg {
+func (f *fakeChrome) matching(match func(method string) bool) []fakeMessage {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []fakeMsg
-	for _, m := range f.msgs {
-		if match(m.Method) {
-			out = append(out, m)
+
+	var out []fakeMessage
+
+	for _, message := range f.messages {
+		if match(message.Method) {
+			out = append(out, message)
 		}
 	}
+
 	return out
 }
 
 func (f *fakeChrome) methods() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	var out []string
-	for _, m := range f.msgs {
-		out = append(out, m.Method)
+
+	for _, message := range f.messages {
+		out = append(out, message.Method)
 	}
+
 	return out
 }
 
-// waitFor waits until n commands for method have arrived.
-func (f *fakeChrome) waitFor(method string, n int) []fakeMsg {
+// waitFor waits until count commands for method have arrived.
+func (f *fakeChrome) waitFor(method string, count int) []fakeMessage {
 	f.t.Helper()
+
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		if c := f.calls(method); len(c) >= n {
-			return c
+		if calls := f.calls(method); len(calls) >= count {
+			return calls
 		}
 	}
-	f.t.Fatalf("waited for %d %s, got %v", n, method, f.methods())
+
+	f.t.Fatalf("waited for %d %s, got %v", count, method, f.methods())
+
 	return nil
 }
 
-// waitForConn makes sure the server side has the connection (Connect returns before serve runs).
-func (f *fakeChrome) waitForConn(t *testing.T, b *Browser) {
+// waitForConnection makes sure the server side has the connection (Connect returns before serve runs).
+func (f *fakeChrome) waitForConnection(t *testing.T, browser *Browser) {
 	t.Helper()
-	if err := b.Call(ctxT(t), "Test.hello", nil, nil); err != nil {
+	if err := browser.Call(testContext(t), "Test.hello", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
 
 // pageWorld is a fake browser that creates numbered targets (T1, T2...) and lists the ones not closed,
 // with the person's own tab USER. gone closes a tab as the person would, by hand.
-func pageWorld(t *testing.T) (f *fakeChrome, gone func(id string)) {
+func pageWorld(t *testing.T) (fake *fakeChrome, gone func(id string)) {
 	t.Helper()
 	var mu sync.Mutex
-	n, open := 0, map[string]bool{}
-	f = newFake(t, func(m fakeMsg) (reply, bool) {
+	created, open := 0, map[string]bool{}
+	fake = newFake(t, func(message fakeMessage) (reply, bool) {
 		mu.Lock()
 		defer mu.Unlock()
-		switch m.Method {
+
+		switch message.Method {
 		case "Target.createTarget":
-			n++
-			id := fmt.Sprintf("T%d", n)
+			created++
+			id := fmt.Sprintf("T%d", created)
 			open[id] = true
 			return reply{result: map[string]any{"targetId": id}}, true
 		case "Target.attachToTarget":
-			return reply{result: map[string]any{"sessionId": "S" + m.Params["targetId"].(string)}}, true
+			return reply{result: map[string]any{"sessionId": "S" + message.Params["targetId"].(string)}}, true
 		case "Target.closeTarget":
-			delete(open, m.Params["targetId"].(string))
+			delete(open, message.Params["targetId"].(string))
 			return reply{result: map[string]any{}}, true
 		case "Target.getTargets":
-			infos := []any{map[string]any{"targetId": "USER", "type": "page"}} // the person's own tab
+			targetInfos := []any{map[string]any{"targetId": "USER", "type": "page"}} // the person's own tab
 			for id := range open {
-				infos = append(infos, map[string]any{"targetId": id, "type": "page"})
+				targetInfos = append(targetInfos, map[string]any{"targetId": id, "type": "page"})
 			}
-			return reply{result: map[string]any{"targetInfos": infos}}, true
+			return reply{result: map[string]any{"targetInfos": targetInfos}}, true
 		}
 		return reply{}, false
 	})
+
 	gone = func(id string) {
 		mu.Lock()
 		delete(open, id)
 		mu.Unlock()
 	}
-	return f, gone
+
+	return fake, gone
 }
 
-// connect connects to f with a registry of its own; the connection closes when the test ends.
-func connect(t *testing.T, f *fakeChrome) *Browser {
+// connect connects to fake with a registry of its own; the connection closes when the test ends.
+func connect(t *testing.T, fake *fakeChrome) *Browser {
 	t.Helper()
-	return connectWith(t, f, &Tabs{})
+	return connectWith(t, fake, &Tabs{})
 }
 
-func connectWith(t *testing.T, f *fakeChrome, tabs *Tabs) *Browser {
+func connectWith(t *testing.T, fake *fakeChrome, tabs *Tabs) *Browser {
 	t.Helper()
-	b, err := Connect(context.Background(), f.ws, tabs)
+	browser, err := Connect(context.Background(), fake.address, tabs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { b.Close() })
-	return b
+
+	t.Cleanup(func() { browser.Close() })
+
+	return browser
 }
 
 // fast is a timing with no pauses, for tests that only look at what is sent.
 var fast = Timing{Pace: 0, InputAckMs: 8000}
 
-// newTab connects to f and opens a background tab (T1 on session S1), with input at full speed.
-func newTab(t *testing.T, f *fakeChrome) (*Browser, *Tab) {
+// newTab connects to fake and opens a background tab (T1 on session S1), with input at full speed.
+func newTab(t *testing.T, fake *fakeChrome) (*Browser, *Tab) {
 	t.Helper()
-	b := connect(t, f)
-	b.SetTiming(fast)
-	tab, err := b.NewTab(context.Background(), true)
+	browser := connect(t, fake)
+	browser.SetTiming(fast)
+	tab, err := browser.NewTab(context.Background(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b, tab
+
+	return browser, tab
 }
 
-// ctxT is a context that ends 5 s from now or with the test.
-func ctxT(t *testing.T) context.Context {
+// testContext is a context that ends 5 s from now or with the test.
+func testContext(t *testing.T) context.Context {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	t.Cleanup(cancel)
@@ -301,17 +327,20 @@ func ctxT(t *testing.T) context.Context {
 
 // findChrome finds a Chrome to test against: $BF_CHROME, else the usual install places.
 func findChrome() string {
-	if p := os.Getenv("BF_CHROME"); p != "" {
-		return p
+	if path := os.Getenv("BF_CHROME"); path != "" {
+		return path
 	}
-	for _, p := range []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"} {
-		if _, err := os.Stat(p); err == nil {
-			return p
+
+	for _, path := range []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"} {
+		if _, err := os.Stat(path); err == nil {
+			return path
 		}
 	}
-	if p, err := exec.LookPath("chrome"); err == nil {
-		return p
+
+	if path, err := exec.LookPath("chrome"); err == nil {
+		return path
 	}
+
 	return ""
 }
 
@@ -323,56 +352,67 @@ func headless(t *testing.T) *Browser {
 	if os.Getenv("BF_CDP_TEST") != "1" {
 		t.Skip("set BF_CDP_TEST=1 to run against a throwaway headless Chrome")
 	}
-	exe := findChrome()
-	if exe == "" {
+
+	executable := findChrome()
+	if executable == "" {
 		t.Skip("no Chrome found")
 	}
+
 	// Port 0: Chrome picks a free port and says which on stderr ("DevTools listening on ws://..."), so
 	// nothing polls.
-	dir := t.TempDir()
-	cmd := exec.Command(exe, "--headless=new", "--remote-debugging-port=0", "--user-data-dir="+dir, "--no-first-run", "--no-default-browser-check", "about:blank")
-	stderr, err := cmd.StderrPipe()
+	profile := t.TempDir()
+	command := exec.Command(executable, "--headless=new", "--remote-debugging-port=0", "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "about:blank")
+	stderr, err := command.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := proctest.Start(t, cmd, dir); err != nil {
+
+	if err := proctest.Start(t, command, profile); err != nil {
 		t.Fatal(err)
 	}
+
 	ready := make(chan string, 1)
 	go func() {
-		sc := bufio.NewScanner(stderr)
-		for sc.Scan() {
-			if _, ws, ok := strings.Cut(sc.Text(), "DevTools listening on "); ok {
-				ready <- strings.TrimSpace(ws)
+		scanner := bufio.NewScanner(stderr)
+		for scanner.Scan() {
+			if _, address, ok := strings.Cut(scanner.Text(), "DevTools listening on "); ok {
+				ready <- strings.TrimSpace(address)
 				break
 			}
 		}
+
 		close(ready)
 		io.Copy(io.Discard, stderr) // keep draining so Chrome never blocks on a full pipe
 	}()
-	ws, ok := <-ready // Chrome either prints the line or exits, which closes the pipe
+
+	address, ok := <-ready // Chrome either prints the line or exits, which closes the pipe
 	if !ok {
 		t.Fatal("headless Chrome exited before its debugging port opened")
 	}
-	b, err := Connect(context.Background(), ws, &Tabs{})
+
+	browser, err := Connect(context.Background(), address, &Tabs{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { b.Close() })
-	return b
+
+	t.Cleanup(func() { browser.Close() })
+
+	return browser
 }
 
 // chromeTab opens a foreground tab in a real headless Chrome, closed when the test ends, and a context
 // for the test's work in it.
 func chromeTab(t *testing.T) (*Browser, *Tab, context.Context) {
 	t.Helper()
-	b := headless(t)
+	browser := headless(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
-	tab, err := b.NewTab(ctx, false)
+	tab, err := browser.NewTab(ctx, false)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() { tab.Close(ctx) })
-	return b, tab, ctx
+
+	return browser, tab, ctx
 }

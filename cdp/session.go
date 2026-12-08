@@ -26,31 +26,35 @@ const (
 
 // Open connects to the browser at wsURL and opens a tab there, recorded in tabs (see Connect).
 func Open(ctx context.Context, wsURL string, where Where, tabs *Tabs) (*Session, error) {
-	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	connectCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	b, err := Connect(cctx, wsURL, tabs)
+
+	browser, err := Connect(connectCtx, wsURL, tabs)
 	if err != nil {
 		return nil, err
 	}
-	var t *Tab
+
+	var tab *Tab
 	if where == Window {
-		t, err = b.NewWindow(cctx)
+		tab, err = browser.NewWindow(connectCtx)
 	} else {
-		t, err = b.NewTab(cctx, where == Background)
+		tab, err = browser.NewTab(connectCtx, where == Background)
 	}
 	if err != nil {
-		b.Close()
+		browser.Close()
 		return nil, err
 	}
-	s := &Session{Browser: b, Tab: t, stop: make(chan struct{})}
+
+	session := &Session{Browser: browser, Tab: tab, stop: make(chan struct{})}
 	go func() {
 		select {
 		case <-ctx.Done():
-			s.Close()
-		case <-s.stop:
+			session.Close()
+		case <-session.stop:
 		}
 	}()
-	return s, nil
+
+	return session, nil
 }
 
 // Close closes the tab and the connection (once).
