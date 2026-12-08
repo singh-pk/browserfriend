@@ -206,6 +206,10 @@ const send = (method, params = {}, sessionId) =>
     socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
 
+// Cloudflare Web Analytics' beacon loads (the Content Security Policy must allow it), but its report from
+// this local server can only fail, so that one request is not an error here.
+const analyticsReport = (text) => text?.includes("https://cloudflareinsights.com/cdn-cgi/rum");
+
 // Opens a page; returns run(pageFunction, ...args) and evaluate(expression) to run code in it, the errors seen,
 // and close().
 async function open(path, width) {
@@ -227,11 +231,11 @@ async function open(path, width) {
       errors.push(params.args.map((argument) => argument.value ?? argument.description).join(" "));
     }
 
-    // Cloudflare Web Analytics' beacon loads (the Content Security Policy must allow it), but its report
-    // from this local server can only fail, so that one request is not an error here.
-    const analyticsReport = (text) => text?.includes("https://cloudflareinsights.com/cdn-cgi/rum");
-
-    if (method === "Log.entryAdded" && params.entry.level === "error" && !analyticsReport(`${params.entry.text} ${params.entry.url}`)) {
+    if (
+      method === "Log.entryAdded" &&
+      params.entry.level === "error" &&
+      !analyticsReport(`${params.entry.text} ${params.entry.url}`)
+    ) {
       errors.push(`${params.entry.text} ${params.entry.url || ""}`.trim());
     }
 
@@ -239,7 +243,8 @@ async function open(path, width) {
       // The 404 page is meant to answer 404.
       const expected404 = path === "/404" && params.type === "Document";
 
-      if (!expected404 && !analyticsReport(params.response.url)) errors.push(`HTTP ${params.response.status} ${params.response.url}`);
+      if (!expected404 && !analyticsReport(params.response.url))
+        errors.push(`HTTP ${params.response.status} ${params.response.url}`);
     }
   };
 
