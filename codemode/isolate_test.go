@@ -14,12 +14,13 @@ import (
 // lines, the limits, and refusals.
 func TestIsolatedMatchesRun(t *testing.T) {
 	t.Parallel()
-	w := worker(t, WorkerCommand)
-	for _, p := range programs {
-		want, wantErr := Run(context.Background(), fakeEnv(&counters{}), lim, p.code)
-		got, err := Isolated(context.Background(), fakeEnv(&counters{}), lim, p.code, w)
+	testWorker := worker(t, WorkerCommand)
+
+	for _, program := range programs {
+		want, wantErr := Run(context.Background(), fakeEnv(&counters{}), testLimits, program.code)
+		got, err := Isolated(context.Background(), fakeEnv(&counters{}), testLimits, program.code, testWorker)
 		if string(got) != string(want) || fmt.Sprint(err) != fmt.Sprint(wantErr) {
-			t.Errorf("%q: in a worker %s, %v; in this process %s, %v", p.code, got, err, want, wantErr)
+			t.Errorf("%q: in a worker %s, %v; in this process %s, %v", program.code, got, err, want, wantErr)
 		}
 	}
 }
@@ -42,14 +43,16 @@ func TestIsolatedGlobal(t *testing.T) {
 	t.Parallel()
 	env := fakeEnv(&counters{})
 	env.Global = "ex"
-	w := worker(t, WorkerCommand)
-	if out, err := Isolated(context.Background(), env, lim, `return [Object.keys(ex).length > 0, typeof rf]`, w); err != nil || string(out) != `[true,"undefined"]` {
+	testWorker := worker(t, WorkerCommand)
+
+	if out, err := Isolated(context.Background(), env, testLimits, `return [Object.keys(ex).length > 0, typeof rf]`, testWorker); err != nil || string(out) != `[true,"undefined"]` {
 		t.Errorf("a worker uses the global it is given: %s %v", out, err)
 	}
-	w.Start = nil // it must not be needed
+
+	testWorker.Start = nil // it must not be needed
 	for _, bad := range badGlobals {
 		env.Global = bad
-		if _, err := Isolated(context.Background(), env, lim, `return 1`, w); err == nil || !strings.Contains(err.Error(), "not a free JavaScript name") {
+		if _, err := Isolated(context.Background(), env, testLimits, `return 1`, testWorker); err == nil || !strings.Contains(err.Error(), "not a free JavaScript name") {
 			t.Errorf("global %q accepted by a worker: %v", bad, err)
 		}
 	}
@@ -58,9 +61,10 @@ func TestIsolatedGlobal(t *testing.T) {
 // What the program gets wrong in a worker is an Error, and the next program runs as usual.
 func TestIsolatedSurvives(t *testing.T) {
 	t.Parallel()
-	l := lim
-	l.Time = time.Minute
+	limits := testLimits
+	limits.Time = time.Minute
 	const deep = "let a = []; for (let i = 0; i < 2e5; i++) a = [a]; "
+
 	for code, want := range map[string]string{
 		deep + "return a":                          "over the 1 KB limit",
 		deep + "return rf.echo({a})":               "echo: arguments cannot be turned into JSON: objects or arrays nest more than 1000 deep",
@@ -69,10 +73,11 @@ func TestIsolatedSurvives(t *testing.T) {
 		"const a = []; a[0] = a; return a":         "the returned value cannot be turned into JSON",
 		"rf.echo({}); rf.echo({}); return x.y.z()": "ReferenceError",
 	} {
-		if _, err := isolated(t, l, code); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := isolated(t, limits, code); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", code, err, want)
 		}
-		if out, err := isolated(t, l, "return rf.echo({ok: true})"); err != nil || out != `{"ok":true}` {
+
+		if out, err := isolated(t, limits, "return rf.echo({ok: true})"); err != nil || out != `{"ok":true}` {
 			t.Errorf("after %s: %s %v", code, out, err)
 		}
 	}
@@ -82,8 +87,9 @@ func TestIsolatedSurvives(t *testing.T) {
 // character as \u0001): over the cap they are refused with a clear error, never a broken worker.
 func TestArgsCountedAsWritten(t *testing.T) {
 	t.Parallel()
-	l := lim
-	l.Time = time.Minute
+	limits := testLimits
+	limits.Time = time.Minute
+
 	for code, want := range map[string]string{
 		"return rf.echo({s: '<'.repeat(3e6)}).s.length":       "echo: arguments are over 4 MB",
 		"return rf.echo({s: '中'.repeat(3e6)}).s.length":       "echo: arguments are over 4 MB",
@@ -92,10 +98,11 @@ func TestArgsCountedAsWritten(t *testing.T) {
 		"return rf.echo({s: '<'.repeat(6e5)}).s.length":       "600000",
 		"return rf.echo({s: '中'.repeat(1e6)}).s.length":       "1000000",
 	} {
-		out, err := isolated(t, l, code)
+		out, err := isolated(t, limits, code)
 		if got := out + errString(err); !strings.Contains(got, want) {
 			t.Errorf("%s: %s, want %q", code, got, want)
 		}
+
 		inOut, inErr := runCode(t, code)
 		if inOut != out || errString(inErr) != errString(err) {
 			t.Errorf("%s: in a worker %s %v, in this process %s %v", code, out, err, inOut, inErr)
@@ -108,20 +115,22 @@ func TestArgsCountedAsWritten(t *testing.T) {
 func TestIsolatedTimeLimit(t *testing.T) {
 	t.Parallel()
 	env := fakeEnv(&counters{})
-	l := lim
-	l.Time = 300 * time.Millisecond
+	limits := testLimits
+	limits.Time = 300 * time.Millisecond
 	start := time.Now()
-	if _, err := Isolated(context.Background(), env, l, `while (true) {}`, worker(t, WorkerCommand)); err == nil || !strings.Contains(err.Error(), "ran out of time (300ms)") || time.Since(start) > 2*time.Second {
+	if _, err := Isolated(context.Background(), env, limits, `while (true) {}`, worker(t, WorkerCommand)); err == nil || !strings.Contains(err.Error(), "ran out of time (300ms)") || time.Since(start) > 2*time.Second {
 		t.Errorf("loop: %v after %s", err, time.Since(start))
 	}
+
 	start = time.Now()
-	if _, err := Isolated(context.Background(), env, l, `return 1`, worker(t, "worker-hangs")); err == nil || !strings.Contains(err.Error(), "ran out of time") || time.Since(start) > l.Time+grace+2*time.Second {
+	if _, err := Isolated(context.Background(), env, limits, `return 1`, worker(t, "worker-hangs")); err == nil || !strings.Contains(err.Error(), "ran out of time") || time.Since(start) > limits.Time+grace+2*time.Second {
 		t.Errorf("hung worker: %v after %s", err, time.Since(start))
 	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(200*time.Millisecond, cancel)
 	start = time.Now()
-	if _, err := Isolated(ctx, env, lim, `while (true) {}`, worker(t, WorkerCommand)); err == nil || !strings.Contains(err.Error(), "cancelled") || time.Since(start) > 2*time.Second {
+	if _, err := Isolated(ctx, env, testLimits, `while (true) {}`, worker(t, WorkerCommand)); err == nil || !strings.Contains(err.Error(), "cancelled") || time.Since(start) > 2*time.Second {
 		t.Errorf("cancelled: %v after %s", err, time.Since(start))
 	}
 }
@@ -130,21 +139,24 @@ func TestIsolatedTimeLimit(t *testing.T) {
 // cannot call (the server checks every call itself).
 func TestIsolatedWorkerGoneWrong(t *testing.T) {
 	t.Parallel()
-	var c counters
-	env := fakeEnv(&c)
+	var counts counters
+	env := fakeEnv(&counts)
+
 	for args, want := range map[string]string{
 		"worker-panics":  "the program crashed: panic: worker broke",
 		"worker-garbles": "not the protocol",
 	} {
-		if _, err := Isolated(context.Background(), env, lim, `return 1`, worker(t, args)); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := Isolated(context.Background(), env, testLimits, `return 1`, worker(t, args)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", args, err, want)
 		}
 	}
-	out, err := Isolated(context.Background(), env, lim, `return 1`, worker(t, "worker-rogue"))
-	if err != nil || !strings.Contains(string(out), "not available") || c.calls.Load() != 0 {
-		t.Errorf("rogue worker: %s %v, %d calls ran", out, err, c.calls.Load())
+
+	out, err := Isolated(context.Background(), env, testLimits, `return 1`, worker(t, "worker-rogue"))
+	if err != nil || !strings.Contains(string(out), "not available") || counts.calls.Load() != 0 {
+		t.Errorf("rogue worker: %s %v, %d calls ran", out, err, counts.calls.Load())
 	}
-	if _, err := Isolated(context.Background(), env, lim, `return 1`, Command("/nonexistent/server", testVersion)); err == nil || !strings.Contains(err.Error(), "could not start") {
+
+	if _, err := Isolated(context.Background(), env, testLimits, `return 1`, Command("/nonexistent/server", testVersion)); err == nil || !strings.Contains(err.Error(), "could not start") {
 		t.Errorf("no worker: %v", err)
 	}
 }
@@ -152,19 +164,22 @@ func TestIsolatedWorkerGoneWrong(t *testing.T) {
 // Starting a worker costs a few tens of milliseconds a program (the test binary here; go test -v shows it).
 func TestIsolatedOverhead(t *testing.T) {
 	t.Parallel()
-	const n = 10
+	const runs = 10
 	env := fakeEnv(&counters{})
+
 	measure := func(run runner) time.Duration {
 		start := time.Now()
-		for range n {
-			if _, err := run(context.Background(), env, lim, `return rf.echo({a: 1})`); err != nil {
+		for range runs {
+			if _, err := run(context.Background(), env, testLimits, `return rf.echo({a: 1})`); err != nil {
 				t.Fatal(err)
 			}
 		}
-		return time.Since(start) / n
+		return time.Since(start) / runs
 	}
+
 	in, out := measure(Run), measure(inWorker(t))
 	t.Logf("a program takes %s in this process, %s in a worker: %s to start one", in, out, out-in)
+
 	if out > 5*time.Second { // only a sanity bound: the race detector and the memory-heavy tests beside it slow it down
 		t.Errorf("a program in a worker takes %s", out)
 	}
@@ -175,9 +190,10 @@ func TestServe(t *testing.T) {
 	t.Parallel()
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	l := lim
-	l.Calls = 1
-	for _, c := range []struct {
+	limits := testLimits
+	limits.Calls = 1
+
+	for _, test := range []struct {
 		name    string
 		ctx     context.Context
 		in      string
@@ -214,24 +230,27 @@ func TestServe(t *testing.T) {
 			replies: `{"op":"reply","id":1,"text":"context canceled","failed":true}` + "\n",
 		},
 	} {
-		var b strings.Builder
-		e := &serverSide{env: fakeEnv(&counters{}), lim: l, out: &sender{w: &b}, sem: make(chan struct{}, 1)}
-		ctx := c.ctx
+		var replied strings.Builder
+		server := &serverSide{env: fakeEnv(&counters{}), limits: limits, out: &sender{writer: &replied}, slots: make(chan struct{}, 1)}
+
+		ctx := test.ctx
 		if ctx == nil {
 			ctx = context.Background()
 		}
-		res, err := e.serve(ctx, newLines(strings.NewReader(c.in), maxLine))
-		e.calls.Wait()
-		if got := string(res) + errString(err); !strings.Contains(got, c.out) || err != nil && res != nil {
-			t.Errorf("%s: %s %v, want %s", c.name, res, err, c.out)
+
+		result, err := server.serve(ctx, newLines(strings.NewReader(test.in), maxLine))
+		server.calls.Wait()
+		if got := string(result) + errString(err); !strings.Contains(got, test.out) || err != nil && result != nil {
+			t.Errorf("%s: %s %v, want %s", test.name, result, err, test.out)
 		}
+
 		// Calls answer as they finish, so in any order.
-		replies := strings.SplitAfter(b.String(), "\n")
+		replies := strings.SplitAfter(replied.String(), "\n")
 		slices.Sort(replies)
-		want := strings.SplitAfter(c.replies, "\n")
+		want := strings.SplitAfter(test.replies, "\n")
 		slices.Sort(want)
 		if !slices.Equal(replies, want) {
-			t.Errorf("%s: replied\n%s\nwant\n%s", c.name, b.String(), c.replies)
+			t.Errorf("%s: replied\n%s\nwant\n%s", test.name, replied.String(), test.replies)
 		}
 	}
 }
@@ -239,7 +258,8 @@ func TestServe(t *testing.T) {
 // A crash says what the worker said last, and which calls did run.
 func TestCrashed(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
+
+	for _, test := range []struct {
 		stderr string
 		calls  int
 		want   string
@@ -249,8 +269,8 @@ func TestCrashed(t *testing.T) {
 		{"panic: worker broke!\n\ngoroutine 1 [running]:", 2, "the program crashed: panic: worker broke. The 2 calls it made before that did run. Nothing"},
 		{"some words\nthe last line.\n", 0, "the program crashed: the last line. Nothing"},
 	} {
-		if got := crashed(errors.New("signal: killed"), c.stderr, c.calls); !strings.HasPrefix(got, c.want) || !strings.HasSuffix(got, "run it again") {
-			t.Errorf("crashed(%q, %d) = %q, want %q...", c.stderr, c.calls, got, c.want)
+		if got := crashed(errors.New("signal: killed"), test.stderr, test.calls); !strings.HasPrefix(got, test.want) || !strings.HasSuffix(got, "run it again") {
+			t.Errorf("crashed(%q, %d) = %q, want %q...", test.stderr, test.calls, got, test.want)
 		}
 	}
 }
@@ -258,14 +278,17 @@ func TestCrashed(t *testing.T) {
 // The worker's stderr keeps its first and last stderrKeep bytes and drops the middle.
 func TestStderrLog(t *testing.T) {
 	t.Parallel()
-	var l stderrLog
+	var log stderrLog
+
 	head, middle, tail := strings.Repeat("h", stderrKeep-1), strings.Repeat("m", 3*stderrKeep), strings.Repeat("t", stderrKeep)
-	for _, s := range []string{head, "H" + middle, tail} {
-		if n, err := l.Write([]byte(s)); n != len(s) || err != nil {
-			t.Fatalf("Write = %d, %v", n, err)
+
+	for _, text := range []string{head, "H" + middle, tail} {
+		if written, err := log.Write([]byte(text)); written != len(text) || err != nil {
+			t.Fatalf("Write = %d, %v", written, err)
 		}
 	}
-	if got := l.String(); got != head+"H"+tail {
+
+	if got := log.String(); got != head+"H"+tail {
 		t.Errorf("kept %d bytes: %.20s...%.20s", len(got), got, got[len(got)-20:])
 	}
 }

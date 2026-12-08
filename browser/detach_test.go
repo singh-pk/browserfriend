@@ -13,9 +13,10 @@ import (
 // detach starts the browser apart from this process, so it outlives it.
 func TestDetach(t *testing.T) {
 	t.Parallel()
-	cmd := exec.Command("true")
-	detach(cmd)
-	if cmd.SysProcAttr == nil {
+
+	command := exec.Command("true")
+	detach(command)
+	if command.SysProcAttr == nil {
 		t.Error("detach set no process attributes")
 	}
 }
@@ -26,24 +27,28 @@ func TestKillGroup(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell process stands in for the browser")
 	}
-	cmd := exec.Command("/bin/sh", "-c", "sleep 60 & echo $!; wait")
-	detach(cmd)
-	out, err := cmd.StdoutPipe()
+
+	command := exec.Command("/bin/sh", "-c", "sleep 60 & echo $!; wait")
+	detach(command)
+	stdout, err := command.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cmd.Start(); err != nil {
+	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
+
 	exited := make(chan struct{})
-	go func() { cmd.Wait(); close(exited) }()
-	line, err := bufio.NewReader(out).ReadString('\n')
+	go func() { command.Wait(); close(exited) }()
+
+	line, err := bufio.NewReader(stdout).ReadString('\n')
 	helper, _ := strconv.Atoi(strings.TrimSpace(line))
 	if err != nil || helper <= 0 {
-		cmd.Process.Kill()
+		command.Process.Kill()
 		t.Fatalf("no helper: %q %v", line, err)
 	}
-	killGroup(cmd)
+
+	killGroup(command)
 	select {
 	case <-exited:
 	case <-time.After(5 * time.Second):

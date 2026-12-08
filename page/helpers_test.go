@@ -13,18 +13,21 @@ import (
 // ctx expires a minute and a half after the call. Callers check browsertest.Require first.
 func chromeTab(t *testing.T) (context.Context, *cdp.Tab) {
 	t.Helper()
-	ws := browsertest.Throwaway(t)
+	webSocketURL := browsertest.Throwaway(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
-	b, err := cdp.Connect(ctx, ws, &cdp.Tabs{})
+
+	connection, err := cdp.Connect(ctx, webSocketURL, &cdp.Tabs{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.SetTiming(cdp.Timing{Pace: 0.05, InputAckMs: 8000})
-	t.Cleanup(func() { b.Close() })
-	tab, err := b.NewTab(ctx, false)
+	connection.SetTiming(cdp.Timing{Pace: 0.05, InputAckMs: 8000})
+	t.Cleanup(func() { connection.Close() })
+
+	tab, err := connection.NewTab(ctx, false)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	return ctx, tab
 }

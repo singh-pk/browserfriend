@@ -13,11 +13,11 @@ const (
 )
 
 // detach starts the browser detached from this process's console so it outlives it.
-func detach(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
+func detach(command *exec.Cmd) {
+	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGroup}
 }
 
 // killGroup ends the process; Chrome's helpers on Windows end with it.
-func killGroup(cmd *exec.Cmd) {
-	cmd.Process.Kill()
+func killGroup(command *exec.Cmd) {
+	command.Process.Kill()
 }

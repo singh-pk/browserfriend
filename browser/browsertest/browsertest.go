@@ -30,14 +30,16 @@ func Require(t testing.TB) {
 // finds. The test is skipped when there is none.
 func Chrome(t testing.TB) string {
 	t.Helper()
-	exe := os.Getenv("BF_CHROME")
-	if exe == "" {
-		exe = browser.Find(browser.Config{})
+
+	executable := os.Getenv("BF_CHROME")
+	if executable == "" {
+		executable = browser.Find(browser.Config{})
 	}
-	if exe == "" {
+	if executable == "" {
 		t.Skip("no Chrome found")
 	}
-	return exe
+
+	return executable
 }
 
 // Throwaway starts Chrome the way package browser does (browser.LaunchArgs, so background tabs are not
@@ -46,60 +48,70 @@ func Chrome(t testing.TB) string {
 // the cleanup waits until they are gone; the test is skipped when no Chrome is installed.
 func Throwaway(t testing.TB) string {
 	t.Helper()
-	exe := Chrome(t)
-	dir := t.TempDir()
+
+	executable := Chrome(t)
+	profile := t.TempDir()
 	// Port 0: Chrome picks a free port and says which on stderr.
-	args := append(browser.LaunchArgs(browser.Config{ProfileDir: dir}), "--headless=new", "--window-size=1200,800")
-	cmd := exec.Command(exe, append(args, "about:blank")...)
-	stderr, err := cmd.StderrPipe()
+	args := append(browser.LaunchArgs(browser.Config{ProfileDir: profile}), "--headless=new", "--window-size=1200,800")
+	command := exec.Command(executable, append(args, "about:blank")...)
+
+	stderr, err := command.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := proctest.Start(t, cmd, dir); err != nil {
+	if err := proctest.Start(t, command, profile); err != nil {
 		t.Fatal(err)
 	}
-	ws, ok := <-browser.ReadDevToolsURL(stderr)
+
+	webSocket, ok := <-browser.ReadDevToolsURL(stderr)
 	if !ok {
 		t.Fatal("Chrome exited before its debugging port opened")
 	}
-	return ws
+
+	return webSocket
 }
 
-// Exe writes a stand-in for the browser executable that starts the installed Chrome headless with the
+// FakeBrowser writes a stand-in for the browser executable that starts the installed Chrome headless with the
 // arguments it is given, for tests that launch through browser.Ensure. The test is skipped when no
 // Chrome is installed.
-func Exe(t testing.TB) string {
+func FakeBrowser(t testing.TB) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script stands in for the browser")
 	}
-	exe := Chrome(t)
+
+	executable := Chrome(t)
 	path := filepath.Join(t.TempDir(), "chrome")
-	script := "#!/bin/sh\nexec " + strconv.Quote(exe) + " --headless=new \"$@\"\n"
+	script := "#!/bin/sh\nexec " + strconv.Quote(executable) + " --headless=new \"$@\"\n"
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
+
 	return path
 }
 
-// Pages lists the page tabs of the browser at ws (id -> URL).
-func Pages(ws string) (map[string]string, error) {
+// Pages lists the page tabs of the browser at webSocket (id -> URL).
+func Pages(webSocket string) (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	b, err := cdp.Connect(ctx, ws, &cdp.Tabs{})
+
+	connection, err := cdp.Connect(ctx, webSocket, &cdp.Tabs{})
 	if err != nil {
 		return nil, err
 	}
-	defer b.Close()
-	ts, err := b.Targets(ctx)
+	defer connection.Close()
+
+	targets, err := connection.Targets(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
-	for _, t := range ts {
-		if t.Type == "page" {
-			out[string(t.ID)] = t.URL
+
+	pages := map[string]string{}
+	for _, target := range targets {
+		if target.Type == "page" {
+			pages[string(target.ID)] = target.URL
 		}
 	}
-	return out, nil
+
+	return pages, nil
 }

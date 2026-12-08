@@ -18,6 +18,7 @@ func TestArgsWindows(t *testing.T) {
 	if err != nil || !alive || len(args) == 0 || !slices.Equal(args[1:], want) {
 		t.Errorf("Args = %q %v %v, want %q after the program", args, alive, err, want)
 	}
+
 	if !slices.Contains(candidates(""), pid) {
 		t.Errorf("candidates do not list %d", pid)
 	}
@@ -28,22 +29,23 @@ func TestArgsWindows(t *testing.T) {
 func TestArgsWindowsEnded(t *testing.T) {
 	t.Parallel()
 	pid := stand(t, "--user-data-dir=ended")
-	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
+	handle, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer windows.CloseHandle(h)
+	defer windows.CloseHandle(handle)
 
-	p, err := os.FindProcess(pid)
+	process, err := os.FindProcess(pid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Kill(); err != nil {
+	if err := process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	if ev, err := windows.WaitForSingleObject(h, 10_000); err != nil || ev != windows.WAIT_OBJECT_0 {
-		t.Fatalf("the process did not end: %v %v", ev, err)
+	if event, err := windows.WaitForSingleObject(handle, 10_000); err != nil || event != windows.WAIT_OBJECT_0 {
+		t.Fatalf("the process did not end: %v %v", event, err)
 	}
+
 	if args, alive, err := Args(pid); alive || err != nil {
 		t.Errorf("an ended process: %q %v %v", args, alive, err)
 	}

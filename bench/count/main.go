@@ -16,25 +16,28 @@ func main() {
 	base := total(".")
 	files := os.Args[1:]
 	counts := make([]int, len(files))
-	var wg sync.WaitGroup
+	var waitGroup sync.WaitGroup
 	limit := make(chan struct{}, 8)
-	for i, f := range files {
-		wg.Go(func() {
+
+	for i, file := range files {
+		waitGroup.Go(func() {
 			limit <- struct{}{}
 			defer func() { <-limit }()
-			b, err := os.ReadFile(f)
+
+			data, err := os.ReadFile(file)
 			if err != nil {
 				log.Fatal(err)
 			}
-			if len(b) == 0 {
-				b = []byte(".")
+			if len(data) == 0 {
+				data = []byte(".")
 			}
-			counts[i] = total(string(b)) - base
+			counts[i] = total(string(data)) - base
 		})
 	}
-	wg.Wait()
-	for i, f := range files {
-		fmt.Printf("%s,%d\n", f, counts[i])
+	waitGroup.Wait()
+
+	for i, file := range files {
+		fmt.Printf("%s,%d\n", file, counts[i])
 	}
 }
 
@@ -48,15 +51,16 @@ func total(prompt string) int {
 	if err != nil {
 		log.Fatal(err)
 	}
-	var r struct {
+
+	var result struct {
 		Usage struct {
 			Input       int `json:"input_tokens"`
 			CacheCreate int `json:"cache_creation_input_tokens"`
 			CacheRead   int `json:"cache_read_input_tokens"`
 		} `json:"usage"`
 	}
-	if err := json.Unmarshal(out, &r); err != nil {
+	if err := json.Unmarshal(out, &result); err != nil {
 		log.Fatal(err)
 	}
-	return r.Usage.Input + r.Usage.CacheCreate + r.Usage.CacheRead
+	return result.Usage.Input + result.Usage.CacheCreate + result.Usage.CacheRead
 }

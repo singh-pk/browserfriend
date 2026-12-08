@@ -27,17 +27,18 @@ func wordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r)
 }
 
-// folded is s with disguised words rewritten to ASCII. offs[i] is the byte offset in s of the rune that
-// produced byte i of text; offs[len(text)] is len(s). disguised lists the disguised words as written.
+// folded is original with disguised words rewritten to ASCII. offsets[i] is the byte offset in original
+// of the rune that produced byte i of text; offsets[len(text)] is len(original). disguised lists the
+// disguised words as written.
 type folded struct {
 	text      string
-	offs      []int
+	offsets   []int
 	disguised []string
 }
 
-func fold(s string) folded {
+func fold(original string) folded {
 	quick := true
-	for _, r := range s {
+	for _, r := range original {
 		if r >= 0x80 {
 			if _, ok := lookalike[r]; ok || unicode.Is(unicode.Mn, r) {
 				quick = false
@@ -46,29 +47,31 @@ func fold(s string) folded {
 		}
 	}
 	if quick {
-		return folded{text: s}
+		return folded{text: original}
 	}
-	var b strings.Builder
-	offs := make([]int, 0, len(s)+1)
-	emit := func(str string, at int) {
-		b.WriteString(str)
-		for range len(str) {
-			offs = append(offs, at)
+
+	var builder strings.Builder
+	offsets := make([]int, 0, len(original)+1)
+	emit := func(piece string, at int) {
+		builder.WriteString(piece)
+		for range len(piece) {
+			offsets = append(offsets, at)
 		}
 	}
 	var out folded
 	i := 0
-	for i < len(s) {
-		r, n := utf8.DecodeRuneInString(s[i:])
+	for i < len(original) {
+		r, size := utf8.DecodeRuneInString(original[i:])
 		if !wordRune(r) {
-			emit(s[i:i+n], i)
-			i += n
+			emit(original[i:i+size], i)
+			i += size
 			continue
 		}
+
 		j := i
 		hasASCII, hasMapped, allMapped, otherScript, wideWord, hasMark := false, false, true, false, false, false
-		for j < len(s) {
-			r, n := utf8.DecodeRuneInString(s[j:])
+		for j < len(original) {
+			r, size := utf8.DecodeRuneInString(original[j:])
 			if !wordRune(r) {
 				break
 			}
@@ -86,9 +89,10 @@ func fold(s string) folded {
 			case unicode.IsLetter(r):
 				allMapped = false
 			}
-			j += n
+			j += size
 		}
-		word := s[i:j]
+		word := original[i:j]
+
 		// Fold a word made of ASCII and lookalikes, or a Latin word broken up by combining marks ("i̇gnore").
 		if !(hasMapped && allMapped) && !(hasMark && hasASCII) {
 			emit(word, i)
@@ -98,28 +102,30 @@ func fold(s string) folded {
 		if hasMapped && (hasASCII && otherScript || wideWord) {
 			out.disguised = append(out.disguised, word)
 		}
+
 		for k := i; k < j; {
-			r, n := utf8.DecodeRuneInString(s[k:])
+			r, size := utf8.DecodeRuneInString(original[k:])
 			switch ascii, ok := lookalike[r]; {
 			case ok:
 				emit(ascii, k)
 			case unicode.Is(unicode.Mn, r): // combining marks used to break up a word
 			default:
-				emit(s[k:k+n], k)
+				emit(original[k:k+size], k)
 			}
-			k += n
+			k += size
 		}
 		i = j
 	}
-	offs = append(offs, len(s))
-	out.text, out.offs = b.String(), offs
+
+	offsets = append(offsets, len(original))
+	out.text, out.offsets = builder.String(), offsets
 	return out
 }
 
 // back maps a span of the folded text to the original.
-func (f folded) back(sp [2]int) [2]int {
-	if f.offs == nil {
-		return sp
+func (f folded) back(span [2]int) [2]int {
+	if f.offsets == nil {
+		return span
 	}
-	return [2]int{f.offs[sp[0]], f.offs[sp[1]]}
+	return [2]int{f.offsets[span[0]], f.offsets[span[1]]}
 }

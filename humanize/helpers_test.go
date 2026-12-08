@@ -2,19 +2,21 @@ package humanize
 
 import "math"
 
-// stats are the mean, standard deviation and skewness of xs.
-func stats(xs []float64) (mean, sd, skew float64) {
-	for _, x := range xs {
-		mean += x
+// stats are the mean, standard deviation and skewness of values.
+func stats(values []float64) (mean, deviation, skewness float64) {
+	for _, value := range values {
+		mean += value
 	}
-	mean /= float64(len(xs))
-	var m2, m3 float64
-	for _, x := range xs {
-		d := x - mean
-		m2 += d * d
-		m3 += d * d * d
+	mean /= float64(len(values))
+
+	var variance, thirdMoment float64
+	for _, value := range values {
+		difference := value - mean
+		variance += difference * difference
+		thirdMoment += difference * difference * difference
 	}
-	m2 /= float64(len(xs))
-	m3 /= float64(len(xs))
-	return mean, math.Sqrt(m2), m3 / math.Pow(m2, 1.5)
+	variance /= float64(len(values))
+	thirdMoment /= float64(len(values))
+
+	return mean, math.Sqrt(variance), thirdMoment / math.Pow(variance, 1.5)
 }

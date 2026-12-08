@@ -29,12 +29,13 @@ func guard(log io.Writer) {
 
 // watchMemory ends the process when the memory the Go runtime holds from the OS passes maxMemory.
 func watchMemory(log io.Writer) {
-	s := []metrics.Sample{{Name: "/memory/classes/total:bytes"}, {Name: "/memory/classes/heap/released:bytes"}}
-	tick := time.NewTicker(5 * time.Millisecond)
-	defer tick.Stop()
-	for range tick.C {
-		metrics.Read(s)
-		if held := s[0].Value.Uint64() - s[1].Value.Uint64(); held > maxMemory {
+	samples := []metrics.Sample{{Name: "/memory/classes/total:bytes"}, {Name: "/memory/classes/heap/released:bytes"}}
+	ticker := time.NewTicker(5 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
+		metrics.Read(samples)
+		if held := samples[0].Value.Uint64() - samples[1].Value.Uint64(); held > maxMemory {
 			fmt.Fprintf(log, "fatal error: the program used more than %d MB of memory\n", maxMemory>>20)
 			os.Exit(3)
 		}

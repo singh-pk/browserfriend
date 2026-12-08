@@ -45,35 +45,38 @@ const shop = `<!doctype html><title>Shop</title><form action="/next">
 // newServer is a server with a home of its own and the test binary as its worker; it starts no browser.
 func newServer(t *testing.T, home string) *Server {
 	t.Helper()
-	exe, _ := os.Executable()
-	s, err := New(Options{Home: home, Worker: codemode.Command(exe, "test")})
+	executable, _ := os.Executable()
+	server, err := New(Options{Home: home, Worker: codemode.Command(executable, "test")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+
+	return server
 }
 
-// connect registers s on an MCP server and returns a client connected to it.
-func connect(t *testing.T, s *Server) *mcp.ClientSession {
+// connect registers server on an MCP server and returns a client connected to it.
+func connect(t *testing.T, server *Server) *mcp.ClientSession {
 	t.Helper()
-	m := mcp.NewServer(&mcp.Implementation{Name: "browserfriend"}, nil)
-	s.Register(m)
-	ct, st := mcp.NewInMemoryTransports()
-	if _, err := m.Connect(t.Context(), st, nil); err != nil {
+	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend"}, nil)
+	server.Register(mcpServer)
+	clientTransport, serverTransport := mcp.NewInMemoryTransports()
+	if _, err := mcpServer.Connect(t.Context(), serverTransport, nil); err != nil {
 		t.Fatal(err)
 	}
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), ct, nil)
+
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), clientTransport, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { cs.Close() })
-	return cs
+	t.Cleanup(func() { client.Close() })
+
+	return client
 }
 
 // session is a server on a headless Chrome (a home of its own, no pauses) with an MCP client.
 type session struct {
-	t  *testing.T
-	cs *mcp.ClientSession
+	t      *testing.T
+	client *mcp.ClientSession
 }
 
 // start starts a session and a site: / is the shop, /next a second page.
@@ -89,74 +92,80 @@ func start(t *testing.T) (*session, string) {
 	}))
 	t.Cleanup(site.Close)
 
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+
 	home := t.TempDir()
-	set, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": browsertest.Exe(t)}, "timing": map[string]any{"pace": 0}})
-	if err := os.WriteFile(filepath.Join(home, "settings.json"), set, 0o600); err != nil {
+	settings, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": browsertest.FakeBrowser(t)}, "timing": map[string]any{"pace": 0}})
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	s := newServer(t, home)
-	cs := connect(t, s)
+	server := newServer(t, home)
+	client := connect(t, server)
 	t.Cleanup(func() {
-		s.Close()
-		if err := browser.Close(s.config()); err != nil {
+		server.Close()
+		if err := browser.Close(server.config()); err != nil {
 			t.Error(err)
 		}
 	})
-	return &session{t, cs}, site.URL
+
+	return &session{t, client}, site.URL
 }
 
 // call calls a tool and returns its text; wantErr says whether it should fail.
 func (s *session) call(tool string, args map[string]any, wantErr bool) string {
 	s.t.Helper()
-	res, err := s.cs.CallTool(s.t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
+	result, err := s.client.CallTool(s.t.Context(), &mcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
 		s.t.Fatal(err)
 	}
+
 	text := ""
-	for _, c := range res.Content {
-		if tc, ok := c.(*mcp.TextContent); ok {
-			text += tc.Text
+	for _, content := range result.Content {
+		if textContent, ok := content.(*mcp.TextContent); ok {
+			text += textContent.Text
 		}
 	}
-	if res.IsError != wantErr {
-		s.t.Fatalf("%s %v: error %v, want %v: %s", tool, args, res.IsError, wantErr, text)
+
+	if result.IsError != wantErr {
+		s.t.Fatalf("%s %v: error %v, want %v: %s", tool, args, result.IsError, wantErr, text)
 	}
+
 	return text
 }
 
-// code runs a program; fn runs one function. wantErr says whether they should fail.
+// code runs a program; function runs one function. wantErr says whether they should fail.
 func (s *session) code(js string, wantErr bool) string {
 	s.t.Helper()
 	return s.call("bf", map[string]any{"code": js}, wantErr)
 }
 
-func (s *session) fn(name string, args map[string]any, wantErr bool) string {
+func (s *session) function(name string, args map[string]any, wantErr bool) string {
 	s.t.Helper()
-	b, _ := json.Marshal(args)
-	return s.code("return bf."+name+"("+string(b)+")", wantErr)
+	data, _ := json.Marshal(args)
+	return s.code("return bf."+name+"("+string(data)+")", wantErr)
 }
 
 func refOf(t *testing.T, snap, label string) string {
 	t.Helper()
-	m := regexp.MustCompile(`\[` + regexp.QuoteMeta(label) + `[^\]]*\]\((e\d+)`).FindStringSubmatch(snap)
-	if m == nil {
+	match := regexp.MustCompile(`\[` + regexp.QuoteMeta(label) + `[^\]]*\]\((e\d+)`).FindStringSubmatch(snap)
+	if match == nil {
 		t.Fatalf("no %q in snapshot:\n%s", label, snap)
 	}
-	return m[1]
+
+	return match[1]
 }
 
 func has(t *testing.T, what, text string, want ...string) {
 	t.Helper()
-	for _, w := range want {
-		if !strings.Contains(text, w) {
-			t.Errorf("%s: no %q in:\n%s", what, w, text)
+	for _, wanted := range want {
+		if !strings.Contains(text, wanted) {
+			t.Errorf("%s: no %q in:\n%s", what, wanted, text)
 		}
 	}
 }

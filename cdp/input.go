@@ -29,30 +29,33 @@ var ErrHidden = errors.New("the browser did not take the input: another tab is i
 // once more.
 func (t *Tab) input(ctx context.Context, method string, params any) error {
 	for try := 0; ; try++ {
-		ictx, cancel := context.WithTimeout(ctx, humanize.Ms(t.b.Timing().InputAckMs))
-		err := t.Call(ictx, method, params, nil)
+		inputCtx, cancel := context.WithTimeout(ctx, humanize.Milliseconds(t.browser.Timing().InputAckMs))
+		err := t.Call(inputCtx, method, params, nil)
 		cancel()
 		if err == nil || ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded) {
 			return err
 		}
+
 		if try == 1 {
 			return ErrInputStuck
 		}
-		bctx, bcancel := context.WithTimeout(ctx, 5*time.Second)
-		err = t.Show(bctx)
-		bcancel()
+
+		showCtx, cancelShow := context.WithTimeout(ctx, 5*time.Second)
+		err = t.Show(showCtx)
+		cancelShow()
 		if errors.Is(err, ErrHidden) {
 			return err
 		}
 	}
 }
 
-func (t *Tab) mouse(ctx context.Context, typ string, x, y float64, extra map[string]any) error {
-	p := map[string]any{"type": typ, "x": x, "y": y}
-	for k, v := range extra {
-		p[k] = v
+func (t *Tab) mouse(ctx context.Context, eventType string, x, y float64, extra map[string]any) error {
+	params := map[string]any{"type": eventType, "x": x, "y": y}
+	for key, value := range extra {
+		params[key] = value
 	}
-	return t.input(ctx, "Input.dispatchMouseEvent", p)
+
+	return t.input(ctx, "Input.dispatchMouseEvent", params)
 }
 
 // MoveTo moves the pointer along a curved path (cubic Bézier with random control points, eased out)
@@ -61,28 +64,40 @@ func (t *Tab) MoveTo(ctx context.Context, x, y float64) error { return t.move(ct
 
 // move is MoveTo with extra fields on every move event (the held button while dragging).
 func (t *Tab) move(ctx context.Context, x, y float64, extra map[string]any) error {
-	x0, y0 := t.mouseX, t.mouseY
-	tm := t.b.Timing()
-	dist := math.Hypot(x-x0, y-y0)
-	n := int(math.Max(5, math.Min(30, dist/25)))
-	jit := func() float64 { return (rand.Float64() - 0.5) * tm.MoveBend * dist }
-	c1x, c1y := x0+(x-x0)*0.3+jit(), y0+(y-y0)*0.3+jit()
-	c2x, c2y := x0+(x-x0)*0.7+jit(), y0+(y-y0)*0.7+jit()
-	for i := 1; i <= n; i++ {
-		s := float64(i) / float64(n)
-		s = 1 - (1-s)*(1-s) // ease out
-		u := 1 - s
-		px := u*u*u*x0 + 3*u*u*s*c1x + 3*u*s*s*c2x + s*s*s*x
-		py := u*u*u*y0 + 3*u*u*s*c1y + 3*u*s*s*c2y + s*s*s*y
-		if err := t.mouse(ctx, "mouseMoved", px, py, extra); err != nil {
+	startX, startY := t.mouseX, t.mouseY
+	timing := t.browser.Timing()
+	distance := math.Hypot(x-startX, y-startY)
+	steps := int(math.Max(5, math.Min(30, distance/25)))
+	jitter := func() float64 { return (rand.Float64() - 0.5) * timing.MoveBend * distance }
+	control1X, control1Y := startX+(x-startX)*0.3+jitter(), startY+(y-startY)*0.3+jitter()
+	control2X, control2Y := startX+(x-startX)*0.7+jitter(), startY+(y-startY)*0.7+jitter()
+
+	for i := 1; i <= steps; i++ {
+		progress := float64(i) / float64(steps)
+		progress = 1 - (1-progress)*(1-progress) // ease out
+		pointX := bezier(startX, control1X, control2X, x, progress)
+		pointY := bezier(startY, control1Y, control2Y, y, progress)
+
+		if err := t.mouse(ctx, "mouseMoved", pointX, pointY, extra); err != nil {
 			return err
 		}
-		if err := t.pause(ctx, tm.MoveStep); err != nil {
+
+		if err := t.pause(ctx, timing.MoveStep); err != nil {
 			return err
 		}
 	}
+
 	t.mouseX, t.mouseY = x, y
+
 	return nil
+}
+
+// bezier is the point at progress (0 to 1) along a cubic Bézier curve from start to end.
+func bezier(start, control1, control2, end, progress float64) float64 {
+	remaining := 1 - progress
+
+	return remaining*remaining*remaining*start + 3*remaining*remaining*progress*control1 +
+		3*remaining*progress*progress*control2 + progress*progress*progress*end
 }
 
 // Click moves to (x, y), hovers briefly, and clicks with a short hold.
@@ -90,42 +105,48 @@ func (t *Tab) Click(ctx context.Context, x, y float64) error {
 	if err := t.MoveTo(ctx, x, y); err != nil {
 		return err
 	}
-	if err := t.pause(ctx, t.b.Timing().Hover); err != nil {
+
+	if err := t.pause(ctx, t.browser.Timing().Hover); err != nil {
 		return err
 	}
-	btn := map[string]any{"button": "left", "buttons": 1, "clickCount": 1}
-	if err := t.mouse(ctx, "mousePressed", x, y, btn); err != nil {
+
+	pressed := map[string]any{"button": "left", "buttons": 1, "clickCount": 1}
+	if err := t.mouse(ctx, "mousePressed", x, y, pressed); err != nil {
 		return err
 	}
-	if err := t.pause(ctx, t.b.Timing().ClickHold); err != nil {
+
+	if err := t.pause(ctx, t.browser.Timing().ClickHold); err != nil {
 		return err
 	}
+
 	return t.mouse(ctx, "mouseReleased", x, y, map[string]any{"button": "left", "buttons": 0, "clickCount": 1})
 }
 
-// Wheel scrolls by dy pixels in a few uneven steps at the pointer.
-func (t *Tab) Wheel(ctx context.Context, dy float64) error {
-	tm := t.b.Timing()
-	steps := int(math.Max(1, math.Min(6, math.Abs(dy)/120)))
+// Wheel scrolls by deltaY pixels in a few uneven steps at the pointer.
+func (t *Tab) Wheel(ctx context.Context, deltaY float64) error {
+	timing := t.browser.Timing()
+	steps := int(math.Max(1, math.Min(6, math.Abs(deltaY)/120)))
 	for i := 0; i < steps; i++ {
-		d := dy / float64(steps) * (1 + (rand.Float64()*2-1)*tm.WheelSpread)
-		if err := t.mouse(ctx, "mouseWheel", t.mouseX, t.mouseY, map[string]any{"deltaX": 0, "deltaY": d}); err != nil {
+		delta := deltaY / float64(steps) * (1 + (rand.Float64()*2-1)*timing.WheelSpread)
+		if err := t.mouse(ctx, "mouseWheel", t.mouseX, t.mouseY, map[string]any{"deltaX": 0, "deltaY": delta}); err != nil {
 			return err
 		}
-		if err := t.pause(ctx, tm.WheelStep); err != nil {
+
+		if err := t.pause(ctx, timing.WheelStep); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
-type keyDef struct {
-	key, code string
-	vk        int
-	shift     bool
+type keyDefinition struct {
+	key, code      string
+	virtualKeyCode int
+	shift          bool
 }
 
-var punct = map[rune]keyDef{
+var punctuation = map[rune]keyDefinition{
 	' ': {" ", "Space", 32, false}, '.': {".", "Period", 190, false}, ',': {",", "Comma", 188, false},
 	'-': {"-", "Minus", 189, false}, '=': {"=", "Equal", 187, false}, '/': {"/", "Slash", 191, false},
 	';': {";", "Semicolon", 186, false}, '\'': {"'", "Quote", 222, false}, '[': {"[", "BracketLeft", 219, false},
@@ -139,31 +160,35 @@ var punct = map[rune]keyDef{
 	'~': {"~", "Backquote", 192, true}, '<': {"<", "Comma", 188, true}, '>': {">", "Period", 190, true},
 }
 
-func defOf(r rune) (keyDef, bool) {
+func definitionOf(char rune) (keyDefinition, bool) {
 	switch {
-	case r >= 'a' && r <= 'z':
-		return keyDef{string(r), "Key" + string(unicode.ToUpper(r)), int(unicode.ToUpper(r)), false}, true
-	case r >= 'A' && r <= 'Z':
-		return keyDef{string(r), "Key" + string(r), int(r), true}, true
-	case r >= '0' && r <= '9':
-		return keyDef{string(r), "Digit" + string(r), int(r), false}, true
+	case char >= 'a' && char <= 'z':
+		return keyDefinition{string(char), "Key" + string(unicode.ToUpper(char)), int(unicode.ToUpper(char)), false}, true
+	case char >= 'A' && char <= 'Z':
+		return keyDefinition{string(char), "Key" + string(char), int(char), true}, true
+	case char >= '0' && char <= '9':
+		return keyDefinition{string(char), "Digit" + string(char), int(char), false}, true
 	}
-	d, ok := punct[r]
-	return d, ok
+
+	definition, ok := punctuation[char]
+	return definition, ok
 }
 
-func (t *Tab) key(ctx context.Context, d keyDef, text string, modifiers int, hold time.Duration) error {
-	down := map[string]any{"type": "keyDown", "key": d.key, "code": d.code, "windowsVirtualKeyCode": d.vk, "modifiers": modifiers}
+func (t *Tab) key(ctx context.Context, definition keyDefinition, text string, modifiers int, hold time.Duration) error {
+	down := map[string]any{"type": "keyDown", "key": definition.key, "code": definition.code, "windowsVirtualKeyCode": definition.virtualKeyCode, "modifiers": modifiers}
 	if text != "" {
 		down["text"], down["unmodifiedText"] = text, text
 	}
+
 	if err := t.input(ctx, "Input.dispatchKeyEvent", down); err != nil {
 		return err
 	}
+
 	if err := t.wait(ctx, hold); err != nil {
 		return err
 	}
-	return t.input(ctx, "Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": d.key, "code": d.code, "windowsVirtualKeyCode": d.vk, "modifiers": modifiers})
+
+	return t.input(ctx, "Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": definition.key, "code": definition.code, "windowsVirtualKeyCode": definition.virtualKeyCode, "modifiers": modifiers})
 }
 
 // Type types text into the focused element one key at a time, timed by the tab's typing session
@@ -172,43 +197,49 @@ func (t *Tab) key(ctx context.Context, d keyDef, text string, modifiers int, hol
 // Shift+Enter: a new line in text areas and chat boxes alike, where a plain Enter sends. Characters
 // with no US key (é, ₹, emoji) are entered as text input, like an IME.
 func (t *Tab) Type(ctx context.Context, text string) error {
-	ty := t.typist()
-	ty.Field()
-	for _, r := range text {
-		k := ty.Next(r)
-		if err := t.wait(ctx, k.Before); err != nil {
+	typist := t.typist()
+	typist.Field()
+
+	for _, char := range text {
+		keystroke := typist.Next(char)
+		if err := t.wait(ctx, keystroke.Before); err != nil {
 			return err
 		}
-		if r == '\n' {
-			if err := t.key(ctx, named["Enter"], "\r", 8, k.Hold); err != nil {
+
+		if char == '\n' {
+			if err := t.key(ctx, named["Enter"], "\r", 8, keystroke.Hold); err != nil {
 				return err
 			}
-		} else if d, ok := defOf(r); ok {
-			mod := 0
-			if d.shift {
-				mod = 8
+		} else if definition, ok := definitionOf(char); ok {
+			modifiers := 0
+			if definition.shift {
+				modifiers = 8
 			}
-			if err := t.key(ctx, d, string(r), mod, k.Hold); err != nil {
+
+			if err := t.key(ctx, definition, string(char), modifiers, keystroke.Hold); err != nil {
 				return err
 			}
-		} else if err := t.input(ctx, "Input.insertText", map[string]any{"text": string(r)}); err != nil {
+		} else if err := t.input(ctx, "Input.insertText", map[string]any{"text": string(char)}); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
 // typist is the tab's typing session, started on first use: one speed for every field in the tab, until the typing style changes.
 func (t *Tab) typist() *humanize.Typist {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if s := t.b.Timing().Typing; t.typing == nil || t.typing.Style() != s {
-		t.typing = humanize.New(humanize.Seeded(rand.Uint64(), rand.Uint64()), s)
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
+
+	if style := t.browser.Timing().Typing; t.typing == nil || t.typing.Style() != style {
+		t.typing = humanize.New(humanize.Seeded(rand.Uint64(), rand.Uint64()), style)
 	}
+
 	return t.typing
 }
 
-var named = map[string]keyDef{
+var named = map[string]keyDefinition{
 	"Enter": {"Enter", "Enter", 13, false}, "Tab": {"Tab", "Tab", 9, false}, "Backspace": {"Backspace", "Backspace", 8, false},
 	"Escape": {"Escape", "Escape", 27, false}, "ArrowDown": {"ArrowDown", "ArrowDown", 40, false}, "ArrowUp": {"ArrowUp", "ArrowUp", 38, false},
 	"Space": {" ", "Space", 32, false}, "ArrowLeft": {"ArrowLeft", "ArrowLeft", 37, false},
@@ -218,27 +249,31 @@ var named = map[string]keyDef{
 // Press presses a named key (Enter, Tab, Backspace, Escape, Space, the four arrows, Home, End) after a
 // short human pause.
 func (t *Tab) Press(ctx context.Context, name string) error {
-	if err := t.pause(ctx, t.b.Timing().KeyPause); err != nil {
+	if err := t.pause(ctx, t.browser.Timing().KeyPause); err != nil {
 		return err
 	}
-	d := named[name]
+
+	definition := named[name]
 	text := ""
 	if name == "Enter" {
 		text = "\r"
 	} else if name == "Space" {
 		text = " "
 	}
-	return t.key(ctx, d, text, 0, humanize.Span(humanize.Global(), t.b.Timing().KeyHold))
+
+	return t.key(ctx, definition, text, 0, humanize.Span(humanize.Global(), t.browser.Timing().KeyHold))
 }
 
 // SelectAll selects the focused field's text (Cmd+A on macOS, Ctrl+A elsewhere).
 func (t *Tab) SelectAll(ctx context.Context) error {
-	mod := 2 // Ctrl
+	modifiers := 2 // Ctrl
 	if goruntime.GOOS == "darwin" {
-		mod = 4 // Meta
+		modifiers = 4 // Meta
 	}
-	if err := t.input(ctx, "Input.dispatchKeyEvent", map[string]any{"type": "rawKeyDown", "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": mod, "commands": []string{"selectAll"}}); err != nil {
+
+	if err := t.input(ctx, "Input.dispatchKeyEvent", map[string]any{"type": "rawKeyDown", "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": modifiers, "commands": []string{"selectAll"}}); err != nil {
 		return err
 	}
-	return t.input(ctx, "Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": mod})
+
+	return t.input(ctx, "Input.dispatchKeyEvent", map[string]any{"type": "keyUp", "key": "a", "code": "KeyA", "windowsVirtualKeyCode": 65, "modifiers": modifiers})
 }

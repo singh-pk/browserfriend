@@ -20,20 +20,22 @@ var update = flag.Bool("update", false, "rewrite testdata/description.golden")
 // What the model sees, the tool's description and every function's help, is pinned: a change to it is a
 // change to what the model reads, so it must be deliberate (go test -run Description -update).
 func TestDescription(t *testing.T) {
-	cs := connect(t, newServer(t, t.TempDir()))
-	tools, err := cs.ListTools(t.Context(), nil)
+	client := connect(t, newServer(t, t.TempDir()))
+	tools, err := client.ListTools(t.Context(), nil)
 	if err != nil || len(tools.Tools) != 1 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
-	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{
+
+	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{
 		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings"].map(n => bf.help(n)).join("\n\n")`,
 	}})
-	if err != nil || res.IsError {
-		t.Fatalf("help: %v %v", res, err)
+	if err != nil || result.IsError {
+		t.Fatalf("help: %v %v", result, err)
 	}
+
 	var help strings.Builder
-	for _, c := range res.Content {
-		help.WriteString(c.(*mcp.TextContent).Text)
+	for _, content := range result.Content {
+		help.WriteString(content.(*mcp.TextContent).Text)
 	}
 	got := tools.Tools[0].Description + "\n\n" + help.String() + "\n"
 
@@ -55,60 +57,61 @@ func TestDescription(t *testing.T) {
 // Page loads on one site wait the site gap between them, the captcha gap once the site showed one;
 // other sites, and www. or not, are told apart by host.
 func TestPace(t *testing.T) {
-	s := newServer(t, t.TempDir())
-	s.set.SiteGap = humanize.Range{80, 80} // low = high: exactly that
-	s.set.CaptchaGap = humanize.Range{60000, 60000}
+	server := newServer(t, t.TempDir())
+	server.sessionSettings.SiteGap = humanize.Range{80, 80} // low = high: exactly that
+	server.sessionSettings.CaptchaGap = humanize.Range{60000, 60000}
 	ctx := t.Context()
 
-	took := func(u string) time.Duration {
+	took := func(address string) time.Duration {
 		t.Helper()
 		start := time.Now()
-		if err := s.pace(ctx, u); err != nil {
+		if err := server.pace(ctx, address); err != nil {
 			t.Fatal(err)
 		}
 		return time.Since(start)
 	}
-	if d := took("https://a.test/1"); d > 40*time.Millisecond {
-		t.Errorf("first load on a site waited %v", d)
+
+	if waited := took("https://a.test/1"); waited > 40*time.Millisecond {
+		t.Errorf("first load on a site waited %v", waited)
 	}
-	if d := took("https://www.a.test/2"); d < 60*time.Millisecond {
-		t.Errorf("second load on the site waited only %v", d)
+	if waited := took("https://www.a.test/2"); waited < 60*time.Millisecond {
+		t.Errorf("second load on the site waited only %v", waited)
 	}
-	if d := took("https://b.test/"); d > 40*time.Millisecond {
-		t.Errorf("another site waited %v", d)
+	if waited := took("https://b.test/"); waited > 40*time.Millisecond {
+		t.Errorf("another site waited %v", waited)
 	}
 
-	s.sawCaptcha("https://b.test/challenge")
+	server.sawCaptcha("https://b.test/challenge")
 	took("https://b.test/") // b's gap so far was the site gap; from here on it is the captcha gap
 	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
-	if err := s.pace(short, "https://b.test/"); err != context.DeadlineExceeded {
+	if err := server.pace(short, "https://b.test/"); err != context.DeadlineExceeded {
 		t.Errorf("after a captcha: %v, want the wait to outlast the call", err)
 	}
 }
 
 func TestSiteOf(t *testing.T) {
-	for u, want := range map[string]string{
+	for address, want := range map[string]string{
 		"https://www.example.com/a?b": "example.com",
 		"http://example.com:8080/":    "example.com",
 		"https://sub.example.com":     "sub.example.com",
 		"::not a url":                 "",
 	} {
-		if got := siteOf(u); got != want {
-			t.Errorf("siteOf(%q) = %q, want %q", u, got, want)
+		if got := siteOf(address); got != want {
+			t.Errorf("siteOf(%q) = %q, want %q", address, got, want)
 		}
 	}
 }
 
 // Notes go out with the next result, once.
 func TestEvents(t *testing.T) {
-	s := newServer(t, t.TempDir())
-	s.note("%s: one", "t1")
-	s.note("two")
-	if got := fmt.Sprint(s.events()); got != "[t1: one two]" {
+	server := newServer(t, t.TempDir())
+	server.note("%s: one", "t1")
+	server.note("two")
+	if got := fmt.Sprint(server.events()); got != "[t1: one two]" {
 		t.Errorf("events: %s", got)
 	}
-	if got := s.events(); got != nil {
+	if got := server.events(); got != nil {
 		t.Errorf("events again: %v", got)
 	}
 }
@@ -117,19 +120,20 @@ func TestEvents(t *testing.T) {
 // the session and in settings.json.
 func TestConfig(t *testing.T) {
 	home := t.TempDir()
-	s := newServer(t, home)
-	c := s.config()
-	if c.ProfileDir != filepath.Join(home, "profile") || c.Port != 9230 || c.Browser != "chrome" {
-		t.Fatalf("config: %+v", c)
+	server := newServer(t, home)
+	config := server.config()
+	if config.ProfileDir != filepath.Join(home, "profile") || config.Port != 9230 || config.Browser != "chrome" {
+		t.Fatalf("config: %+v", config)
 	}
-	if err := c.SavePort(9333); err != nil {
+
+	if err := config.SavePort(9333); err != nil {
 		t.Fatal(err)
 	}
-	if s.config().Port != 9333 {
+	if server.config().Port != 9333 {
 		t.Error("the session kept the old port")
 	}
-	if set, err := load(home); err != nil || set.Browser.Port != 9333 {
-		t.Errorf("settings.json: %v %v", set.Browser.Port, err)
+	if settings, err := load(home); err != nil || settings.Browser.Port != 9333 {
+		t.Errorf("settings.json: %v %v", settings.Browser.Port, err)
 	}
 }
 
@@ -145,20 +149,20 @@ func TestNewRefusesBadSettings(t *testing.T) {
 // whole flow runs in one program, and the server is one MCP tool.
 func TestTabsInChrome(t *testing.T) {
 	t.Parallel()
-	s, site := start(t)
-	has(t, "no tab yet", s.code(`return bf.snapshot()`, true), "no tab is open: open a page first")
-	has(t, "open", s.fn("open", map[string]any{"url": site}, false), `"tab":"t1"`)
-	has(t, "second tab", s.fn("open", map[string]any{"url": site + "/next"}, false), `"tab":"t2"`, `"title":"Next"`)
-	has(t, "current", s.code(`return bf.query({js: "return document.title"})`, false), "Next")
-	has(t, "named", s.code(`return bf.query({js: "return document.title", tab: "t1"})`, false), "Shop")
-	has(t, "now current", s.code(`return bf.query({js: "return document.title"})`, false), "Shop")
-	has(t, "open in a tab", s.fn("open", map[string]any{"url": site + "/next", "tab": "t1"}, false), `"tab":"t1"`, `"title":"Next"`)
-	has(t, "unknown", s.code(`return bf.snapshot({tab: "t9"})`, true), "there is no tab t9: tabs() lists the open ones")
+	session, site := start(t)
+	has(t, "no tab yet", session.code(`return bf.snapshot()`, true), "no tab is open: open a page first")
+	has(t, "open", session.function("open", map[string]any{"url": site}, false), `"tab":"t1"`)
+	has(t, "second tab", session.function("open", map[string]any{"url": site + "/next"}, false), `"tab":"t2"`, `"title":"Next"`)
+	has(t, "current", session.code(`return bf.query({js: "return document.title"})`, false), "Next")
+	has(t, "named", session.code(`return bf.query({js: "return document.title", tab: "t1"})`, false), "Shop")
+	has(t, "now current", session.code(`return bf.query({js: "return document.title"})`, false), "Shop")
+	has(t, "open in a tab", session.function("open", map[string]any{"url": site + "/next", "tab": "t1"}, false), `"tab":"t1"`, `"title":"Next"`)
+	has(t, "unknown", session.code(`return bf.snapshot({tab: "t9"})`, true), "there is no tab t9: tabs() lists the open ones")
 
-	tools, err := s.cs.ListTools(t.Context(), nil)
+	tools, err := session.client.ListTools(t.Context(), nil)
 	if err != nil || len(tools.Tools) != 1 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
-	out := s.code(`bf.open({url: `+fmt.Sprintf("%q", site)+`}); const ref = /\[Next page\]\((e\d+)\)/.exec(bf.snapshot())[1]; bf.click({ref}); return bf.snapshot()`, false)
+	out := session.code(`bf.open({url: `+fmt.Sprintf("%q", site)+`}); const ref = /\[Next page\]\((e\d+)\)/.exec(bf.snapshot())[1]; bf.click({ref}); return bf.snapshot()`, false)
 	has(t, "one program", out, "Second page")
 }

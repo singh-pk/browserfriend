@@ -11,13 +11,13 @@ import (
 
 // Source is the randomness a draw needs: Seeded for a reproducible one, Global for the shared one.
 type Source struct {
-	float, norm, exp func() float64
+	float, normal, exponential func() float64
 }
 
 // Seeded is a Source that repeats its sequence for the same seed.
 func Seeded(seed1, seed2 uint64) Source {
-	r := rand.New(rand.NewPCG(seed1, seed2))
-	return Source{r.Float64, r.NormFloat64, r.ExpFloat64}
+	generator := rand.New(rand.NewPCG(seed1, seed2))
+	return Source{generator.Float64, generator.NormFloat64, generator.ExpFloat64}
 }
 
 // Global draws from math/rand/v2's shared generator, safe from any goroutine. It is a function, not a
@@ -27,26 +27,27 @@ func Global() Source { return Source{rand.Float64, rand.NormFloat64, rand.ExpFlo
 // Range is a span of milliseconds, low and high.
 type Range [2]float64
 
-// Ms is n milliseconds.
-func Ms(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
+// Milliseconds is n milliseconds.
+func Milliseconds(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
 
-// Span draws a pause meant to fall mostly between lo and hi: log-normal with its median at their
-// geometric mean and about 90% of draws inside, right-skewed, never below lo/2 or above hi*2.
-func Span(src Source, r Range) time.Duration {
-	lo, hi := Ms(r[0]), Ms(r[1])
-	if hi <= lo {
-		return lo
+// Span draws a pause meant to fall mostly between low and high: log-normal with its median at their
+// geometric mean and about 90% of draws inside, right-skewed, never below low/2 or above high*2.
+func Span(source Source, bounds Range) time.Duration {
+	low, high := Milliseconds(bounds[0]), Milliseconds(bounds[1])
+	if high <= low {
+		return low
 	}
-	median := math.Sqrt(float64(lo) * float64(hi))
-	sigma := math.Log(float64(hi)/float64(lo)) / (2 * 1.645) // ±1.645σ holds 90% of a normal
-	return clamp(logNormal(src, time.Duration(median), sigma), lo/2, hi*2)
+
+	median := math.Sqrt(float64(low) * float64(high))
+	sigma := math.Log(float64(high)/float64(low)) / (2 * 1.645) // ±1.645σ holds 90% of a normal
+	return clamp(logNormal(source, time.Duration(median), sigma), low/2, high*2)
 }
 
 // logNormal draws a log-normal duration with the given median and log-space spread.
-func logNormal(src Source, median time.Duration, sigma float64) time.Duration {
-	return time.Duration(float64(median) * math.Exp(sigma*src.norm()))
+func logNormal(source Source, median time.Duration, sigma float64) time.Duration {
+	return time.Duration(float64(median) * math.Exp(sigma*source.normal()))
 }
 
-func clamp(d, lo, hi time.Duration) time.Duration {
-	return max(lo, min(hi, d))
+func clamp(duration, low, high time.Duration) time.Duration {
+	return max(low, min(high, duration))
 }

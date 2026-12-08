@@ -11,148 +11,164 @@ import (
 // Help is the named function's full help: how to call it with every parameter, its description, and
 // the parameters' own descriptions. An unknown name's error names the closest ones.
 func (t *Tool) Help(name string) (string, error) {
-	f := t.lookup(name)
-	if f == nil {
+	function := t.lookup(name)
+	if function == nil {
 		return "", t.unknown(name)
 	}
-	return t.help(f), nil
+
+	return t.help(function), nil
 }
 
-func (t *Tool) help(f *function) string {
-	text := t.cfg.Global + "." + f.Name + "(" + signature(f.Schema, true) + ")\n" + f.Desc
-	if notes := paramNotes(f.Schema, ""); len(notes) > 0 {
+func (t *Tool) help(function *function) string {
+	text := t.config.Global + "." + function.Name + "(" + signature(function.Schema, true) + ")\n" + function.Description
+	if notes := parameterNotes(function.Schema, ""); len(notes) > 0 {
 		text += "\nParameters:\n" + strings.Join(notes, "\n")
 	}
+
 	return text
 }
 
-// line is f's catalog line: its compact signature and summary.
-func line(f *function) string {
-	return f.Name + "(" + signature(f.Schema, false) + ") — " + f.Summary
+// line is function's catalog line: its compact signature and summary.
+func line(function *function) string {
+	return function.Name + "(" + signature(function.Schema, false) + ") — " + function.Summary
 }
 
 // unknown is the error for a name that is no function, with the closest names.
 func (t *Tool) unknown(name string) error {
 	near := closest(t.short(name), t.names(), 5)
 	if len(near) == 0 {
-		return failure(fmt.Sprintf("no function %q: the %s description lists them all", name, t.cfg.Global))
+		return failure(fmt.Sprintf("no function %q: the %s description lists them all", name, t.config.Global))
 	}
+
 	return failure(fmt.Sprintf("no function %q; close names: %s", name, strings.Join(near, ", ")))
 }
 
-// closest are up to n names nearest to name: those containing it, or containing a word of it, first;
-// then by edit distance.
-func closest(name string, all []string, n int) []string {
-	type cand struct {
-		name string
-		d    int
+// closest are up to limit names nearest to name: those containing it, or containing a word of it,
+// first; then by edit distance.
+func closest(name string, all []string, limit int) []string {
+	type candidate struct {
+		name     string
+		distance int
 	}
-	var cs []cand
-	for _, a := range all {
-		d := distance(name, a)
-		if strings.Contains(a, name) || strings.Contains(name, a) {
-			d = 0
+
+	var candidates []candidate
+	for _, other := range all {
+		edits := distance(name, other)
+		if strings.Contains(other, name) || strings.Contains(name, other) {
+			edits = 0
 		} else {
-			for w := range strings.SplitSeq(name, "_") {
-				if len(w) > 2 && strings.Contains(a, w) {
-					d = min(d, 2)
+			for word := range strings.SplitSeq(name, "_") {
+				if len(word) > 2 && strings.Contains(other, word) {
+					edits = min(edits, 2)
 				}
 			}
 		}
-		if d <= max(3, len(name)/3) {
-			cs = append(cs, cand{a, d})
+
+		if edits <= max(3, len(name)/3) {
+			candidates = append(candidates, candidate{other, edits})
 		}
 	}
-	slices.SortFunc(cs, func(x, y cand) int { return cmp.Or(x.d-y.d, strings.Compare(x.name, y.name)) })
+	slices.SortFunc(candidates, func(first, second candidate) int {
+		return cmp.Or(first.distance-second.distance, strings.Compare(first.name, second.name))
+	})
 
 	var out []string
-	for _, c := range cs[:min(n, len(cs))] {
-		out = append(out, c.name)
+	for _, chosen := range candidates[:min(limit, len(candidates))] {
+		out = append(out, chosen.name)
 	}
+
 	return out
 }
 
-// distance is the Levenshtein distance between a and b.
-func distance(a, b string) int {
-	prev := make([]int, len(b)+1)
-	for j := range prev {
-		prev[j] = j
+// distance is the Levenshtein distance between from and to.
+func distance(from, to string) int {
+	previous := make([]int, len(to)+1)
+	for j := range previous {
+		previous[j] = j
 	}
-	for i := 1; i <= len(a); i++ {
-		cur := make([]int, len(b)+1)
-		cur[0] = i
-		for j := 1; j <= len(b); j++ {
+
+	for i := 1; i <= len(from); i++ {
+		current := make([]int, len(to)+1)
+		current[0] = i
+		for j := 1; j <= len(to); j++ {
 			cost := 1
-			if a[i-1] == b[j-1] {
+			if from[i-1] == to[j-1] {
 				cost = 0
 			}
-			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+			current[j] = min(previous[j]+1, current[j-1]+1, previous[j-1]+cost)
 		}
-		prev = cur
+		previous = current
 	}
-	return prev[len(b)]
+
+	return previous[len(to)]
 }
 
 // signature renders an object schema's properties as {a, b?: int, c?: x|y}: required first in their
 // order, then the optional ones by name. Strings have no type. full spells out every enum value and
 // nested object; the catalog's compact form shortens long enums and writes nested objects as {...}.
-func signature(schema S, full bool) string {
-	props, _ := schema["properties"].(S)
-	if len(props) == 0 {
+func signature(schema Object, full bool) string {
+	properties, _ := schema["properties"].(Object)
+	if len(properties) == 0 {
 		return ""
 	}
-	req := required(schema)
-	var opt []string
-	for k := range props {
-		if !slices.Contains(req, k) {
-			opt = append(opt, k)
+
+	requiredKeys := required(schema)
+	var optionalKeys []string
+	for key := range properties {
+		if !slices.Contains(requiredKeys, key) {
+			optionalKeys = append(optionalKeys, key)
 		}
 	}
-	slices.Sort(opt)
+	slices.Sort(optionalKeys)
 
-	parts := make([]string, 0, len(props))
-	for _, k := range slices.Concat(req, opt) {
-		name := k
-		if !slices.Contains(req, k) {
+	parts := make([]string, 0, len(properties))
+	for _, key := range slices.Concat(requiredKeys, optionalKeys) {
+		name := key
+		if !slices.Contains(requiredKeys, key) {
 			name += "?"
 		}
-		p, _ := props[k].(S)
-		if t := typeOf(p, full); t != "" {
-			name += ": " + t
+
+		property, _ := properties[key].(Object)
+		if typeName := typeOf(property, full); typeName != "" {
+			name += ": " + typeName
 		}
 		parts = append(parts, name)
 	}
+
 	return "{" + strings.Join(parts, ", ") + "}"
 }
 
 // required are the schema's required properties, written in Go ([]string) or decoded from JSON ([]any).
-func required(schema S) []string {
-	switch r := schema["required"].(type) {
+func required(schema Object) []string {
+	switch list := schema["required"].(type) {
 	case []string:
-		return r
+		return list
 	case []any:
 		var out []string
-		for _, v := range r {
-			out = append(out, fmt.Sprint(v))
+		for _, value := range list {
+			out = append(out, fmt.Sprint(value))
 		}
 		return out
 	}
+
 	return nil
 }
 
 // typeOf renders one property's type: "" for a plain string.
-func typeOf(p S, full bool) string {
-	if e, ok := p["enum"].([]string); ok {
-		if !full && len(e) > 5 {
-			return strings.Join(e[:3], "|") + "|..."
+func typeOf(property Object, full bool) string {
+	if enum, ok := property["enum"].([]string); ok {
+		if !full && len(enum) > 5 {
+			return strings.Join(enum[:3], "|") + "|..."
 		}
-		return strings.Join(e, "|")
+		return strings.Join(enum, "|")
 	}
-	t := p["type"]
-	if ts, ok := t.([]string); ok && len(ts) > 0 { // e.g. ["number", "null"]: the first is the type
-		t = ts[0]
+
+	kind := property["type"]
+	if kinds, ok := kind.([]string); ok && len(kinds) > 0 { // e.g. ["number", "null"]: the first is the type
+		kind = kinds[0]
 	}
-	switch t {
+
+	switch kind {
 	case "integer":
 		return "int"
 	case "number":
@@ -160,31 +176,34 @@ func typeOf(p S, full bool) string {
 	case "boolean":
 		return "bool"
 	case "array":
-		items, _ := p["items"].(S)
+		items, _ := property["items"].(Object)
 		return "[" + cmp.Or(typeOf(items, full), "string") + "]"
 	case "object":
-		if _, ok := p["properties"]; ok && full {
-			return signature(p, true)
+		if _, ok := property["properties"]; ok && full {
+			return signature(property, true)
 		}
 		return "{...}"
 	}
+
 	return ""
 }
 
-// paramNotes are the parameters' own descriptions, nested ones by their path (a.b, list[].c).
-func paramNotes(schema S, prefix string) []string {
-	props, _ := schema["properties"].(S)
+// parameterNotes are the parameters' own descriptions, nested ones by their path (a.b, list[].c).
+func parameterNotes(schema Object, prefix string) []string {
+	properties, _ := schema["properties"].(Object)
 	var out []string
-	for _, k := range slices.Sorted(maps.Keys(props)) {
-		p, _ := props[k].(S)
-		if d, _ := p["description"].(string); d != "" {
-			out = append(out, "- "+prefix+k+": "+d)
+	for _, key := range slices.Sorted(maps.Keys(properties)) {
+		property, _ := properties[key].(Object)
+		if description, _ := property["description"].(string); description != "" {
+			out = append(out, "- "+prefix+key+": "+description)
 		}
-		if items, ok := p["items"].(S); ok && items["type"] == "object" {
-			out = append(out, paramNotes(items, prefix+k+"[].")...)
-		} else if p["type"] == "object" {
-			out = append(out, paramNotes(p, prefix+k+".")...)
+
+		if items, ok := property["items"].(Object); ok && items["type"] == "object" {
+			out = append(out, parameterNotes(items, prefix+key+"[].")...)
+		} else if property["type"] == "object" {
+			out = append(out, parameterNotes(property, prefix+key+".")...)
 		}
 	}
+
 	return out
 }

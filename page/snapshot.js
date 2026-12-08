@@ -1,7 +1,7 @@
 // The page snapshot, run in the isolated world: the page's visible text in reading order, as lines of
 // strings and controls ({ref, role, name, value, state, href}). Hidden content (display, visibility,
 // opacity, zero-size clipped boxes such as sr-only text) never appears. Refs stay the same for an
-// element as long as the document lives (PG.ref). scope is 'view' (only what is in the viewport) or
+// element as long as the document lives (pageTools.ref). scope is 'view' (only what is in the viewport) or
 // 'full'.
 (scope => {
   const viewOnly = scope === 'view';
@@ -50,23 +50,23 @@
 
   const inView = box => box.bottom > 0 && box.top < viewHeight && box.right > 0 && box.left < viewWidth;
 
-  function roleOf(el) {
-    const role = el.getAttribute('role');
+  function roleOf(element) {
+    const role = element.getAttribute('role');
     if (role && CONTROL_ROLES.has(role)) return role;
 
-    switch (el.tagName) {
-      case 'A': return el.hasAttribute('href') ? 'link' : null;
+    switch (element.tagName) {
+      case 'A': return element.hasAttribute('href') ? 'link' : null;
       case 'BUTTON': case 'SUMMARY': return 'button';
       case 'SELECT': return 'combobox';
       case 'TEXTAREA': return 'textbox';
-      case 'INPUT': return el.type === 'hidden' ? null : INPUT_ROLES[el.type] || 'textbox';
+      case 'INPUT': return element.type === 'hidden' ? null : INPUT_ROLES[element.type] || 'textbox';
     }
 
     // Only the outermost editable element: what is inside it is its value.
-    if (el.isContentEditable && !el.parentElement?.isContentEditable) return 'textbox';
+    if (element.isContentEditable && !element.parentElement?.isContentEditable) return 'textbox';
 
     // Anything else that takes a click or the keyboard focus.
-    return el.hasAttribute('onclick') || el.getAttribute('tabindex') === '0' ? 'clickable' : null;
+    return element.hasAttribute('onclick') || element.getAttribute('tabindex') === '0' ? 'clickable' : null;
   }
 
   // The text of the elements an aria-labelledby lists.
@@ -86,48 +86,52 @@
 
   // The first of these that is not empty, in the order browsers name controls. A control that holds a value shows the value as its content
   // (a select its options, an editable box its text), so its content is not its name.
-  function accessibleName(el, role) {
+  function accessibleName(element, role) {
     const namedByContent = !VALUE_ROLES.has(role);
-    const name = clean(el.getAttribute('aria-label'))
-      || textOfIds(el.getAttribute('aria-labelledby'))
-      || clean(labelText(el.labels?.[0]))
-      || caption(el)
+    const name = clean(element.getAttribute('aria-label'))
+      || textOfIds(element.getAttribute('aria-labelledby'))
+      || clean(labelText(element.labels?.[0]))
+      || caption(element)
       || namedByContent && (
-        clean(el.innerText)
-        || clean(el.querySelector('img[alt]')?.alt)
-        || clean(el.querySelector('[title]')?.title))
-      || clean(el.placeholder)
-      || clean(el.title);
+        clean(element.innerText)
+        || clean(element.querySelector('img[alt]')?.alt)
+        || clean(element.querySelector('[title]')?.title))
+      || clean(element.placeholder)
+      || clean(element.title);
+
     return name.slice(0, MAX_NAME);
   }
 
   // The words a button input shows: its value, else the browser's own caption; an image shows its alt.
-  function caption(el) {
-    if (el.tagName === 'INPUT' && el.type === 'image') return clean(el.alt);
-    if (!CAPTIONED_INPUTS.has(el.type)) return '';
-    return clean(el.value) || (el.tagName === 'INPUT' && DEFAULT_CAPTIONS[el.type]) || '';
+  function caption(element) {
+    if (element.tagName === 'INPUT' && element.type === 'image') return clean(element.alt);
+    if (!CAPTIONED_INPUTS.has(element.type)) return '';
+    return clean(element.value) || (element.tagName === 'INPUT' && DEFAULT_CAPTIONS[element.type]) || '';
   }
 
-  function valueOf(el) {
-    if (el.tagName === 'SELECT') return el.selectedOptions[0]?.text;
-    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+  function valueOf(element) {
+    if (element.tagName === 'SELECT') return element.selectedOptions[0]?.text;
+    if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
       // Whether a password is filled in, never the password.
-      return el.type === 'password' && el.value ? '***' : el.value;
+      return element.type === 'password' && element.value ? '***' : element.value;
     }
+
     // An editable element or an ARIA widget: the value it states, else its text.
-    return el.getAttribute('aria-valuetext') || el.getAttribute('aria-valuenow') || el.innerText;
+    return element.getAttribute('aria-valuetext') || element.getAttribute('aria-valuenow') || element.innerText;
   }
 
-  function stateOf(el) {
-    const checked = el.getAttribute('aria-checked');
-    const pressed = el.getAttribute('aria-pressed');
-    const expanded = el.getAttribute('aria-expanded');
+  function stateOf(element) {
+    const checked = element.getAttribute('aria-checked');
+    const pressed = element.getAttribute('aria-pressed');
+    const expanded = element.getAttribute('aria-expanded');
     const states = [];
-    if (el.checked || checked === 'true' || el.getAttribute('aria-selected') === 'true') states.push('checked');
-    if (el.indeterminate || checked === 'mixed' || pressed === 'mixed') states.push('mixed');
+
+    if (element.checked || checked === 'true' || element.getAttribute('aria-selected') === 'true') states.push('checked');
+    if (element.indeterminate || checked === 'mixed' || pressed === 'mixed') states.push('mixed');
     if (pressed === 'true') states.push('pressed');
-    if (el.disabled || el.getAttribute('aria-disabled') === 'true') states.push('disabled');
+    if (element.disabled || element.getAttribute('aria-disabled') === 'true') states.push('disabled');
     if (expanded) states.push(expanded === 'true' ? 'expanded' : 'collapsed');
+
     return states.join(' ');
   }
 
@@ -142,19 +146,20 @@
     }
   }
 
-  function control(el, role) {
-    const c = { ref: PG.ref(el), role, name: accessibleName(el, role) };
+  function control(element, role) {
+    const part = { ref: pageTools.ref(element), role, name: accessibleName(element, role) };
 
     if (VALUE_ROLES.has(role)) {
-      const value = clean(valueOf(el));
-      if (value) c.value = value.slice(0, MAX_VALUE);
+      const value = clean(valueOf(element));
+      if (value) part.value = value.slice(0, MAX_VALUE);
     }
 
-    const state = stateOf(el);
-    if (state) c.state = state;
+    const state = stateOf(element);
+    if (state) part.state = state;
 
-    if (role === 'link') c.href = shortHref(el.href);
-    return c;
+    if (role === 'link') part.href = shortHref(element.href);
+
+    return part;
   }
 
   // The snapshot is built a line at a time: current holds the parts (strings and controls) of the line
@@ -197,6 +202,7 @@
       range.selectNodeContents(node);
       if (!inView(range.getBoundingClientRect())) return;
     }
+
     add(node.data);
   }
 
@@ -208,16 +214,17 @@
       if (shown) walkText(node);
       return;
     }
+
     if (node.nodeType !== Node.ELEMENT_NODE || SKIPPED_TAGS.has(node.tagName)) return;
 
-    const el = node;
-    const style = getComputedStyle(el);
+    const element = node;
+    const style = getComputedStyle(element);
     const visible = style.visibility === 'visible';
-    const box = el.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
 
     // display:contents draws no box of its own, only its children's, so only they can be checked.
     if (style.display !== 'contents') {
-      if (!el.checkVisibility({ opacityProperty: true })) return;
+      if (!element.checkVisibility({ opacityProperty: true })) return;
 
       // Screen-reader-only text is drawn in a box of a pixel or less with the overflow clipped: a
       // person never sees it, so the model does not read it.
@@ -227,19 +234,19 @@
     // A block starts and ends a line; inline boxes and table cells continue the line they are on.
     const display = style.display;
     const isBlock = !display.startsWith('inline') && display !== 'contents' && display !== 'table-cell';
-    if (isBlock || el.tagName === 'BR') endLine();
+    if (isBlock || element.tagName === 'BR') endLine();
     if (display === 'table-cell') add(' | ');
 
-    const heading = HEADING.exec(el.tagName);
+    const heading = HEADING.exec(element.tagName);
     if (heading) headingMark = '#'.repeat(Number(heading[1])) + ' ';
 
     // A control is one part, named from its text; anything else is read for its children.
-    const role = visible && roleOf(el);
+    const role = visible && roleOf(element);
     if (role) {
-      if (!viewOnly || inView(box)) add(control(el, role));
+      if (!viewOnly || inView(box)) add(control(element, role));
     } else {
-      for (const child of el.shadowRoot?.childNodes || []) walk(child, visible);
-      for (const child of el.childNodes) walk(child, visible);
+      for (const child of element.shadowRoot?.childNodes || []) walk(child, visible);
+      for (const child of element.childNodes) walk(child, visible);
     }
 
     if (heading) headingMark = '';

@@ -63,6 +63,8 @@ Packages outside `internal/` can be imported by other projects, so keep their ex
 ## Writing code
 
 - **Small and readable.** The least code that does the job, with one way to do each thing.
+- **Whole words in names.** A name says what the thing is: `timing`, not `tm`; `deadline`, not `dl`; `control`, not `ctl`. Short names are only Go's usual ones: `ctx`, `err`, `ok`, `i` and `j` for loop indexes, `t` and `b` in tests, one- or two-letter method receivers, and `x` and `y` for coordinates. Acronyms such as URL, ID, JSON and CDP are fine.
+- **Room to read.** A blank line separates the steps of a function: setting up, each loop or check that does its own job, and the result. Lines inside one step stay together.
 - **Few dependencies.** A new one needs a strong reason; prefer the standard library and what `go.mod` already has.
 - **Documented.** Every exported name has a doc comment. Comments say why, briefly.
 - **Helpful errors.** Errors the agent sees are plain sentences that say what to do next.

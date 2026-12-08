@@ -69,42 +69,42 @@ var Default = Style{
 
 // digraphs are the most common English letter pairs.
 var digraphs = func() map[string]bool {
-	m := map[string]bool{}
-	for _, d := range strings.Fields("th he in er an re on at en nd ti es or te of ed is it al ar st to nt ng se ha as ou io le ve co me de hi ri ro ic ne ea ra ce li ch ll be ma si om ur") {
-		m[d] = true
+	set := map[string]bool{}
+	for _, pair := range strings.Fields("th he in er an re on at en nd ti es or te of ed is it al ar st to nt ng se ha as ou io le ve co me de hi ri ro ic ne ea ra ce li ch ll be ma si om ur") {
+		set[pair] = true
 	}
-	return m
+	return set
 }()
 
 // Typist is one typing session: a speed drawn once, and the state that drifts. Not safe for use from
 // more than one goroutine at a time.
 type Typist struct {
-	src     Source
-	s       Style
-	WPM     float64
-	mean    float64 // mean interval in ms at the session speed
-	field   int     // keys typed in the current field
-	total   int     // keys typed in the session
-	wander  float64 // log-space rhythm offset
-	prev    rune
-	hasPrev bool
-	held    time.Duration // hold of the previous key
-	lastNon rune          // the last character that was not a space
+	source       Source
+	style        Style
+	WPM          float64
+	mean         float64 // mean interval in ms at the session speed
+	field        int     // keys typed in the current field
+	total        int     // keys typed in the session
+	wander       float64 // log-space rhythm offset
+	previous     rune
+	hasPrevious  bool
+	held         time.Duration // hold of the previous key
+	lastNonSpace rune          // the last character that was not a space
 }
 
-// New starts a session typing in style s, at a speed drawn from s.WPM.
-func New(src Source, s Style) *Typist {
-	wpm := s.WPM[0] + src.float()*(s.WPM[1]-s.WPM[0])
-	return &Typist{src: src, s: s, WPM: wpm, mean: 60000 / (wpm * 5)}
+// New starts a session typing in style, at a speed drawn from style.WPM.
+func New(source Source, style Style) *Typist {
+	wpm := style.WPM[0] + source.float()*(style.WPM[1]-style.WPM[0])
+	return &Typist{source: source, style: style, WPM: wpm, mean: 60000 / (wpm * 5)}
 }
 
 // Style is the style the session types in.
-func (t *Typist) Style() Style { return t.s }
+func (t *Typist) Style() Style { return t.style }
 
 // Field marks the start of a new field: warm-up starts again and the first key has no previous one.
 func (t *Typist) Field() {
 	t.field = 0
-	t.hasPrev = false
+	t.hasPrevious = false
 }
 
 // Key is the timing of one keystroke: Before is the wait before pressing it (zero for a field's first
@@ -113,111 +113,114 @@ type Key struct {
 	Before, Hold time.Duration
 }
 
-// Next returns the timing for typing r after whatever this session typed last.
-func (t *Typist) Next(r rune) Key {
-	hold := t.hold(r)
+// Next returns the timing for typing character after whatever this session typed last.
+func (t *Typist) Next(character rune) Key {
+	hold := t.hold(character)
 	var before time.Duration
-	if t.hasPrev {
+	if t.hasPrevious {
 		// The interval runs key down to key down; the previous key's hold already used part of it.
-		before = t.interval(t.prev, r) - t.held
-		if before < Ms(t.s.MinUpMs) {
-			before = Ms(t.s.MinUpMs) + time.Duration(t.src.exp()*float64(10*time.Millisecond))
+		before = t.interval(t.previous, character) - t.held
+		if before < Milliseconds(t.style.MinUpMs) {
+			before = Milliseconds(t.style.MinUpMs) + time.Duration(t.source.exponential()*float64(10*time.Millisecond))
 		}
-		before += t.think(t.prev, r)
+		before += t.think(t.previous, character)
 	}
 
-	t.prev, t.hasPrev = r, true
+	t.previous, t.hasPrevious = character, true
 	t.field++
 	t.total++
 	t.held = hold
-	if r != ' ' {
-		t.lastNon = r
+	if character != ' ' {
+		t.lastNonSpace = character
 	}
 	return Key{Before: before, Hold: hold}
 }
 
-// interval draws key down to key down from prev to r: the session's mean, scaled by the keys and the
-// drift, as an ex-Gaussian.
-func (t *Typist) interval(prev, r rune) time.Duration {
-	m := t.mean * t.keyFactor(prev, r) * t.drift()
-	ms := m*t.s.Mu + m*t.s.Sigma*t.src.norm() + m*t.s.Tau*t.src.exp()
-	return clamp(Ms(ms), Ms(t.s.Interval[0]), Ms(t.s.Interval[1]))
+// interval draws key down to key down from previous to character: the session's mean, scaled by the
+// keys and the drift, as an ex-Gaussian.
+func (t *Typist) interval(previous, character rune) time.Duration {
+	mean := t.mean * t.keyFactor(previous, character) * t.drift()
+	milliseconds := mean*t.style.Mu + mean*t.style.Sigma*t.source.normal() + mean*t.style.Tau*t.source.exponential()
+	return clamp(Milliseconds(milliseconds), Milliseconds(t.style.Interval[0]), Milliseconds(t.style.Interval[1]))
 }
 
-// keyFactor is how much slower (above 1) or faster the step from prev to r is than plain letters.
-func (t *Typist) keyFactor(prev, r rune) float64 {
-	f := 1.0
-	punct := func(c rune) bool { return unicode.IsPunct(c) || unicode.IsSymbol(c) }
+// keyFactor is how much slower (above 1) or faster the step from previous to character is than plain
+// letters.
+func (t *Typist) keyFactor(previous, character rune) float64 {
+	factor := 1.0
+	punctuation := func(key rune) bool { return unicode.IsPunct(key) || unicode.IsSymbol(key) }
 
 	// The pair: the same key again, or a common one.
 	switch {
-	case prev == r:
-		f *= t.s.Repeat
-	case unicode.IsLetter(prev) && unicode.IsLetter(r) && digraphs[string([]rune{unicode.ToLower(prev), unicode.ToLower(r)})]:
-		f *= t.s.Digraph
+	case previous == character:
+		factor *= t.style.Repeat
+	case unicode.IsLetter(previous) && unicode.IsLetter(character) && digraphs[string([]rune{unicode.ToLower(previous), unicode.ToLower(character)})]:
+		factor *= t.style.Digraph
 	}
 
 	// What came before: a word or line start, or the end of a sentence or clause.
-	if prev == ' ' && unicode.IsLetter(r) || prev == '\n' {
-		f *= t.s.WordStart
+	if previous == ' ' && unicode.IsLetter(character) || previous == '\n' {
+		factor *= t.style.WordStart
 	}
 	switch {
-	case (r == ' ' || r == '\n') && sentenceEnd(prev):
-		f *= t.s.AfterSentence
-	case punct(prev):
-		f *= t.s.AfterPunct
+	case (character == ' ' || character == '\n') && sentenceEnd(previous):
+		factor *= t.style.AfterSentence
+	case punctuation(previous):
+		factor *= t.style.AfterPunct
 	}
 
 	// The key itself.
 	switch {
-	case r == '\n':
-		f *= t.s.Newline
-	case r > unicode.MaxASCII:
-		f *= t.s.NonASCII
-	case shifted(r):
-		f *= t.s.Shifted
-	case unicode.IsDigit(r):
-		f *= t.s.Digit
-	case punct(r):
-		f *= t.s.Symbol
+	case character == '\n':
+		factor *= t.style.Newline
+	case character > unicode.MaxASCII:
+		factor *= t.style.NonASCII
+	case shifted(character):
+		factor *= t.style.Shifted
+	case unicode.IsDigit(character):
+		factor *= t.style.Digit
+	case punctuation(character):
+		factor *= t.style.Symbol
 	}
-	return f
+	return factor
 }
 
 // drift is the slow change in pace: warm-up at a field's start, tiring over the session, and a wander
 // that moves a little with every key.
 func (t *Typist) drift() float64 {
-	warm := t.s.WarmUp * math.Exp(-float64(t.field)/t.s.WarmKeys)
-	tired := t.s.Tire * (1 - math.Exp(-float64(t.total)/t.s.TireKeys))
-	t.wander = t.s.WanderAR*t.wander + t.s.WanderSD*t.src.norm()
+	warm := t.style.WarmUp * math.Exp(-float64(t.field)/t.style.WarmKeys)
+	tired := t.style.Tire * (1 - math.Exp(-float64(t.total)/t.style.TireKeys))
+	t.wander = t.style.WanderAR*t.wander + t.style.WanderSD*t.source.normal()
 	return (1 + warm + tired) * math.Exp(t.wander)
 }
 
 // think adds an occasional longer pause at word, clause and sentence boundaries: before the first
 // key of the next word.
-func (t *Typist) think(prev, r rune) time.Duration {
-	if prev != ' ' || r == ' ' {
+func (t *Typist) think(previous, character rune) time.Duration {
+	if previous != ' ' || character == ' ' {
 		return 0
 	}
-	p := t.s.ThinkWord
+
+	chance := t.style.ThinkWord
 	switch {
-	case sentenceEnd(t.lastNon):
-		p = t.s.ThinkSentence
-	case t.lastNon == ',' || t.lastNon == ';' || t.lastNon == ':':
-		p = t.s.ThinkClause
+	case sentenceEnd(t.lastNonSpace):
+		chance = t.style.ThinkSentence
+	case t.lastNonSpace == ',' || t.lastNonSpace == ';' || t.lastNonSpace == ':':
+		chance = t.style.ThinkClause
 	}
-	if t.src.float() >= p {
+	if t.source.float() >= chance {
 		return 0
 	}
-	return logNormal(t.src, Ms(t.s.ThinkMs), t.s.ThinkSigma)
+
+	return logNormal(t.source, Milliseconds(t.style.ThinkMs), t.style.ThinkSigma)
 }
 
-func (t *Typist) hold(r rune) time.Duration {
-	m := Ms(t.s.HoldMs)
-	if shifted(r) {
-		m = time.Duration(float64(m) * t.s.HoldShift)
+func (t *Typist) hold(character rune) time.Duration {
+	median := Milliseconds(t.style.HoldMs)
+	if shifted(character) {
+		median = time.Duration(float64(median) * t.style.HoldShift)
 	}
-	return clamp(logNormal(t.src, m, t.s.HoldSigma), Ms(t.s.Hold[0]), Ms(t.s.Hold[1]))
+	return clamp(logNormal(t.source, median, t.style.HoldSigma), Milliseconds(t.style.Hold[0]), Milliseconds(t.style.Hold[1]))
 }
 
 // shifted reports whether r needs Shift on a US keyboard.

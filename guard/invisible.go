@@ -17,34 +17,36 @@ type invisible struct {
 }
 
 // stripInvisible removes zero-width, bidi and tag characters and reports what it removed.
-func stripInvisible(s string) (string, invisible) {
-	var inv invisible
+func stripInvisible(text string) (string, invisible) {
+	var hidden invisible
 	clean := true
-	for _, r := range s {
+	for _, r := range text {
 		if isZeroWidth(r) || isBidi(r) || isTag(r) {
 			clean = false
 			break
 		}
 	}
 	if clean {
-		return s, inv
+		return text, hidden
 	}
-	var b, tags strings.Builder
-	for _, r := range s {
+
+	var visible, tags strings.Builder
+	for _, r := range text {
 		switch {
 		case isTag(r):
-			inv.tags++
+			hidden.tags++
 			if r >= 0xE0020 && r <= 0xE007E {
 				tags.WriteRune(r - 0xE0000)
 			}
 		case isZeroWidth(r):
-			inv.zeroWidth++
+			hidden.zeroWidth++
 		case isBidi(r):
-			inv.bidi++
+			hidden.bidi++
 		default:
-			b.WriteRune(r)
+			visible.WriteRune(r)
 		}
 	}
-	inv.tagText = strings.TrimSpace(tags.String())
-	return b.String(), inv
+
+	hidden.tagText = strings.TrimSpace(tags.String())
+	return visible.String(), hidden
 }

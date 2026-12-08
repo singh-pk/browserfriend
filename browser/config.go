@@ -41,7 +41,7 @@ type Config struct {
 	// permissions given (always private to the person, 0700) when it is missing. It may
 	// refuse, e.g. once the person deleted its data: Chrome would recreate it. Nil: the folder is made
 	// with os.MkdirAll; a relative path is refused.
-	EnsureDir func(dir string, perm os.FileMode) error
+	EnsureDir func(folder string, permissions os.FileMode) error
 }
 
 // Ensure and Close of one session hold a lock on its profile folder in this process while they run, and
@@ -58,6 +58,7 @@ func (c Config) Validate() error {
 	if err := c.validateUse(); err != nil {
 		return err
 	}
+
 	if c.SavePort == nil {
 		return fmt.Errorf("%w: no SavePort", ErrBadConfig)
 	}
@@ -81,6 +82,7 @@ func (c Config) validateUse() error {
 	default:
 		return nil
 	}
+
 	return fmt.Errorf("%w: %s", ErrBadConfig, why)
 }
 
@@ -94,9 +96,9 @@ func (c Config) name() string {
 
 // title is the name starting with a capital, to begin a sentence.
 func (c Config) title() string {
-	n := c.name()
-	r, size := utf8.DecodeRuneInString(n)
-	return string(unicode.ToUpper(r)) + n[size:]
+	name := c.name()
+	first, size := utf8.DecodeRuneInString(name)
+	return string(unicode.ToUpper(first)) + name[size:]
 }
 
 // browserKind is Config.Browser, or chrome.
@@ -107,12 +109,12 @@ func (c Config) browserKind() string {
 	return c.Browser
 }
 
-// ensureDir makes dir private to the person (0700) when missing, with EnsureDir when set.
-func (c Config) ensureDir(dir string) error {
+// ensureDir makes folder private to the person (0700) when missing, with EnsureDir when set.
+func (c Config) ensureDir(folder string) error {
 	if c.EnsureDir != nil {
-		return c.EnsureDir(dir, 0o700)
+		return c.EnsureDir(folder, 0o700)
 	}
-	return safefile.MkdirAll(dir, 0o700)
+	return safefile.MkdirAll(folder, 0o700)
 }
 
 // writeFile writes data to file atomically (a crash mid-write never leaves half a file), through a
@@ -121,6 +123,7 @@ func (c Config) writeFile(file string, data []byte, perm os.FileMode) error {
 	if err := c.ensureDir(filepath.Dir(file)); err != nil {
 		return err
 	}
+
 	return safefile.Write(file, data, perm)
 }
 
@@ -135,20 +138,21 @@ var profileLocks sync.Map // cleaned ProfileDir -> *profileLock
 
 // profileLock is a profile's lock and the last port move made under it in this process.
 type profileLock struct {
-	mu       sync.Mutex
+	mutex    sync.Mutex
 	from, to int // the session moved from port from to port to (both 0 before any move)
 }
 
 // lock takes the session's profile lock and returns it held.
 func (c Config) lock() *profileLock {
-	m, _ := profileLocks.LoadOrStore(filepath.Clean(c.ProfileDir), &profileLock{})
-	l := m.(*profileLock)
-	l.mu.Lock()
-	return l
+	stored, _ := profileLocks.LoadOrStore(filepath.Clean(c.ProfileDir), &profileLock{})
+	lock := stored.(*profileLock)
+	lock.mutex.Lock()
+
+	return lock
 }
 
 // unlock releases the lock.
-func (l *profileLock) unlock() { l.mu.Unlock() }
+func (l *profileLock) unlock() { l.mutex.Unlock() }
 
 // movedOff is the port the session moved to from port, when it did so in this process; with the lock
 // held. A call whose Config was read before that move was saved still names the old port: while

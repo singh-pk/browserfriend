@@ -35,13 +35,13 @@ var system = darwin{
 	uid:      os.Getuid(),
 }
 
-// candidates are the processes whose command line holds dir anywhere: a quick first pass that On then
-// checks argument by argument.
-func candidates(dir string) []int {
-	out, _ := exec.Command("/usr/bin/pgrep", "-f", regexp.QuoteMeta(dir)).Output()
+// candidates are the processes whose command line holds directory anywhere: a quick first pass that On
+// then checks argument by argument.
+func candidates(directory string) []int {
+	output, _ := exec.Command("/usr/bin/pgrep", "-f", regexp.QuoteMeta(directory)).Output()
 	var pids []int
-	for _, f := range strings.Fields(string(out)) {
-		if pid, err := strconv.Atoi(f); err == nil {
+	for _, field := range strings.Fields(string(output)) {
+		if pid, err := strconv.Atoi(field); err == nil {
 			pids = append(pids, pid)
 		}
 	}
@@ -49,80 +49,86 @@ func candidates(dir string) []int {
 }
 
 func (d darwin) args(pid int) ([]string, bool, error) {
-	st, err := d.state(pid)
-	if err != nil || !st.alive {
+	status, err := d.state(pid)
+	if err != nil || !status.alive {
 		return nil, false, err
 	}
+
 	raw, err := d.procargs(pid)
 	if err != nil {
-		if again, lerr := d.state(pid); lerr == nil && !again.alive {
+		if again, againErr := d.state(pid); againErr == nil && !again.alive {
 			return nil, false, nil // it ended in between
 		}
-		if st.uid != d.uid {
+		if status.uid != d.uid {
 			return nil, true, nil // another user's process (a system daemon): never this user's browser
 		}
 		return nil, false, err
 	}
-	args, err := parseProcArgs(raw)
+
+	args, err := parseProcessArguments(raw)
 	return args, err == nil, err
 }
 
-// procState is what ps says of a process.
-type procState struct {
+// processState is what ps says of a process.
+type processState struct {
 	alive bool // running, not a zombie
 	uid   int  // its user
 }
 
 // state asks ps whether pid is running and not a zombie, and whose it is.
-func (d darwin) state(pid int) (procState, error) {
-	out, err := d.ps(pid)
-	f := strings.Fields(string(out))
-	if len(f) == 0 {
-		var exit *exec.ExitError
-		if err == nil || errors.As(err, &exit) {
-			return procState{}, nil // ps found no such process
+func (d darwin) state(pid int) (processState, error) {
+	output, err := d.ps(pid)
+	fields := strings.Fields(string(output))
+	if len(fields) == 0 {
+		var exitError *exec.ExitError
+		if err == nil || errors.As(err, &exitError) {
+			return processState{}, nil // ps found no such process
 		}
-		return procState{}, err
+		return processState{}, err
 	}
-	alive := !strings.HasPrefix(f[0], "Z")
+
+	alive := !strings.HasPrefix(fields[0], "Z")
 	if !alive {
-		return procState{}, nil
+		return processState{}, nil
 	}
+
 	// Without its user the process cannot be told apart from ours: an error, never "another user's".
-	if len(f) < 2 {
-		return procState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, out)
+	if len(fields) < 2 {
+		return processState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, output)
 	}
-	uid, err := strconv.Atoi(f[1])
+	uid, err := strconv.Atoi(fields[1])
 	if err != nil {
-		return procState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, out)
+		return processState{}, fmt.Errorf("ps gave no user for pid %d: %q", pid, output)
 	}
-	return procState{alive: true, uid: uid}, nil
+	return processState{alive: true, uid: uid}, nil
 }
 
-// parseProcArgs reads kern.procargs2: the argument count, the executable path, padding, then the
-// arguments, each ended by a NUL (the environment follows).
-func parseProcArgs(raw []byte) ([]string, error) {
+// parseProcessArguments reads kern.procargs2: the argument count, the executable path, padding, then
+// the arguments, each ended by a NUL (the environment follows).
+func parseProcessArguments(raw []byte) ([]string, error) {
 	if len(raw) < 4 {
 		return nil, errors.New("short process arguments")
 	}
-	argc := int(binary.LittleEndian.Uint32(raw[:4]))
+
+	count := int(binary.LittleEndian.Uint32(raw[:4]))
 	rest := raw[4:]
-	i := bytes.IndexByte(rest, 0)
-	if i < 0 {
+	pathEnd := bytes.IndexByte(rest, 0)
+	if pathEnd < 0 {
 		return nil, errors.New("unreadable process arguments")
 	}
-	rest = rest[i:]
+	rest = rest[pathEnd:]
 	for len(rest) > 0 && rest[0] == 0 {
 		rest = rest[1:]
 	}
-	args := make([]string, 0, argc)
-	for range argc {
-		j := bytes.IndexByte(rest, 0)
-		if j < 0 {
+
+	args := make([]string, 0, count)
+	for range count {
+		end := bytes.IndexByte(rest, 0)
+		if end < 0 {
 			return nil, errors.New("unreadable process arguments")
 		}
-		args = append(args, string(rest[:j]))
-		rest = rest[j+1:]
+		args = append(args, string(rest[:end]))
+		rest = rest[end+1:]
 	}
 	return args, nil
 }

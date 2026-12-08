@@ -17,25 +17,26 @@ func Args(pid int) (args []string, alive bool, err error) {
 	if err != nil {
 		return nil, false, err
 	}
-	if s := string(stat); strings.Contains(s, ") Z ") || strings.Contains(s, ") X ") {
+	if text := string(stat); strings.Contains(text, ") Z ") || strings.Contains(text, ") X ") {
 		return nil, false, nil
 	}
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
+
+	commandLine, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/cmdline")
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, err
 	}
-	return strings.Split(strings.TrimSuffix(string(b), "\x00"), "\x00"), true, nil
+	return strings.Split(strings.TrimSuffix(string(commandLine), "\x00"), "\x00"), true, nil
 }
 
 // candidates are every process: On checks each one's arguments.
 func candidates(string) []int {
 	entries, _ := os.ReadDir("/proc")
 	var pids []int
-	for _, e := range entries {
-		if pid, err := strconv.Atoi(e.Name()); err == nil {
+	for _, entry := range entries {
+		if pid, err := strconv.Atoi(entry.Name()); err == nil {
 			pids = append(pids, pid)
 		}
 	}

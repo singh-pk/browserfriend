@@ -37,18 +37,19 @@ var DefaultTiming = Timing{
 func (b *Browser) Timing() Timing { return *b.timing.Load() }
 
 // SetTiming changes the timing of every tab on this connection from their next input.
-func (b *Browser) SetTiming(t Timing) { b.timing.Store(&t) }
+func (b *Browser) SetTiming(timing Timing) { b.timing.Store(&timing) }
 
-// pause waits a pause drawn from r, scaled by Pace, or until ctx ends.
-func (t *Tab) pause(ctx context.Context, r humanize.Range) error {
-	return t.wait(ctx, humanize.Span(humanize.Global(), r))
+// pause waits a pause drawn from limits, scaled by Pace, or until ctx ends.
+func (t *Tab) pause(ctx context.Context, limits humanize.Range) error {
+	return t.wait(ctx, humanize.Span(humanize.Global(), limits))
 }
 
-// wait waits d scaled by Pace, or until ctx ends.
-func (t *Tab) wait(ctx context.Context, d time.Duration) error {
-	p := t.b.Timing().Pace
-	if p == 0 || d <= 0 {
+// wait waits duration scaled by Pace, or until ctx ends.
+func (t *Tab) wait(ctx context.Context, duration time.Duration) error {
+	pace := t.browser.Timing().Pace
+	if pace == 0 || duration <= 0 {
 		return ctx.Err()
 	}
-	return clock.Sleep(ctx, time.Duration(float64(d)*p))
+
+	return clock.Sleep(ctx, time.Duration(float64(duration)*pace))
 }

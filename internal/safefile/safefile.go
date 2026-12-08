@@ -15,41 +15,41 @@ import (
 	"time"
 )
 
-// MkdirAll makes dir and its parents with perm, refusing a relative path: one would be made in the
-// working directory, which is never where files are kept (an unset home is "").
-func MkdirAll(dir string, perm os.FileMode) error {
-	if !filepath.IsAbs(dir) {
-		return fmt.Errorf("refusing to create %q: not an absolute path (is the home set?)", dir)
+// MkdirAll makes directory and its parents with permissions, refusing a relative path: one would be
+// made in the working directory, which is never where files are kept (an unset home is "").
+func MkdirAll(directory string, permissions os.FileMode) error {
+	if !filepath.IsAbs(directory) {
+		return fmt.Errorf("refusing to create %q: not an absolute path (is the home set?)", directory)
 	}
-	return os.MkdirAll(dir, perm)
+	return os.MkdirAll(directory, permissions)
 }
 
 // Write writes data to file through a temporary file beside it, renamed into place, so a crash never
 // leaves half a file and two writers never mix their contents. The folder must exist. A new file gets
-// perm less the umask, as with os.WriteFile; an existing one keeps its mode narrowed to perm, so a
-// private write never leaves it readable by others and a public one never opens a private file. A link
-// is written through: its target is replaced and the link stays.
-func Write(file string, data []byte, perm os.FileMode) error {
+// permissions less the umask, as with os.WriteFile; an existing one keeps its mode narrowed to
+// permissions, so a private write never leaves it readable by others and a public one never opens a
+// private file. A link is written through: its target is replaced and the link stays.
+func Write(file string, data []byte, permissions os.FileMode) error {
 	if real, err := filepath.EvalSymlinks(file); err == nil {
 		file = real
 	}
 
-	f, err := createTemp(file, perm)
+	temporaryFile, err := createTemp(file, permissions)
 	if err != nil {
 		return err
 	}
-	tmp := f.Name()
-	_, err = f.Write(data)
-	err = errors.Join(err, f.Close())
+	temporary := temporaryFile.Name()
+	_, err = temporaryFile.Write(data)
+	err = errors.Join(err, temporaryFile.Close())
 
-	if fi, statErr := os.Stat(file); err == nil && statErr == nil {
-		err = os.Chmod(tmp, fi.Mode().Perm()&perm)
+	if info, statErr := os.Stat(file); err == nil && statErr == nil {
+		err = os.Chmod(temporary, info.Mode().Perm()&permissions)
 	}
 	if err == nil {
-		err = rename(tmp, file)
+		err = rename(temporary, file)
 	}
 	if err != nil {
-		os.Remove(tmp)
+		os.Remove(temporary)
 	}
 	return err
 }
@@ -67,14 +67,15 @@ func rename(from, to string) error {
 	}
 }
 
-// createTemp makes a new file beside file with perm (less the umask, unlike os.CreateTemp's 0600).
-func createTemp(file string, perm os.FileMode) (*os.File, error) {
+// createTemp makes a new file beside file with permissions (less the umask, unlike os.CreateTemp's
+// 0600).
+func createTemp(file string, permissions os.FileMode) (*os.File, error) {
 	for {
-		var b [8]byte
-		rand.Read(b[:])
-		f, err := os.OpenFile(file+"."+hex.EncodeToString(b[:])+".tmp", os.O_RDWR|os.O_CREATE|os.O_EXCL, perm)
+		var random [8]byte
+		rand.Read(random[:])
+		created, err := os.OpenFile(file+"."+hex.EncodeToString(random[:])+".tmp", os.O_RDWR|os.O_CREATE|os.O_EXCL, permissions)
 		if !errors.Is(err, fs.ErrExist) {
-			return f, err
+			return created, err
 		}
 	}
 }

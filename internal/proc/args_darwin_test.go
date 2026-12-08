@@ -13,12 +13,12 @@ import (
 // procargs2 builds kern.procargs2 for args: the count, the executable path, padding, the arguments
 // and the environment.
 func procargs2(args ...string) []byte {
-	b := binary.LittleEndian.AppendUint32(nil, uint32(len(args)))
-	b = append(b, "/bin/exe\x00\x00\x00\x00"...)
-	for _, a := range args {
-		b = append(b, a+"\x00"...)
+	raw := binary.LittleEndian.AppendUint32(nil, uint32(len(args)))
+	raw = append(raw, "/bin/exe\x00\x00\x00\x00"...)
+	for _, argument := range args {
+		raw = append(raw, argument+"\x00"...)
 	}
-	return append(b, "HOME=/x\x00"...)
+	return append(raw, "HOME=/x\x00"...)
 }
 
 // fakeDarwin answers ps with each state in turn (the last one repeats) and kern.procargs2 with raw or
@@ -27,15 +27,15 @@ func fakeDarwin(raw []byte, err error, ps ...string) darwin {
 	calls := 0
 	return darwin{
 		ps: func(int) ([]byte, error) {
-			out := ps[min(calls, len(ps)-1)]
+			output := ps[min(calls, len(ps)-1)]
 			calls++
-			if out == "" {
+			if output == "" {
 				return nil, &exec.ExitError{} // ps exits 1 when there is no such process
 			}
-			if out == "error" {
+			if output == "error" {
 				return nil, errors.New("ps: cannot run")
 			}
-			return []byte(out), nil
+			return []byte(output), nil
 		},
 		procargs: func(int) ([]byte, error) { return raw, err },
 		uid:      501,
@@ -49,9 +49,9 @@ func fakeDarwin(raw []byte, err error, ps ...string) darwin {
 func TestDarwinArgs(t *testing.T) {
 	t.Parallel()
 	good := procargs2("chrome", "--user-data-dir=/p/acct 2")
-	for _, c := range []struct {
+	for _, test := range []struct {
 		name      string
-		d         darwin
+		reader    darwin
 		args      []string
 		alive     bool
 		wantError bool
@@ -67,9 +67,9 @@ func TestDarwinArgs(t *testing.T) {
 		{"garbled user from ps", fakeDarwin(nil, unix.EINVAL, "S x"), nil, false, true},
 		{"garbled arguments", fakeDarwin([]byte{1, 0}, nil, "S 501"), nil, false, true},
 	} {
-		args, alive, err := c.d.args(42)
-		if !slices.Equal(args, c.args) || alive != c.alive || (err != nil) != c.wantError {
-			t.Errorf("%s: %q alive %v err %v", c.name, args, alive, err)
+		args, alive, err := test.reader.args(42)
+		if !slices.Equal(args, test.args) || alive != test.alive || (err != nil) != test.wantError {
+			t.Errorf("%s: %q alive %v err %v", test.name, args, alive, err)
 		}
 	}
 }
@@ -85,13 +85,14 @@ func TestDarwinArgsOfRoot(t *testing.T) {
 	}
 }
 
-func TestParseProcArgs(t *testing.T) {
+func TestParseProcessArguments(t *testing.T) {
 	t.Parallel()
-	if got, err := parseProcArgs(procargs2("a", "b c", "")); err != nil || !slices.Equal(got, []string{"a", "b c", ""}) {
+	if got, err := parseProcessArguments(procargs2("a", "b c", "")); err != nil || !slices.Equal(got, []string{"a", "b c", ""}) {
 		t.Errorf("%q %v", got, err)
 	}
+
 	for _, raw := range [][]byte{nil, {1, 0, 0}, binary.LittleEndian.AppendUint32(nil, 3), append(binary.LittleEndian.AppendUint32(nil, 2), "/bin/exe\x00\x00a\x00"...)} {
-		if _, err := parseProcArgs(raw); err == nil {
+		if _, err := parseProcessArguments(raw); err == nil {
 			t.Errorf("%q parsed", raw)
 		}
 	}

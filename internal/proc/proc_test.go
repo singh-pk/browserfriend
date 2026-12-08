@@ -25,21 +25,22 @@ func TestMain(m *testing.M) {
 // stand starts a process of the test's own whose arguments name a profile, as a browser on it would.
 func stand(t *testing.T, args ...string) int {
 	t.Helper()
-	exe, err := os.Executable()
+	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(exe, args...)
-	cmd.Env = append(os.Environ(), standIn+"=1")
-	stdin, err := cmd.StdinPipe()
+
+	command := exec.Command(executable, args...)
+	command.Env = append(os.Environ(), standIn+"=1")
+	stdin, err := command.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cmd.Start(); err != nil {
+	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { stdin.Close(); cmd.Wait() })
-	return cmd.Process.Pid
+	t.Cleanup(func() { stdin.Close(); command.Wait() })
+	return command.Process.Pid
 }
 
 // Profiles whose paths only begin the same are told apart: "acct" and "acct 2" side by side, each
@@ -47,19 +48,21 @@ func stand(t *testing.T, args ...string) int {
 func TestOnTellsProfilesApart(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
-	acct, acct2 := filepath.Join(base, "acct"), filepath.Join(base, "acct 2")
-	p1 := stand(t, "--user-data-dir="+acct, "--no-first-run")
-	p2 := stand(t, "--user-data-dir="+acct2, "--no-first-run")
-	p3 := stand(t, "--type=renderer", "--crash-dir="+acct+"/Crashpad")            // a helper naming a path inside it
-	p4 := stand(t, "--user-data-dir="+filepath.Join(base, "other", base, "acct")) // a path ending with it
-	if got := On(acct); !slices.Contains(got, p1) || !slices.Contains(got, p3) || slices.Contains(got, p2) || slices.Contains(got, p4) {
-		t.Errorf("On(acct) = %v, want %d and %d, not %d or %d", got, p1, p3, p2, p4)
+	account, account2 := filepath.Join(base, "acct"), filepath.Join(base, "acct 2")
+	browser := stand(t, "--user-data-dir="+account, "--no-first-run")
+	browser2 := stand(t, "--user-data-dir="+account2, "--no-first-run")
+	helper := stand(t, "--type=renderer", "--crash-dir="+account+"/Crashpad")        // a helper naming a path inside it
+	other := stand(t, "--user-data-dir="+filepath.Join(base, "other", base, "acct")) // a path ending with it
+
+	if got := On(account); !slices.Contains(got, browser) || !slices.Contains(got, helper) || slices.Contains(got, browser2) || slices.Contains(got, other) {
+		t.Errorf("On(acct) = %v, want %d and %d, not %d or %d", got, browser, helper, browser2, other)
 	}
-	if got := On(acct2); !slices.Equal(got, []int{p2}) {
-		t.Errorf("On(acct 2) = %v, want [%d]", got, p2)
+	if got := On(account2); !slices.Equal(got, []int{browser2}) {
+		t.Errorf("On(acct 2) = %v, want [%d]", got, browser2)
 	}
-	args, alive, err := Args(p2)
-	if err != nil || !alive || !HasArg(args, "--user-data-dir="+acct2) || HasArg(args, "--user-data-dir="+acct) {
+
+	args, alive, err := Args(browser2)
+	if err != nil || !alive || !HasArg(args, "--user-data-dir="+account2) || HasArg(args, "--user-data-dir="+account) {
 		t.Errorf("Args = %q %v %v", args, alive, err)
 	}
 	if _, alive, err := Args(2147483646); alive || err != nil {
@@ -72,9 +75,9 @@ func TestOnTellsProfilesApart(t *testing.T) {
 
 func TestNames(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		arg  string
-		want bool
+	for _, test := range []struct {
+		argument string
+		want     bool
 	}{
 		{"--user-data-dir=/p/acct", true},
 		{"--user-data-dir=/p/acct/", true},
@@ -90,8 +93,8 @@ func TestNames(t *testing.T) {
 		{"a=/p/acct", false},
 		{`--crash-dir=/p/acct\Crashpad`, runtime.GOOS == "windows"}, // a backslash separates only on Windows
 	} {
-		if got := names(c.arg, "/p/acct"); got != c.want {
-			t.Errorf("names(%q) = %v", c.arg, got)
+		if got := names(test.argument, "/p/acct"); got != test.want {
+			t.Errorf("names(%q) = %v", test.argument, got)
 		}
 	}
 }

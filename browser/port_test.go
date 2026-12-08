@@ -11,10 +11,10 @@ import (
 // session's profile is ever closed.
 func TestDecidePort(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name string
-		s    PortState
-		want PortAction
+	for _, test := range []struct {
+		name  string
+		state PortState
+		want  PortAction
 	}{
 		{"nothing there", PortState{}, Launch},
 		{"our browser answers", PortState{Busy: true, Answers: true, Owned: true, OursAlive: true}, Reuse},
@@ -27,8 +27,8 @@ func TestDecidePort(t *testing.T) {
 		{"profile held by something unknown", PortState{Locked: true}, Refuse},
 		{"profile held by something unknown, port taken", PortState{Busy: true, Answers: true, Locked: true}, Refuse},
 	} {
-		if got := DecidePort(c.s); got != c.want {
-			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		if got := DecidePort(test.state); got != test.want {
+			t.Errorf("%s: %v, want %v", test.name, got, test.want)
 		}
 	}
 }
@@ -38,30 +38,33 @@ func TestDecidePort(t *testing.T) {
 // that answers with no debugging address is busy, nothing more.
 func TestProbePort(t *testing.T) {
 	t.Parallel()
-	c := tempConfig(t)
-	c.Port = silentListener(t)
-	if s := probePort(c); !s.Busy || s.Answers || s.OursAlive || DecidePort(s) != MovePort {
-		t.Errorf("plain listener: %+v", s)
-	}
-	held := fakeHolder(t, c.ProfileDir)
-	if s := probePort(c); !s.Busy || !s.OursAlive || s.holderPID != held.Process.Pid || DecidePort(s) != CloseStale {
-		t.Errorf("hung browser on the profile: %+v", s)
+
+	config := temporaryConfig(t)
+	config.Port = silentListener(t)
+	if state := probePort(config); !state.Busy || state.Answers || state.OursAlive || DecidePort(state) != MovePort {
+		t.Errorf("plain listener: %+v", state)
 	}
 
-	f := newFakeBrowser(t)
-	recordSession(c, f.ws)
-	if s := probePort(f.config(c)); !s.Answers || !s.Owned || s.ws != f.ws || DecidePort(s) != Reuse {
-		t.Errorf("own browser: %+v", s)
-	}
-	f.set(func() { f.ws = "" })
-	if s := probePort(f.config(c)); !s.Busy || s.Answers || s.Owned {
-		t.Errorf("browser with no debugging address: %+v", s)
+	held := fakeHolder(t, config.ProfileDir)
+	if state := probePort(config); !state.Busy || !state.OursAlive || state.holderPID != held.Process.Pid || DecidePort(state) != CloseStale {
+		t.Errorf("hung browser on the profile: %+v", state)
 	}
 
-	c.Port = closedPort(t)
-	os.Remove(filepath.Join(c.ProfileDir, "SingletonLock"))
-	if s := probePort(c); s.Busy || DecidePort(s) != Launch {
-		t.Errorf("free port: %+v", s)
+	fake := newFakeBrowser(t)
+	recordSession(config, fake.webSocket)
+	if state := probePort(fake.config(config)); !state.Answers || !state.Owned || state.webSocket != fake.webSocket || DecidePort(state) != Reuse {
+		t.Errorf("own browser: %+v", state)
+	}
+
+	fake.set(func() { fake.webSocket = "" })
+	if state := probePort(fake.config(config)); !state.Busy || state.Answers || state.Owned {
+		t.Errorf("browser with no debugging address: %+v", state)
+	}
+
+	config.Port = closedPort(t)
+	os.Remove(filepath.Join(config.ProfileDir, "SingletonLock"))
+	if state := probePort(config); state.Busy || DecidePort(state) != Launch {
+		t.Errorf("free port: %+v", state)
 	}
 }
 
@@ -69,17 +72,18 @@ func TestProbePort(t *testing.T) {
 // Config keeps its port.
 func TestMoveToFreePort(t *testing.T) {
 	t.Parallel()
-	c := tempConfig(t)
+
+	config := temporaryConfig(t)
 	saved := 0
-	c.SavePort = func(p int) error { saved = p; return nil }
-	if err := moveToFreePort(&c); err != nil || c.Port == 9333 || c.Port != saved {
-		t.Errorf("moved to %d, saved %d: %v", c.Port, saved, err)
+	config.SavePort = func(port int) error { saved = port; return nil }
+	if err := moveToFreePort(&config); err != nil || config.Port == 9333 || config.Port != saved {
+		t.Errorf("moved to %d, saved %d: %v", config.Port, saved, err)
 	}
 
-	c.Port = 9333
+	config.Port = 9333
 	readOnly := errors.New("settings are read-only")
-	c.SavePort = func(int) error { return readOnly }
-	if err := moveToFreePort(&c); err != readOnly || c.Port != 9333 {
-		t.Errorf("unsaved move: port %d, %v", c.Port, err)
+	config.SavePort = func(int) error { return readOnly }
+	if err := moveToFreePort(&config); err != readOnly || config.Port != 9333 {
+		t.Errorf("unsaved move: port %d, %v", config.Port, err)
 	}
 }

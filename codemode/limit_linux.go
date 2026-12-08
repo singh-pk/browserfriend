@@ -11,19 +11,22 @@ import (
 // already maps (the Go runtime reserves address space it never touches) plus four times max, so the
 // runtime's own reservations as the heap grows to max still fit.
 func limitOS(max uint64) {
-	b, err := os.ReadFile("/proc/self/statm") // first field: the address space mapped now, in pages
+	statm, err := os.ReadFile("/proc/self/statm") // first field: the address space mapped now, in pages
 	if err != nil {
 		return
 	}
+
 	var pages uint64
-	if _, err := fmt.Sscan(string(b), &pages); err != nil {
+	if _, err := fmt.Sscan(string(statm), &pages); err != nil {
 		return
 	}
-	lim := syscall.Rlimit{Cur: pages*uint64(os.Getpagesize()) + 4*max}
-	lim.Max = lim.Cur
-	var cur syscall.Rlimit
-	if syscall.Getrlimit(syscall.RLIMIT_AS, &cur) == nil && cur.Max < lim.Max {
+
+	limit := syscall.Rlimit{Cur: pages*uint64(os.Getpagesize()) + 4*max}
+	limit.Max = limit.Cur
+	var current syscall.Rlimit
+	if syscall.Getrlimit(syscall.RLIMIT_AS, &current) == nil && current.Max < limit.Max {
 		return // a tighter limit is already set
 	}
-	syscall.Setrlimit(syscall.RLIMIT_AS, &lim) // best effort: the watcher still holds the line
+
+	syscall.Setrlimit(syscall.RLIMIT_AS, &limit) // best effort: the watcher still holds the line
 }

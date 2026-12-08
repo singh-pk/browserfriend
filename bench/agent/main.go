@@ -28,196 +28,212 @@ import (
 const system = "You are a browser agent. Do the task with the browser tools only, then reply with just the answer."
 
 type result struct {
-	Config, Task string
-	Run          int
-	OK           bool
-	Why          string
-	In, Out      int // tokens: every input token the model read (cache included), and output
-	Turns        int
-	Seconds      float64
-	Cost         float64
-	Answer       string
+	Config, Task              string
+	Run                       int
+	OK                        bool
+	Why                       string
+	InputTokens, OutputTokens int // tokens: every input token the model read (cache included), and output
+	Turns                     int
+	Seconds                   float64
+	Cost                      float64
+	Answer                    string
 }
 
 func main() {
 	configs := flag.String("configs", "browserfriend,playwright,devtools", "server configurations")
 	only := flag.String("tasks", "", "task names, comma-separated (default: all)")
 	runs := flag.Int("runs", 1, "runs per task and configuration")
-	par := flag.Int("parallel", 3, "runs at once")
+	parallel := flag.Int("parallel", 3, "runs at once")
 	model := flag.String("model", "sonnet", "model")
 	out := flag.String("out", "bench/out/agent", "output folder")
 	pace := flag.Float64("pace", 1, "browserfriend's timing.pace (0: no humanized pauses)")
 	flag.Parse()
+
 	os.MkdirAll(*out, 0o755)
-	bin, err := filepath.Abs(filepath.Join(*out, "browserfriend"))
+	binary, err := filepath.Abs(filepath.Join(*out, "browserfriend"))
 	if err != nil {
 		log.Fatal(err)
 	}
-	if b, err := exec.Command("go", "build", "-o", bin, "./cmd/browserfriend").CombinedOutput(); err != nil {
-		log.Fatalf("build: %v %s", err, b)
+	if output, err := exec.Command("go", "build", "-o", binary, "./cmd/browserfriend").CombinedOutput(); err != nil {
+		log.Fatalf("build: %v %s", err, output)
 	}
+
 	headless := filepath.Join(*out, "chrome-headless")
 	os.WriteFile(headless, []byte("#!/bin/sh\nexec "+fmt.Sprintf("%q", browser.Find(browser.Config{}))+" --headless=new \"$@\"\n"), 0o755)
 	headless, _ = filepath.Abs(headless)
 
 	type job struct {
 		config string
-		t      task
+		task   task
 		run    int
 	}
 	var jobs []job
-	for r := 1; r <= *runs; r++ {
-		for _, t := range tasks {
-			if *only != "" && !slices.Contains(strings.Split(*only, ","), t.Name) {
+	for run := 1; run <= *runs; run++ {
+		for _, task := range tasks {
+			if *only != "" && !slices.Contains(strings.Split(*only, ","), task.Name) {
 				continue
 			}
-			for _, c := range strings.Split(*configs, ",") {
-				jobs = append(jobs, job{c, t, r})
+			for _, config := range strings.Split(*configs, ",") {
+				jobs = append(jobs, job{config, task, run})
 			}
 		}
 	}
-	f, err := os.OpenFile(filepath.Join(*out, "runs.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+
+	runsFile, err := os.OpenFile(filepath.Join(*out, "runs.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer f.Close()
+	defer runsFile.Close()
+
 	var (
-		mu  sync.Mutex
-		all []result
-		wg  sync.WaitGroup
-		sem = make(chan struct{}, *par)
+		mutex     sync.Mutex
+		all       []result
+		waitGroup sync.WaitGroup
+		slots     = make(chan struct{}, *parallel)
 	)
-	for _, j := range jobs {
-		wg.Add(1)
-		sem <- struct{}{}
+	for _, next := range jobs {
+		waitGroup.Add(1)
+		slots <- struct{}{}
 		go func() {
-			defer func() { <-sem; wg.Done() }()
-			r := runOne(j.config, j.t, j.run, *model, bin, headless, *pace)
-			b, _ := json.Marshal(r)
-			mu.Lock()
-			f.Write(append(b, '\n'))
-			all = append(all, r)
-			mu.Unlock()
-			log.Printf("%-14s %-10s run %d: ok=%v in=%d out=%d turns=%d %.0fs %s", r.Config, r.Task, r.Run, r.OK, r.In, r.Out, r.Turns, r.Seconds, r.Why)
+			defer func() { <-slots; waitGroup.Done() }()
+			outcome := runOne(next.config, next.task, next.run, *model, binary, headless, *pace)
+			data, _ := json.Marshal(outcome)
+
+			mutex.Lock()
+			runsFile.Write(append(data, '\n'))
+			all = append(all, outcome)
+			mutex.Unlock()
+
+			log.Printf("%-14s %-10s run %d: ok=%v in=%d out=%d turns=%d %.0fs %s", outcome.Config, outcome.Task, outcome.Run, outcome.OK, outcome.InputTokens, outcome.OutputTokens, outcome.Turns, outcome.Seconds, outcome.Why)
 		}()
 	}
-	wg.Wait()
+	waitGroup.Wait()
+
 	summary(all)
 }
 
 // mcpConfig is the MCP configuration for one run, and the tool name prefix its server's tools get.
-func mcpConfig(config, home, bin, headless string, pace float64) (map[string]any, error) {
+func mcpConfig(config, home, binary, headless string, pace float64) (map[string]any, error) {
 	switch config {
 	case "playwright":
 		return map[string]any{"pw": map[string]any{"command": "npx", "args": []string{"-y", "@playwright/mcp@latest", "--headless", "--isolated", "--executable-path", browser.Find(browser.Config{})}}}, nil
 	case "devtools":
 		return map[string]any{"cd": map[string]any{"command": "npx", "args": []string{"-y", "chrome-devtools-mcp@latest", "--headless", "--isolated", "--executablePath", browser.Find(browser.Config{})}}}, nil
 	}
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
 	}
-	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
-	set, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": headless}, "timing": map[string]any{"pace": pace}})
-	if err := os.WriteFile(filepath.Join(home, "settings.json"), set, 0o600); err != nil {
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+
+	settings, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": headless}, "timing": map[string]any{"pace": pace}})
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {
 		return nil, err
 	}
-	return map[string]any{"bf": map[string]any{"command": bin, "args": []string{"--home", home}}}, nil
+	return map[string]any{"bf": map[string]any{"command": binary, "args": []string{"--home", home}}}, nil
 }
 
-func runOne(config string, t task, run int, model, bin, headless string, pace float64) result {
-	r := result{Config: config, Task: t.Name, Run: run}
-	st := newSite()
-	srv := httptest.NewServer(st)
-	defer srv.Close()
+func runOne(config string, task task, run int, model, binary, headless string, pace float64) result {
+	outcome := result{Config: config, Task: task.Name, Run: run}
+	testSite := newSite()
+	httpServer := httptest.NewServer(testSite)
+	defer httpServer.Close()
 	home, _ := os.MkdirTemp("", "bf-agent-")
 	defer os.RemoveAll(home)
-	servers, err := mcpConfig(config, home, bin, headless, pace)
+
+	servers, err := mcpConfig(config, home, binary, headless, pace)
 	if err != nil {
-		r.Why = err.Error()
-		return r
+		outcome.Why = err.Error()
+		return outcome
 	}
-	cfg := filepath.Join(home, "mcp.json")
-	b, _ := json.Marshal(map[string]any{"mcpServers": servers})
-	os.WriteFile(cfg, b, 0o600)
+	configFile := filepath.Join(home, "mcp.json")
+	data, _ := json.Marshal(map[string]any{"mcpServers": servers})
+	os.WriteFile(configFile, data, 0o600)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "claude", "-p", strings.ReplaceAll(t.Prompt, "{site}", srv.URL), "--model", model,
-		"--output-format", "json", "--mcp-config", cfg, "--strict-mcp-config", "--tools", "", "--permission-mode", "bypassPermissions",
+	cmd := exec.CommandContext(ctx, "claude", "-p", strings.ReplaceAll(task.Prompt, "{site}", httpServer.URL), "--model", model,
+		"--output-format", "json", "--mcp-config", configFile, "--strict-mcp-config", "--tools", "", "--permission-mode", "bypassPermissions",
 		"--setting-sources", "", "--no-session-persistence", "--system-prompt", system, "--max-turns", "60")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	start := time.Now()
 	err = cmd.Run()
-	r.Seconds = time.Since(start).Seconds()
+	outcome.Seconds = time.Since(start).Seconds()
 	if config == "browserfriend" {
 		browser.Close(browser.Config{ProfileDir: filepath.Join(home, "profile"), SessionFile: filepath.Join(home, "browser-session"), Port: portOf(home)})
 	}
+
 	var out struct {
 		Result  string  `json:"result"`
 		Turns   int     `json:"num_turns"`
 		Cost    float64 `json:"total_cost_usd"`
 		IsError bool    `json:"is_error"`
 		Usage   struct {
-			In  int `json:"input_tokens"`
-			CC  int `json:"cache_creation_input_tokens"`
-			CR  int `json:"cache_read_input_tokens"`
-			Out int `json:"output_tokens"`
+			InputTokens         int `json:"input_tokens"`
+			CacheCreationTokens int `json:"cache_creation_input_tokens"`
+			CacheReadTokens     int `json:"cache_read_input_tokens"`
+			OutputTokens        int `json:"output_tokens"`
 		} `json:"usage"`
 	}
-	if jerr := json.Unmarshal(stdout.Bytes(), &out); jerr != nil {
-		r.Why = fmt.Sprintf("claude: %v %v %s", err, jerr, tail(stderr.String()))
-		return r
+	if decodeErr := json.Unmarshal(stdout.Bytes(), &out); decodeErr != nil {
+		outcome.Why = fmt.Sprintf("claude: %v %v %s", err, decodeErr, tail(stderr.String()))
+		return outcome
 	}
-	r.Answer, r.Turns, r.Cost = out.Result, out.Turns, out.Cost
-	r.In, r.Out = out.Usage.In+out.Usage.CC+out.Usage.CR, out.Usage.Out
-	r.OK, r.Why = t.Check(out.Result, st)
-	return r
+
+	outcome.Answer, outcome.Turns, outcome.Cost = out.Result, out.Turns, out.Cost
+	outcome.InputTokens, outcome.OutputTokens = out.Usage.InputTokens+out.Usage.CacheCreationTokens+out.Usage.CacheReadTokens, out.Usage.OutputTokens
+	outcome.OK, outcome.Why = task.Check(out.Result, testSite)
+	return outcome
 }
 
 func portOf(home string) int {
-	var s struct {
+	var settings struct {
 		Browser struct{ Port int } `json:"browser"`
 	}
-	b, _ := os.ReadFile(filepath.Join(home, "settings.json"))
-	json.Unmarshal(b, &s)
-	return s.Browser.Port
+	data, _ := os.ReadFile(filepath.Join(home, "settings.json"))
+	json.Unmarshal(data, &settings)
+	return settings.Browser.Port
 }
 
-func tail(s string) string { return s[max(0, len(s)-300):] }
+func tail(text string) string { return text[max(0, len(text)-300):] }
 
 func summary(all []result) {
-	type agg struct {
-		n, ok, in, out, turns int
-		sec, cost             float64
+	type totals struct {
+		runs, correct, input, output, turns int
+		seconds, cost                       float64
 	}
-	by := map[string]*agg{}
-	for _, r := range all {
-		a := by[r.Config]
-		if a == nil {
-			a = &agg{}
-			by[r.Config] = a
+	byConfig := map[string]*totals{}
+	for _, outcome := range all {
+		total := byConfig[outcome.Config]
+		if total == nil {
+			total = &totals{}
+			byConfig[outcome.Config] = total
 		}
-		a.n++
-		if r.OK {
-			a.ok++
+
+		total.runs++
+		if outcome.OK {
+			total.correct++
 		}
-		a.in += r.In
-		a.out += r.Out
-		a.turns += r.Turns
-		a.sec += r.Seconds
-		a.cost += r.Cost
+		total.input += outcome.InputTokens
+		total.output += outcome.OutputTokens
+		total.turns += outcome.Turns
+		total.seconds += outcome.Seconds
+		total.cost += outcome.Cost
 	}
+
 	var names []string
-	for n := range by {
-		names = append(names, n)
+	for name := range byConfig {
+		names = append(names, name)
 	}
 	sort.Strings(names)
+
 	fmt.Printf("\n%-14s %7s %12s %10s %8s %8s %8s\n", "config", "correct", "input tok", "output tok", "turns", "seconds", "cost $")
-	for _, n := range names {
-		a := by[n]
-		d := float64(a.n)
-		fmt.Printf("%-14s %3d/%-3d %12.0f %10.0f %8.1f %8.0f %8.3f\n", n, a.ok, a.n, float64(a.in)/d, float64(a.out)/d, float64(a.turns)/d, a.sec/d, a.cost/d)
+	for _, name := range names {
+		total := byConfig[name]
+		count := float64(total.runs)
+		fmt.Printf("%-14s %3d/%-3d %12.0f %10.0f %8.1f %8.0f %8.3f\n", name, total.correct, total.runs, float64(total.input)/count, float64(total.output)/count, float64(total.turns)/count, total.seconds/count, total.cost/count)
 	}
 }

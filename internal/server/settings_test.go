@@ -13,14 +13,14 @@ import (
 )
 
 func TestDefaults(t *testing.T) {
-	d := Defaults()
-	if err := d.check(); err != nil {
+	defaults := Defaults()
+	if err := defaults.check(); err != nil {
 		t.Fatalf("the defaults do not pass their own check: %v", err)
 	}
-	if d.Browser.Port != 9230 || d.Browser.Kind != "chrome" || d.Guard != "cut" || d.Timing != cdp.DefaultTiming ||
-		d.SiteGap != (humanize.Range{}) || d.CaptchaGap != (humanize.Range{30000, 90000}) ||
-		d.Program.TimeMs != 120000 || d.Program.Calls != 100 || d.Program.Result != 100000 || d.Program.Parallel != 4 {
-		t.Errorf("defaults: %+v", d)
+	if defaults.Browser.Port != 9230 || defaults.Browser.Kind != "chrome" || defaults.Guard != "cut" || defaults.Timing != cdp.DefaultTiming ||
+		defaults.SiteGap != (humanize.Range{}) || defaults.CaptchaGap != (humanize.Range{30000, 90000}) ||
+		defaults.Program.TimeMs != 120000 || defaults.Program.Calls != 100 || defaults.Program.Result != 100000 || defaults.Program.Parallel != 4 {
+		t.Errorf("defaults: %+v", defaults)
 	}
 }
 
@@ -34,7 +34,7 @@ func TestLayers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := file.patch([]byte(`{"timing": {"key_hold_ms": [10, 20]}, "site_gap_ms": [1000, 2000], "browser": {"port": 9500}}`))
+	settings, err := file.patch([]byte(`{"timing": {"key_hold_ms": [10, 20]}, "site_gap_ms": [1000, 2000], "browser": {"port": 9500}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,8 +42,8 @@ func TestLayers(t *testing.T) {
 	want := Defaults()
 	want.Guard, want.Timing.Pace, want.Browser.Kind = "stop", 0.5, "edge"
 	want.Timing.KeyHold, want.SiteGap, want.Browser.Port = humanize.Range{10, 20}, humanize.Range{1000, 2000}, 9500
-	if set != want {
-		t.Errorf("layered:\n got %+v\nwant %+v", set, want)
+	if settings != want {
+		t.Errorf("layered:\n got %+v\nwant %+v", settings, want)
 	}
 	if file.SiteGap != (humanize.Range{}) || file.Browser.Port != 9230 {
 		t.Errorf("patch changed the settings it was applied to: %+v", file)
@@ -76,9 +76,9 @@ func TestCheck(t *testing.T) {
 		`{"guard": 1}`:                                       "settings: json: cannot unmarshal",
 		`{"guard": `:                                         "settings: unexpected end of JSON input",
 	}
-	for p, want := range bad {
-		if _, err := Defaults().patch([]byte(p)); err == nil || !strings.HasPrefix(err.Error(), "settings: ") || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: %v, want %q", p, err, want)
+	for change, want := range bad {
+		if _, err := Defaults().patch([]byte(change)); err == nil || !strings.HasPrefix(err.Error(), "settings: ") || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", change, err, want)
 		}
 	}
 }
@@ -86,8 +86,8 @@ func TestCheck(t *testing.T) {
 // No settings file is the defaults; a file that is not settings, or cannot be read, fails.
 func TestLoad(t *testing.T) {
 	home := t.TempDir()
-	if set, err := load(home); err != nil || set != Defaults() {
-		t.Errorf("no file: %+v %v", set, err)
+	if settings, err := load(home); err != nil || settings != Defaults() {
+		t.Errorf("no file: %+v %v", settings, err)
 	}
 
 	file := filepath.Join(home, "settings.json")
@@ -114,55 +114,57 @@ func TestSavePort(t *testing.T) {
 	if err := savePort(home, 9301); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(file); string(b) != "{\n  \"browser\": {\n    \"port\": 9301\n  }\n}\n" {
-		t.Errorf("new file:\n%s", b)
+	if data, _ := os.ReadFile(file); string(data) != "{\n  \"browser\": {\n    \"port\": 9301\n  }\n}\n" {
+		t.Errorf("new file:\n%s", data)
 	}
 
 	os.WriteFile(file, []byte(`{"guard": "stop", "browser": {"kind": "brave", "port": 9301}, "extra": [1]}`), 0o600)
 	if err := savePort(home, 9302); err != nil {
 		t.Fatal(err)
 	}
-	var m map[string]any
-	b, _ := os.ReadFile(file)
-	if err := json.Unmarshal(b, &m); err != nil {
+
+	var fields map[string]any
+	data, _ := os.ReadFile(file)
+	if err := json.Unmarshal(data, &fields); err != nil {
 		t.Fatal(err)
 	}
-	br := m["browser"].(map[string]any)
-	if m["guard"] != "stop" || br["kind"] != "brave" || br["port"] != 9302.0 || m["extra"] == nil {
-		t.Errorf("kept file:\n%s", b)
+	browserFields := fields["browser"].(map[string]any)
+	if fields["guard"] != "stop" || browserFields["kind"] != "brave" || browserFields["port"] != 9302.0 || fields["extra"] == nil {
+		t.Errorf("kept file:\n%s", data)
 	}
-	if fi, err := os.Stat(file); runtime.GOOS != "windows" && (err != nil || fi.Mode().Perm() != 0o600) {
-		t.Errorf("permissions: %v %v", fi.Mode(), err)
+	if info, err := os.Stat(file); runtime.GOOS != "windows" && (err != nil || info.Mode().Perm() != 0o600) {
+		t.Errorf("permissions: %v %v", info.Mode(), err)
 	}
 
 	os.WriteFile(file, []byte(`not json`), 0o600)
 	if err := savePort(home, 9303); err == nil {
 		t.Error("a broken file was overwritten")
 	}
-	if b, _ := os.ReadFile(file); string(b) != "not json" {
-		t.Errorf("a broken file changed: %s", b)
+	if data, _ := os.ReadFile(file); string(data) != "not json" {
+		t.Errorf("a broken file changed: %s", data)
 	}
 }
 
 // The settings function reads the settings, changes part of them for the session, and refuses a bad
 // change without changing anything.
 func TestSettingsFunction(t *testing.T) {
-	s := newServer(t, t.TempDir())
+	server := newServer(t, t.TempDir())
 	ctx := t.Context()
-	for _, in := range []string{"", "null", "{}"} {
-		if got, err := s.settings(ctx, json.RawMessage(in)); err != nil || got != Defaults() {
-			t.Errorf("settings(%q): %+v %v", in, got, err)
+	for _, input := range []string{"", "null", "{}"} {
+		if got, err := server.settings(ctx, json.RawMessage(input)); err != nil || got != Defaults() {
+			t.Errorf("settings(%q): %+v %v", input, got, err)
 		}
 	}
-	got, err := s.settings(ctx, json.RawMessage(`{"guard": "off"}`))
-	if err != nil || got.(Settings).Guard != "off" || s.set.Guard != "off" {
+
+	got, err := server.settings(ctx, json.RawMessage(`{"guard": "off"}`))
+	if err != nil || got.(Settings).Guard != "off" || server.sessionSettings.Guard != "off" {
 		t.Errorf("change: %+v %v", got, err)
 	}
-	if _, err := s.settings(ctx, json.RawMessage(`{"guard": "maybe", "timing": {"pace": 2}}`)); err == nil || !strings.Contains(err.Error(), "guard is") {
+	if _, err := server.settings(ctx, json.RawMessage(`{"guard": "maybe", "timing": {"pace": 2}}`)); err == nil || !strings.Contains(err.Error(), "guard is") {
 		t.Errorf("bad change: %v", err)
 	}
-	if s.set.Guard != "off" || s.set.Timing.Pace != Defaults().Timing.Pace {
-		t.Errorf("a refused change changed the settings: %+v", s.set)
+	if server.sessionSettings.Guard != "off" || server.sessionSettings.Timing.Pace != Defaults().Timing.Pace {
+		t.Errorf("a refused change changed the settings: %+v", server.sessionSettings)
 	}
 }
 
@@ -170,12 +172,12 @@ func TestSettingsFunction(t *testing.T) {
 // the next read).
 func TestSettingsInChrome(t *testing.T) {
 	t.Parallel()
-	s, site := start(t)
-	s.fn("open", map[string]any{"url": site}, false)
-	has(t, "settings", s.fn("settings", map[string]any{"timing": map[string]any{"pace": 0.5}}, false), `"pace":0.5`)
-	has(t, "bad settings", s.fn("settings", map[string]any{"guard": "maybe"}, true), "guard is")
-	s.fn("settings", map[string]any{"guard": "stop", "timing": map[string]any{"pace": 0}}, false)
-	has(t, "guard stop", s.code(`return bf.snapshot({full: true})`, true), "Stopped")
-	s.fn("settings", map[string]any{"guard": "cut"}, false)
-	has(t, "guard cut", s.code(`return bf.snapshot({full: true})`, false), "removed text aimed at AI agents")
+	session, site := start(t)
+	session.function("open", map[string]any{"url": site}, false)
+	has(t, "settings", session.function("settings", map[string]any{"timing": map[string]any{"pace": 0.5}}, false), `"pace":0.5`)
+	has(t, "bad settings", session.function("settings", map[string]any{"guard": "maybe"}, true), "guard is")
+	session.function("settings", map[string]any{"guard": "stop", "timing": map[string]any{"pace": 0}}, false)
+	has(t, "guard stop", session.code(`return bf.snapshot({full: true})`, true), "Stopped")
+	session.function("settings", map[string]any{"guard": "cut"}, false)
+	has(t, "guard cut", session.code(`return bf.snapshot({full: true})`, false), "removed text aimed at AI agents")
 }
