@@ -103,17 +103,28 @@ for (const list of document.querySelectorAll("[role=tablist]")) {
   }
 }
 
-// "On this page": marks the section being read.
+// "On this page": marks the section being read, the same way as the home page's nav: the last heading whose
+// top has passed 35% down the screen. Short sections at the end never get that far, so at the bottom of the
+// page it marks the last one, or the one just picked from the list if that heading is on screen.
 const toc = document.querySelector(".toc");
 if (toc) {
   const links = new Map([...toc.querySelectorAll("a")].map(a => [a.hash.slice(1), a]));
   const heads = [...links.keys()].map(id => document.getElementById(id)).filter(Boolean);
+  let picked = null;
   const mark = () => {
-    let current = heads[0];
-    for (const h of heads) if (h.getBoundingClientRect().top < 120) current = h;
+    const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    let current = heads.findLast(h => h.getBoundingClientRect().top <= innerHeight * 0.35) ?? heads[0];
+    if (end) current = picked && picked.getBoundingClientRect().top < innerHeight ? picked : heads.at(-1);
     for (const [id, a] of links) a.toggleAttribute("aria-current", id === current?.id);
   };
+  toc.addEventListener("click", e => {
+    const a = e.target.closest("a");
+    if (a) { picked = document.getElementById(a.hash.slice(1)); requestAnimationFrame(mark); }
+  });
+  // The pick lasts until the reader scrolls on their own (the jump to it scrolls smoothly, past other headings).
+  for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, () => { picked = null; }, { passive: true });
   addEventListener("scroll", mark, { passive: true });
+  addEventListener("resize", mark, { passive: true });
   mark();
 }
 
