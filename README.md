@@ -19,13 +19,13 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 
 ## Why browserfriend
 
-- 🧑 **Acts like a person.** Clicks, typing and scrolling are real input events at a human pace, with curved mouse paths and natural typing rhythm.
-- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags, which never turns on the DevTools features pages can detect. All 9 public bot-detection tests say human ([results](#bot-detection)).
-- 🪙 **Few tokens.** One tool: the agent sends a short JavaScript program and gets back only what it asked for. **4.5× fewer tokens than Playwright MCP, 6.7× fewer than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
+- 🧑 **Acts like a person.** Real clicks, typing and scrolling at a human pace, with curved mouse paths and a natural typing rhythm.
+- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags or detectable DevTools features. All 9 bot-detection tests say human ([results](#bot-detection)).
+- 🪙 **Few tokens.** Short programs in, only the answer out: **6.7× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
 - 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
-- 🛡️ **Guards against prompt injection.** Page text aimed at AI agents ("ignore previous instructions…") is cut before the agent reads it.
-- 📦 **Sandboxed programs.** The agent's code runs in a separate, limited process with no file or network access, and with limits on time, calls and memory.
-- 🧰 **Extras when you need them.** Network requests and their responses, console messages and errors, and handing a tab to you to sign in. Each is off until you turn it on, so it costs nothing otherwise ([features](docs/settings.md#features)).
+- 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent ever reads it.
+- 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory.
+- 🧰 **Extras when you need them.** Network requests, console errors, and handing a tab to you to sign in. Each is off until you turn it on ([features](docs/settings.md#features)).
 - 🧩 **Build on it.** Put the browser functions in your own project's tool, next to your own, from any language ([embedding](docs/embedding.md)).
 
 ## Bot detection
