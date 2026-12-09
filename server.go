@@ -444,13 +444,13 @@ func (s *Session) status(ctx context.Context, tab *cdp.Tab, id string) (status, 
 }
 
 // settle waits for the page to react to an action and returns where the tab is, noting any window the
-// action opened.
-func (s *Session) settle(ctx context.Context, tab *cdp.Tab, id string) (any, error) {
+// action opened. before is the pages open when the action began (openPages).
+func (s *Session) settle(ctx context.Context, tab *cdp.Tab, id string, before map[target.ID]bool) (any, error) {
 	if tab.Settle(ctx, 500*time.Millisecond) {
 		s.note("%s: the page was still changing after %s; it may change under a snapshot", id, cdp.SettleCap)
 	}
 
-	if err := s.adoptOpened(ctx); err != nil {
+	if err := s.adoptOpened(ctx, tab.TargetID, before); err != nil {
 		return nil, err
 	}
 
@@ -477,9 +477,35 @@ func pages(ctx context.Context, connection *cdp.Browser) ([]pageInfo, error) {
 	return slices.DeleteFunc(targets.TargetInfos, func(info pageInfo) bool { return info.Type != "page" }), nil
 }
 
+// openPages is the set of pages open in the browser now, to tell later which windows an action opened;
+// nil when they cannot be listed.
+func (s *Session) openPages(ctx context.Context) map[target.ID]bool {
+	s.mutex.Lock()
+	connection := s.connection
+	s.mutex.Unlock()
+
+	if connection == nil {
+		return nil
+	}
+
+	open, err := pages(ctx, connection)
+	if err != nil {
+		return nil
+	}
+
+	set := map[target.ID]bool{}
+	for _, page := range open {
+		set[page.TargetID] = true
+	}
+
+	return set
+}
+
 // adoptOpened makes each window a session tab opened (a pop-up, a link that opens a new window) the
-// session's next tab, closed with the rest, and notes it.
-func (s *Session) adoptOpened(ctx context.Context) error {
+// session's next tab, closed with the rest, and notes it. That is a window opened from a tab the session
+// owns, or one acted opened during the action that began with the pages in before, even when acted is
+// the person's: the agent opened it. Any other window from the person's tabs stays theirs.
+func (s *Session) adoptOpened(ctx context.Context, acted target.ID, before map[target.ID]bool) error {
 	s.mutex.Lock()
 	connection := s.connection
 	s.mutex.Unlock()
@@ -504,8 +530,9 @@ func (s *Session) adoptOpened(ctx context.Context) error {
 
 	for _, page := range open {
 		opener := names[page.OpenerID]
-		// A window opened from a tab the session handed to the person (or never owned) is the person's too.
-		if opener == "" || names[page.TargetID] != "" || !connection.Owns(page.OpenerID) {
+		byAction := page.OpenerID == acted && before != nil && !before[page.TargetID]
+
+		if opener == "" || names[page.TargetID] != "" || !connection.Owns(page.OpenerID) && !byAction {
 			continue
 		}
 

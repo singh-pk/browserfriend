@@ -111,6 +111,8 @@ func (s *Session) open(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	before := s.openPages(ctx)
+
 	if err := s.pace(ctx, address); err != nil {
 		return nil, err
 	}
@@ -119,7 +121,7 @@ func (s *Session) open(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
-	return s.settle(ctx, tab, id)
+	return s.settle(ctx, tab, id, before)
 }
 
 // newTab opens a tab in a window of its own and makes it the current one.
@@ -153,23 +155,20 @@ func (s *Session) name(targetID string) string {
 	return id
 }
 
-// on clicks ref like a person (scrolled into view, clear of overlays) and returns the tab.
-func (s *Session) on(ctx context.Context, tabID, ref string) (*cdp.Tab, string, error) {
-	tab, id, err := s.tab(ctx, tabID)
-	if err != nil {
-		return nil, "", err
-	}
-
-	return tab, id, page.ClickRef(ctx, tab, ref)
-}
-
+// click clicks ref like a person (scrolled into view, clear of overlays).
 func (s *Session) click(ctx context.Context, arguments args) (any, error) {
-	tab, id, err := s.on(ctx, arguments.Tab, arguments.Ref)
+	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.settle(ctx, tab, id)
+	before := s.openPages(ctx)
+
+	if err := page.ClickRef(ctx, tab, arguments.Ref); err != nil {
+		return nil, err
+	}
+
+	return s.settle(ctx, tab, id, before)
 }
 
 // typeText is the type function (type is a Go keyword).
@@ -178,6 +177,8 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	before := s.openPages(ctx)
 
 	if err := s.refusePassword(ctx, tab, arguments.Ref); err != nil {
 		return nil, err
@@ -207,7 +208,7 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 		}
 	}
 
-	return s.settle(ctx, tab, id)
+	return s.settle(ctx, tab, id, before)
 }
 
 // refusePassword fails when the settings refuse passwords and ref is a field that takes one: a password
@@ -243,6 +244,8 @@ func (s *Session) selectOption(ctx context.Context, arguments args) (any, error)
 	if err != nil {
 		return nil, err
 	}
+
+	before := s.openPages(ctx)
 
 	var pick struct {
 		Type, Text string
@@ -285,7 +288,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 		return nil, err
 	}
 
-	return s.settle(ctx, tab, id)
+	return s.settle(ctx, tab, id, before)
 }
 
 func (s *Session) press(ctx context.Context, arguments args) (any, error) {
@@ -294,11 +297,13 @@ func (s *Session) press(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	before := s.openPages(ctx)
+
 	if err := tab.Press(ctx, arguments.Key); err != nil {
 		return nil, err
 	}
 
-	return s.settle(ctx, tab, id)
+	return s.settle(ctx, tab, id, before)
 }
 
 func (s *Session) scroll(ctx context.Context, arguments args) (any, error) {
