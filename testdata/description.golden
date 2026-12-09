@@ -103,7 +103,7 @@ Parameters:
 - tab: The tab to close (t1...).
 
 bf.settings()
-Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, {guard: "stop"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. Program limits, the browser and features are set only in settings.json.
+Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, {guard: "stop"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. Program limits, the browser, features and passwords are set only in settings.json.
 
 bf.park({tab?})
 Brings the tab to the front for the person (to sign in, or solve a captcha) and leaves it open when the session ends. It can still be read.
