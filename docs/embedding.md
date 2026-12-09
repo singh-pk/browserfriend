@@ -102,6 +102,8 @@ The full Go API is on [pkg.go.dev](https://pkg.go.dev/github.com/singh-pk/browse
 
 `Options.Browser` sets the browser the session drives when your program already keeps one somewhere other than `<Home>/profile`. It is a function that returns a [`browser.Config`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser#Config): the profile folder, session file, port, browser program, and `SavePort`, which records a new port if the browser has to move to one. The session calls it each time it needs the browser, so return your current settings, including a port `SavePort` saved, and make it safe to call from any goroutine. `settings.json` still comes from the home folder, but its `browser` part is ignored. Start, open and close that browser with the same config, through `browser.Ensure`, `browser.Start` and `browser.Close`, so that only one program manages it.
 
+If your own code also works on the session's tabs over its own DevTools connection, `session.TargetID("t1")` gives the browser's id for a tab. `session.Release("t1")` hands a tab to the person: `finish` and `Close` then leave it open, and the session can still read it.
+
 ## Go: the packages underneath
 
 The functions are built on packages you can also use on their own, for browser work of your own in Go:
