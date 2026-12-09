@@ -434,7 +434,9 @@ func (s *Session) status(ctx context.Context, tab *cdp.Tab, id string) (status, 
 // settle waits for the page to react to an action and returns where the tab is, noting any window the
 // action opened.
 func (s *Session) settle(ctx context.Context, tab *cdp.Tab, id string) (any, error) {
-	tab.Settle(ctx, 500*time.Millisecond)
+	if tab.Settle(ctx, 500*time.Millisecond) {
+		s.note("%s: the page was still changing after %s; it may change under a snapshot", id, cdp.SettleCap)
+	}
 
 	if err := s.adoptOpened(ctx); err != nil {
 		return nil, err
