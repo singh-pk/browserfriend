@@ -72,6 +72,14 @@ func (o *Tabs) mine(id target.ID, key string) bool {
 	return false
 }
 
+// owns reports whether tab id is one the registry holds for the browser at address.
+func (o *Tabs) owns(address string, id target.ID) bool {
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
+
+	return o.mine(id, browserKey(address))
+}
+
 func (o *Tabs) add(address string, id target.ID) {
 	o.mutex.Lock()
 	defer o.mutex.Unlock()

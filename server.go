@@ -271,6 +271,11 @@ func homeConfig(home string) (browser.Config, error) {
 
 // browser is the connection to the server's browser, starting the browser when it is not running.
 func (s *Session) browser(ctx context.Context) (*cdp.Browser, error) {
+	return s.connect(ctx, true)
+}
+
+// connect is browser, starting the browser when launch is true and none runs; otherwise that is an error.
+func (s *Session) connect(ctx context.Context, launch bool) (*cdp.Browser, error) {
 	s.mutex.Lock()
 	connection := s.connection
 	s.mutex.Unlock()
@@ -281,14 +286,21 @@ func (s *Session) browser(ctx context.Context) (*cdp.Browser, error) {
 
 	config := s.browserConfig()
 
-	webSocketURL, err := browser.Ensure(config)
-	if err != nil {
-		return nil, err
+	webSocketURL := browser.WebSocketURL(config)
+	if launch {
+		var err error
+
+		webSocketURL, err = browser.Ensure(config)
+		if err != nil {
+			return nil, err
+		}
+	} else if webSocketURL == "" {
+		return nil, errors.New("the browser is not running")
 	}
 
 	_, consoleEnd, _ := browser.Console(config, -1) // the session reads what pages print from now on
 
-	connection, err = cdp.Connect(ctx, webSocketURL, s.registry)
+	connection, err := cdp.Connect(ctx, webSocketURL, s.registry)
 	if err != nil {
 		return nil, err
 	}
@@ -492,7 +504,8 @@ func (s *Session) adoptOpened(ctx context.Context) error {
 
 	for _, page := range open {
 		opener := names[page.OpenerID]
-		if opener == "" || names[page.TargetID] != "" {
+		// A window opened from a tab the session handed to the person (or never owned) is the person's too.
+		if opener == "" || names[page.TargetID] != "" || !connection.Owns(page.OpenerID) {
 			continue
 		}
 

@@ -73,7 +73,7 @@ func (s *Session) Adopt(ctx context.Context, targetID string) (string, error) {
 	}
 	s.mutex.Unlock()
 
-	connection, err := s.browser(ctx)
+	connection, err := s.connect(ctx, false) // a browser started now could not hold the tab
 	if err != nil {
 		return "", err
 	}

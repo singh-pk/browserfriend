@@ -37,8 +37,9 @@
   // Elements whose text is not on the page: code, svg, and select options (the select shows its value).
   const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'svg', 'OPTION']);
 
-  // A frame from another site is listed only when it is this big: smaller ones are pixels and badges.
-  const MIN_FRAME = 100;
+  // A frame from another site is listed only when it is this big on each side: smaller ones are tracking
+  // pixels and tiny badges, while an embedded button is still listed.
+  const MIN_FRAME = 20;
 
   const HEADING = /^H([1-6])$/;
 
