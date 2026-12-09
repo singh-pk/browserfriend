@@ -174,8 +174,16 @@ func (s *Session) click(ctx context.Context, arguments args) (any, error) {
 
 // typeText is the type function (type is a Go keyword).
 func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
-	tab, id, err := s.on(ctx, arguments.Tab, arguments.Ref)
+	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.refusePassword(ctx, tab, arguments.Ref); err != nil {
+		return nil, err
+	}
+
+	if err := page.ClickRef(ctx, tab, arguments.Ref); err != nil {
 		return nil, err
 	}
 
@@ -200,6 +208,30 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 	}
 
 	return s.settle(ctx, tab, id)
+}
+
+// refusePassword fails when the settings refuse passwords and ref is a field that takes one: a password
+// input, or a field that asks for a current or new password.
+func (s *Session) refusePassword(ctx context.Context, tab *cdp.Tab, ref string) error {
+	s.mutex.Lock()
+	refuse := s.sessionSettings.Passwords == "refuse"
+	s.mutex.Unlock()
+
+	if !refuse {
+		return nil
+	}
+
+	raw, err := page.Query(ctx, tab, `const element = pageTools.element(`+cdp.QuoteJS(ref)+`);
+return !!element && (element.type === 'password' || /\b(current|new)-password\b/.test(element.getAttribute('autocomplete') || ''))`)
+	if err != nil {
+		return err
+	}
+
+	if string(raw) == "true" {
+		return errors.New(ref + " takes a password, and the settings refuse to type passwords: ask the person to type it")
+	}
+
+	return nil
 }
 
 // selectOption is the select function (select is a Go keyword). It focuses the dropdown without a

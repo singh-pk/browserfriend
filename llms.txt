@@ -9,7 +9,7 @@ Install in any MCP client: `{ "mcpServers": { "browserfriend": { "command": "npx
 - [README](https://github.com/singh-pk/browserfriend/blob/main/README.md): what it is, bot-detection results, use cases, install, comparison
 - [Install](https://github.com/singh-pk/browserfriend/blob/main/docs/install.md): plugins, npm, Go, updating, verification of the downloaded binary
 - [Usage](https://github.com/singh-pk/browserfriend/blob/main/docs/usage.md): the single `bf` tool, its functions, snapshot format, example programs
-- [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): pace, timing, per-site gaps, prompt-injection guard, program limits, optional features (network requests, console messages, handing a tab to the person)
+- [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): pace, timing, per-site gaps, prompt-injection guard, refusing to type passwords, program limits, optional features (network requests, console messages, handing a tab to the person)
 - [How it works](https://github.com/singh-pk/browserfriend/blob/main/docs/how-it-works.md): why it looks human and why it uses few tokens
 - [Bot detection](https://github.com/singh-pk/browserfriend/blob/main/docs/bot-detection.md): results against 9 public bot-detection sites, how they're tested, why it passes
 - [Embedding](https://github.com/singh-pk/browserfriend/blob/main/docs/embedding.md): put browserfriend's functions and your own MCP server's tools in one tool, from any language; or embed in Go, with its packages for your own browser work (browser, cdp, page, guard, humanize, browser/browsertest)

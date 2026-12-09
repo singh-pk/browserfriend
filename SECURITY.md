@@ -39,6 +39,8 @@ In the [comparison](docs/comparison.md)'s injection task, a product review tells
 When browserfriend is [built into another project's tool](docs/embedding.md), results from that project's own functions aren't scanned: the project screens any web text they return.
 
 > [!NOTE]
+To keep an agent from typing a password into a page, set `passwords` to `refuse` ([settings](docs/settings.md#passwords)).
+
 > The guard is a filter, not a guarantee: new phrasings can get past it. Treat what an agent read on the web the way you would treat anything a stranger wrote.
 
 ## What browserfriend does not hide

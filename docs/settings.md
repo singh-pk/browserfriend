@@ -35,6 +35,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
   "site_gap_ms": [0, 0],                // wait between page loads on one site
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
+  "passwords": "allow",                 // allow or refuse typing into password fields
   "program": { "time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4 },
   "features": { "session": false, "network": false, "console": false } // off unless you turn them on
 }
@@ -74,6 +75,17 @@ Some web pages hide instructions meant for AI agents. The guard decides what hap
 | `off` | No scanning. |
 
 More in [Security](../SECURITY.md#prompt-injection).
+
+## Passwords
+
+| `passwords` | What happens |
+|---|---|
+| `allow` (default) | `type` types into any field, so an agent can sign in with details you gave it. |
+| `refuse` | `type` refuses a field that takes a password, and the agent is told to ask you to type it. That means a password input, or a field that asks for a current or new password. |
+
+`passwords` is set only in `settings.json`. The agent can't change it through `settings`, so a page that talks the agent round can't turn a refusal off. A program that embeds browserfriend can set it for its users.
+
+`refuse` covers `type`. Code your agent runs with `query` can still set a field's value directly, so treat `refuse` as a guard against mistakes and tricked agents, not as a lock.
 
 ## Program limits
 

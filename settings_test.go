@@ -2,6 +2,9 @@ package browserfriend
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -79,6 +82,7 @@ func TestCheck(t *testing.T) {
 		`{"guard": "cut"} {"guard": "off"}`:                  "settings: more than one JSON value",
 		`{"timing": {"pace": -0.1}}`:                         "timing.pace must be 0 or more",
 		`{"guard": "maybe"}`:                                 `guard is "cut", "stop" or "off"`,
+		`{"passwords": "sometimes"}`:                         `passwords is "allow" or "refuse"`,
 		`{"browser": {"port": 0}}`:                           "browser.port must be 1 to 65535",
 		`{"browser": {"port": 65536}}`:                       "browser.port must be 1 to 65535",
 		`{"program": {"time_ms": 0}}`:                        "program limits must be above 0",
@@ -192,6 +196,10 @@ func TestSettingsFunction(t *testing.T) {
 		t.Errorf("features changed for the session: %v", err)
 	}
 
+	if _, err := server.settings(ctx, json.RawMessage(`{"passwords": "refuse"}`)); err == nil || !strings.Contains(err.Error(), "passwords is set only in settings.json") {
+		t.Errorf("passwords changed for the session: %v", err)
+	}
+
 	for _, change := range []string{`{"program": {"calls": 5}}`, `{"browser": {"kind": "edge"}}`} {
 		if _, err := server.settings(ctx, json.RawMessage(change)); err == nil || !strings.Contains(err.Error(), "set them in settings.json") {
 			t.Errorf("%s changed for the session: %v", change, err)
@@ -227,4 +235,34 @@ func TestSettingsInChrome(t *testing.T) {
 
 	session.function("settings", map[string]any{"guard": "stop"}, false)
 	has(t, "title stopped", session.function("wait", map[string]any{}, true), "stopped")
+}
+
+// With passwords refused, type will not type into a field that takes a password (a password input, or
+// one that asks for a current or new password) and leaves it empty; other fields take text. Run with
+// BF_CDP_TEST=1.
+func TestPasswordsRefusedInChrome(t *testing.T) {
+	t.Parallel()
+
+	session, _ := start(t)
+	session.server.mutex.Lock()
+	session.server.sessionSettings.Passwords = "refuse"
+	session.server.mutex.Unlock()
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `<!doctype html><title>Sign in</title><label>Email <input id=email></label>
+<label>Password <input id=secret type=password></label><label>Code <input id=code autocomplete="one-time-code"></label>
+<label>Passphrase <input id=phrase autocomplete="username current-password"></label>`)
+	}))
+	defer site.Close()
+
+	session.function("open", map[string]any{"url": site.URL}, false)
+	snap := session.code(`return bf.snapshot()`, false)
+
+	for _, label := range []string{"textbox: Password", "textbox: Passphrase"} {
+		has(t, label, session.function("type", map[string]any{"ref": refOf(t, snap, label), "text": "hunter2"}, true), "takes a password", "ask the person")
+	}
+
+	session.function("type", map[string]any{"ref": refOf(t, snap, "textbox: Email"), "text": "a@b.c"}, false)
+	session.function("type", map[string]any{"ref": refOf(t, snap, "textbox: Code"), "text": "123456"}, false)
+	has(t, "values", session.code(`return bf.query({js: "return [email.value, secret.value, code.value, phrase.value].join('|')"})`, false), "a@b.c||123456|")
 }
