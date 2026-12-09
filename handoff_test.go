@@ -8,7 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/target"
+
 	"github.com/singh-pk/browserfriend/browser"
+	"github.com/singh-pk/browserfriend/cdp"
 )
 
 // finish closes the session's tabs and the browser the session started; a parked tab keeps the browser
@@ -121,32 +124,31 @@ func TestHandoffInChrome(t *testing.T) {
 		session, site := start(t)
 		session.function("open", map[string]any{"url": site + "/opens"}, false)
 		snap := session.code(`return bf.snapshot()`, false)
+		released, _ := session.server.TargetID("t1")
 
 		if err := session.server.Release("t1"); err != nil {
 			t.Fatal(err)
 		}
 
-		clicked := session.function("click", map[string]any{"ref": refOf(t, snap, "button: Pop up")}, false)
-		if strings.Contains(clicked, "opened a window") {
-			t.Errorf("a window from the person's tab joined the session:\n%s", clicked)
-		}
+		port := session.server.browserConfig().Port
+		person(t, session.server.browserConfig(), released, "button")
+
+		has(t, "person's window", session.function("press", map[string]any{"key": "End", "tab": "t1"}, false), `"tab":"t1"`)
 
 		if tabs := session.code(`return bf.tabs()`, false); strings.Contains(tabs, "t2") {
-			t.Errorf("tabs: %s", tabs)
+			t.Errorf("the person's window joined the session: %s", tabs)
 		}
 
+		has(t, "agent's window", session.function("click", map[string]any{"ref": refOf(t, snap, "button: Pop up")}, false), "t1 opened a window: t2")
+		agents, _ := session.server.TargetID("t2")
 		session.server.Close()
 
-		pages := 0
-
-		for _, page := range openTargets(t, session.server.browserConfig().Port) {
-			if page {
-				pages++
-			}
+		if !gone(t, port, agents) {
+			t.Error("Close left the window the session opened")
 		}
 
-		if pages != 2 {
-			t.Errorf("after Close: %d pages open, want the released tab and its window", pages)
+		if pages := len(openPageIDs(t, port)); pages != 2 {
+			t.Errorf("after Close: %d pages open, want the released tab and the person's window", pages)
 		}
 	})
 
@@ -201,4 +203,53 @@ func gone(t *testing.T, port int, id string) bool {
 	}
 
 	return false
+}
+
+// person clicks the first element matching css in the tab targetID over a DevTools connection of its own,
+// as the person would, and waits for the window it opens.
+func person(t *testing.T, config browser.Config, targetID, css string) {
+	t.Helper()
+
+	before := len(openPageIDs(t, config.Port))
+
+	connection, err := cdp.Connect(t.Context(), browser.WebSocketURL(config), &cdp.Tabs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+
+	tab, err := connection.Attach(t.Context(), target.ID(targetID))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var point []float64
+	if err := tab.Eval(t.Context(), "(r => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector("+cdp.QuoteJS(css)+").getBoundingClientRect())", &point); err != nil || len(point) != 2 {
+		t.Fatalf("measure %s: %v %v", css, point, err)
+	}
+
+	if err := tab.Click(t.Context(), point[0], point[1]); err != nil {
+		t.Fatal(err)
+	}
+
+	for deadline := time.Now().Add(5 * time.Second); len(openPageIDs(t, config.Port)) == before; time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the person's click opened no window")
+		}
+	}
+}
+
+// openPageIDs is the ids of the pages open in the browser at port.
+func openPageIDs(t *testing.T, port int) []string {
+	t.Helper()
+
+	var ids []string
+
+	for id, page := range openTargets(t, port) {
+		if page {
+			ids = append(ids, id)
+		}
+	}
+
+	return ids
 }
