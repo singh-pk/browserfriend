@@ -2,6 +2,9 @@ package browserfriend
 
 import (
 	"context"
+	"errors"
+
+	"github.com/chromedp/cdproto/target"
 
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
@@ -26,6 +29,34 @@ func (s *Session) handoffFunctions() []Function {
 			Schema: none,
 		}, s.finish),
 	}
+}
+
+// TargetID is the browser's own id for the session's tab (t1, t2, ...), for code of the embedding
+// program that works on the same tab over its own DevTools connection. ok is false for a tab the session
+// does not have.
+func (s *Session) TargetID(tab string) (id string, ok bool) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	id = s.targetIDs[tab]
+
+	return id, id != ""
+}
+
+// Release hands the session's tab to the person where it is, as park does without bringing it forward:
+// finish and Close leave it open. The session can still read and act on it.
+func (s *Session) Release(tab string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	targetID := s.targetIDs[tab]
+	if targetID == "" || s.connection == nil {
+		return errors.New("there is no tab " + tab + ": tabs() lists the open ones")
+	}
+
+	s.connection.Release(target.ID(targetID)) // the tab list is the session's, kept across connections
+
+	return nil
 }
 
 func (s *Session) park(ctx context.Context, arguments args) (any, error) {
