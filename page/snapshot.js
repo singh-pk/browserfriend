@@ -1,7 +1,9 @@
 // The page snapshot, run in the isolated world: the page's visible text in reading order, as lines of
 // strings and controls ({ref, role, name, value, state, href}). Hidden content (display, visibility,
 // opacity, zero-size clipped boxes such as sr-only text) never appears. Refs stay the same for an
-// element as long as the document lives (pageTools.ref). Only what is in the viewport unless full.
+// element as long as the document lives (pageTools.ref). Only what is in the viewport unless full. A
+// frame from the same site is read in place; a frame from another site, which this script cannot read,
+// is listed with its address to open.
 (full => {
   const viewWidth = innerWidth;
   const viewHeight = innerHeight;
@@ -32,9 +34,11 @@
   // Controls a label can wrap.
   const LABELLED_TAGS = new Set(['SELECT', 'INPUT', 'TEXTAREA', 'BUTTON']);
 
-  // Elements whose text is not on the page: code, frames (another document), svg, and select options
-  // (the select shows its value).
-  const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'IFRAME', 'svg', 'OPTION']);
+  // Elements whose text is not on the page: code, svg, and select options (the select shows its value).
+  const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'svg', 'OPTION']);
+
+  // A frame from another site is listed only when it is this big: smaller ones are pixels and badges.
+  const MIN_FRAME = 100;
 
   const HEADING = /^H([1-6])$/;
 
@@ -46,7 +50,12 @@
 
   const clean = text => (text || '').replace(/\s+/g, ' ').trim();
 
-  const inView = box => box.bottom > 0 && box.top < viewHeight && box.right > 0 && box.left < viewWidth;
+  // Where the document being read sits: boxes in a frame are measured from the frame's corner, so shift
+  // moves them to the page's, and clip is the part of the page the frame shows.
+  let shift = { x: 0, y: 0 };
+  let clip = { top: 0, left: 0, bottom: viewHeight, right: viewWidth };
+
+  const inView = box => box.bottom + shift.y > clip.top && box.top + shift.y < clip.bottom && box.right + shift.x > clip.left && box.left + shift.x < clip.right;
 
   function roleOf(element) {
     const role = element.getAttribute('role');
@@ -78,8 +87,8 @@
   }
 
   // The text of the elements an aria-labelledby lists.
-  function textOfIds(ids) {
-    const texts = (ids || '').split(/\s+/).map(id => id && document.getElementById(id)?.innerText);
+  function textOfIds(element, ids) {
+    const texts = (ids || '').split(/\s+/).map(id => id && element.getRootNode().getElementById?.(id)?.innerText);
     return clean(texts.join(' '));
   }
 
@@ -97,7 +106,7 @@
   function accessibleName(element, role) {
     const namedByContent = !VALUE_ROLES.has(role);
     const name = clean(element.getAttribute('aria-label'))
-      || textOfIds(element.getAttribute('aria-labelledby'))
+      || textOfIds(element, element.getAttribute('aria-labelledby'))
       || clean(labelText(element.labels?.[0]))
       || caption(element)
       || namedByContent && (
@@ -207,9 +216,11 @@
     if (kept.length) lines.push(kept);
   }
 
+  // Spaces alone are kept whatever their box: one where a line wraps has no size, yet it still parts
+  // the words around it.
   function walkText(node) {
-    if (!full) {
-      const range = document.createRange();
+    if (!full && node.data.trim()) {
+      const range = node.ownerDocument.createRange();
       range.selectNodeContents(node);
       if (!inView(range.getBoundingClientRect())) return;
     }
@@ -253,7 +264,9 @@
 
     // A control is one part, named from its text; anything else is read for its children.
     const role = visible && roleOf(element);
-    if (role) {
+    if (element.tagName === 'IFRAME') {
+      if (visible) frame(element, box);
+    } else if (role) {
       if (full || inView(box)) add(control(element, role));
     } else {
       for (const child of element.shadowRoot?.childNodes || []) walk(child, visible);
@@ -262,6 +275,41 @@
 
     if (heading) headingMark = '';
     if (isBlock) endLine();
+  }
+
+  // frame reads a frame from the same site in place, its boxes shifted to the page's and clipped to the
+  // frame; a frame from another site is listed with its address. A captcha's frame is neither: the
+  // snapshot reports it as captcha.
+  function frame(element, box) {
+    if (element.matches(CAPTCHA_FRAMES)) return;
+
+    let inner = null;
+    try {
+      inner = element.contentDocument;
+    } catch {}
+
+    if (inner?.body) {
+      const style = getComputedStyle(element);
+      const outer = { shift, clip };
+      const left = box.left + element.clientLeft + parseFloat(style.paddingLeft);
+      const top = box.top + element.clientTop + parseFloat(style.paddingTop);
+      shift = { x: shift.x + left, y: shift.y + top };
+      clip = {
+        top: Math.max(clip.top, shift.y), left: Math.max(clip.left, shift.x),
+        bottom: Math.min(clip.bottom, shift.y + element.clientHeight), right: Math.min(clip.right, shift.x + element.clientWidth),
+      };
+      endLine();
+      walk(inner.body, true);
+      endLine();
+      ({ shift, clip } = outer);
+      return;
+    }
+
+    if (box.width < MIN_FRAME || box.height < MIN_FRAME || !/^https?:/.test(element.src)) return;
+    if (!full && !inView(box)) return;
+    endLine();
+    add('[frame from another site: ' + element.src.slice(0, MAX_HREF) + ']');
+    endLine();
   }
 
   walk(document.body, true);

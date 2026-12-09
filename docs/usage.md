@@ -81,6 +81,8 @@ Sign in to Example
 
 Then it acts on a reference, such as `bf.click({ ref: "e4" })`. A snapshot covers what's on screen unless the agent asks for the whole page, and hidden text never appears in it.
 
+A frame from the same site is read in place, and its controls take references like any other. A frame from another site shows as one line with its address, `[frame from another site: …]`, which the agent can `open` in a tab to read and act on.
+
 Programs run in a sandbox with no access to your files or the network, only to the browser (`upload` reads the files it's given), and each has limits on time, calls and the size of its result ([settings](settings.md#program-limits)).
 
 ## Functions
