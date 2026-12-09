@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/singh-pk/browserfriend/browser"
 )
@@ -53,9 +54,9 @@ func TestHandoffInChrome(t *testing.T) {
 		has(t, "still read", session.code(`return bf.snapshot({tab: "t1"})`, false), "Three books")
 		session.server.Close()
 
-		open := openTargets(t, session.server.browserConfig().Port)
-		if !open[kept] || open[closed] {
-			t.Errorf("after Close: released tab open %v, other tab open %v", open[kept], open[closed])
+		port := session.server.browserConfig().Port
+		if !gone(t, port, closed) || !openTargets(t, port)[kept] {
+			t.Error("after Close: the released tab should stay open and the other close")
 		}
 	})
 
@@ -131,4 +132,18 @@ func openTargets(t *testing.T, port int) map[string]bool {
 	}
 
 	return open
+}
+
+// gone waits a few seconds for the tab id names to leave the browser at port: closing a tab returns
+// before the browser's list drops it.
+func gone(t *testing.T, port int, id string) bool {
+	t.Helper()
+
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if !openTargets(t, port)[id] {
+			return true
+		}
+	}
+
+	return false
 }
