@@ -216,8 +216,10 @@
     if (kept.length) lines.push(kept);
   }
 
+  // Spaces alone are kept whatever their box: one where a line wraps has no size, yet it still parts
+  // the words around it.
   function walkText(node) {
-    if (!full) {
+    if (!full && node.data.trim()) {
       const range = node.ownerDocument.createRange();
       range.selectNodeContents(node);
       if (!inView(range.getBoundingClientRect())) return;
