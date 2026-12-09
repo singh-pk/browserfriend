@@ -6,10 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/chromedp/cdproto/target"
+
+	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
 	"github.com/singh-pk/browserfriend/internal/clock"
 	"github.com/singh-pk/browserfriend/mcptool"
@@ -131,6 +135,24 @@ func (s *Session) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 		return nil, "", err
 	}
 
+	// The session keeps at most tabs.max tabs of its own open: the one used longest ago makes room.
+	for {
+		s.mutex.Lock()
+		limit := s.sessionSettings.Tabs.Max
+		s.mutex.Unlock()
+
+		oldest, count := s.ownTabs(connection)
+		if count < limit {
+			break
+		}
+
+		if err := s.closeTab(ctx, oldest[0]); err != nil {
+			return nil, "", err
+		}
+
+		s.note("closed %s to keep to %d tabs: it was used longest ago", oldest[0], limit)
+	}
+
 	tab, err := connection.NewWindow(ctx)
 	if err != nil {
 		return nil, "", err
@@ -150,7 +172,7 @@ func (s *Session) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 func (s *Session) name(targetID string) string {
 	s.tabCount++
 	id := "t" + strconv.Itoa(s.tabCount)
-	s.targetIDs[id] = targetID
+	s.targetIDs[id], s.used[id] = targetID, time.Now()
 
 	return id
 }
@@ -379,23 +401,119 @@ func (s *Session) upload(ctx context.Context, arguments args) (any, error) {
 }
 
 func (s *Session) close(ctx context.Context, arguments args) (any, error) {
-	tab, id, err := s.tab(ctx, arguments.Tab)
+	_, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
 		return nil, err
 	}
 
-	err = tab.Close(ctx)
+	return "closed " + id, s.closeTab(ctx, id)
+}
 
+// closeTab closes the session's tab id and forgets it.
+func (s *Session) closeTab(ctx context.Context, id string) error {
 	s.mutex.Lock()
+	targetID, tab, connection := s.targetIDs[id], s.attached[id], s.connection
 	delete(s.targetIDs, id)
 	delete(s.attached, id)
+	delete(s.used, id)
 
 	if s.currentTab == id {
 		s.currentTab = ""
 	}
 	s.mutex.Unlock()
 
-	return "closed " + id, err
+	if tab != nil {
+		return tab.Close(ctx)
+	}
+
+	if connection == nil || targetID == "" {
+		return nil
+	}
+
+	connection.Release(target.ID(targetID))
+
+	return connection.Call(ctx, "Target.closeTarget", map[string]any{"targetId": targetID}, nil)
+}
+
+// ownTabs is the session's own tabs (not handed to the person), the one used longest ago first, and
+// how many there are.
+func (s *Session) ownTabs(connection *cdp.Browser) ([]string, int) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	var own []string
+
+	for id, targetID := range s.targetIDs {
+		if connection.Owns(target.ID(targetID)) {
+			own = append(own, id)
+		}
+	}
+
+	slices.SortFunc(own, func(a, b string) int { return s.used[a].Compare(s.used[b]) })
+
+	return own, len(own)
+}
+
+// idleCheck is how often closeIdleTabs looks for tabs unused for tabs.idle_minutes.
+const idleCheck = 30 * time.Second
+
+// closeIdleTabs closes the session's own tabs once unused for tabs.idle_minutes, until ctx ends.
+func (s *Session) closeIdleTabs(ctx context.Context) {
+	ticker := time.NewTicker(idleCheck)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			s.closeIdle(ctx, now)
+		}
+	}
+}
+
+// closeIdle closes the session's own tabs unused for tabs.idle_minutes at now, and notes it. When none
+// of its own is left, it ends the browser as finish does: only one the session started, with nothing
+// left open for the person.
+func (s *Session) closeIdle(ctx context.Context, now time.Time) {
+	s.mutex.Lock()
+	minutes, connection := s.sessionSettings.Tabs.IdleMinutes, s.connection
+	s.mutex.Unlock()
+
+	if minutes == 0 || connection == nil || connection.Closed() {
+		return
+	}
+
+	own, _ := s.ownTabs(connection)
+
+	var closed []string
+
+	for _, id := range own {
+		s.mutex.Lock()
+		last := s.used[id]
+		s.mutex.Unlock()
+
+		if now.Sub(last) < time.Duration(minutes)*time.Minute {
+			break // the rest were used later
+		}
+
+		if s.closeTab(ctx, id) == nil {
+			closed = append(closed, id)
+		}
+	}
+
+	if len(closed) == 0 {
+		return
+	}
+
+	slices.Sort(closed)
+	s.note("closed %s: unused for %d minutes", strings.Join(closed, ", "), minutes)
+
+	if _, count := s.ownTabs(connection); count == 0 {
+		if done, _ := browser.Finish(ctx, s.browserConfig(), connection); done {
+			connection.Close()
+		}
+	}
 }
 
 // noOption is the error for an option the dropdown does not have, naming the ones it has: page text,

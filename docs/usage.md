@@ -100,7 +100,7 @@ Programs run in a sandbox with no access to your files or the network, only to t
 | `upload({ ref, files, tab? })` | Attach files from your computer to a file field, given by absolute paths |
 | `back({ tab? })` | Go back one page |
 | `wait({ text?, ms?, tab? })` | Wait for text to appear (up to 30 s), or for a time (up to 30000 ms) |
-| `tabs()`, `close({ tab })` | List or close the session's tabs |
+| `tabs()`, `close({ tab })` | List or close the session's tabs. Tabs left open are closed after a while ([settings](settings.md#tabs)) |
 | `settings({ ... })` | Read or change [settings](settings.md) for this session |
 | `check()` | Report what pages can see of the browser, such as signs of automation |
 | `park({ tab? })`, `finish()` | Bring a tab to the front for you, or close the session's tabs. With the [`session` feature](settings.md#features) |
