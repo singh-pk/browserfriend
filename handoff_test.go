@@ -253,3 +253,79 @@ func openPageIDs(t *testing.T, port int) []string {
 
 	return ids
 }
+
+// The session keeps at most tabs.max tabs of its own: open closes the one used longest ago. A tab handed
+// to the person does not count and is never closed.
+func TestTabCapInChrome(t *testing.T) {
+	t.Parallel()
+
+	session, site := start(t)
+	session.code(`return bf.settings({tabs: {max: 2}})`, false)
+	session.function("open", map[string]any{"url": site}, false)
+	session.function("open", map[string]any{"url": site + "/next"}, false)
+	session.code(`return bf.snapshot({tab: "t1"})`, false) // t1 is now used later than t2
+
+	has(t, "third", session.function("open", map[string]any{"url": site + "/opens"}, false), "closed t2 to keep to 2 tabs")
+
+	if err := session.server.Release("t1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if opened := session.function("open", map[string]any{"url": site + "/next"}, false); strings.Contains(opened, "closed") {
+		t.Errorf("a tab handed to the person counted: %s", opened)
+	}
+
+	tabs := session.code(`return bf.tabs()`, false)
+	has(t, "tabs", tabs, "t1,", "t3,", "t4,")
+
+	if strings.Contains(tabs, "t2,") {
+		t.Errorf("tabs: %s", tabs)
+	}
+}
+
+// A session tab unused for tabs.idle_minutes is closed, and the next result says so; one handed to the
+// person stays. With none of its own left and nothing open for the person, the browser it started ends.
+func TestIdleTabsInChrome(t *testing.T) {
+	t.Parallel()
+
+	later := func() time.Time { return time.Now().Add(11 * time.Minute) }
+
+	t.Run("handed to the person", func(t *testing.T) {
+		t.Parallel()
+
+		session, site := start(t)
+		session.function("open", map[string]any{"url": site}, false)
+		session.function("open", map[string]any{"url": site + "/next"}, false)
+
+		if err := session.server.Release("t2"); err != nil {
+			t.Fatal(err)
+		}
+
+		session.server.closeIdle(t.Context(), later())
+
+		tabs := session.code(`return bf.tabs()`, false)
+		has(t, "note", tabs, "closed t1: unused for 10 minutes", `"tab":"t2"`)
+
+		if strings.Contains(tabs, `"tab":"t1"`) {
+			t.Errorf("t1 is still open: %s", tabs)
+		}
+
+		if browser.WebSocketURL(session.server.browserConfig()) == "" {
+			t.Error("the browser ended with a tab open for the person")
+		}
+	})
+
+	t.Run("nothing left", func(t *testing.T) {
+		t.Parallel()
+
+		session, site := start(t)
+		session.function("open", map[string]any{"url": site}, false)
+		session.server.closeIdle(t.Context(), later())
+
+		if browser.WebSocketURL(session.server.browserConfig()) != "" {
+			t.Error("the browser the session started is still open")
+		}
+
+		has(t, "again", session.function("open", map[string]any{"url": site + "/next"}, false), "closed t1: unused for 10 minutes", `"tab":"t2"`)
+	})
+}

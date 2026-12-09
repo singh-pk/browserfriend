@@ -31,7 +31,11 @@ type Settings struct {
 	CaptchaGap humanize.Range `json:"captcha_gap_ms"` // instead, once the site has shown a captcha
 	Guard      string         `json:"guard"`          // text aimed at AI agents: cut it, stop, or off
 	Passwords  string         `json:"passwords"`      // type into a field that takes a password: allow or refuse
-	Program    struct {
+	Tabs       struct {
+		Max         int `json:"max"`          // the session's own tabs open at once: open closes the one used longest ago
+		IdleMinutes int `json:"idle_minutes"` // a session tab unused this long is closed; 0 never
+	} `json:"tabs"`
+	Program struct {
 		TimeMs   int `json:"time_ms"`  // a whole program, its calls included
 		Calls    int `json:"calls"`    // calls one program may make
 		Result   int `json:"result"`   // bytes of a program's result
@@ -56,6 +60,7 @@ func defaults() Settings {
 	settings.CaptchaGap = humanize.Range{30000, 90000}
 	settings.Guard = "cut"
 	settings.Passwords = "allow"
+	settings.Tabs.Max, settings.Tabs.IdleMinutes = 5, 10
 	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4
 
 	return settings
@@ -111,6 +116,8 @@ func (s Settings) check() error {
 		return fmt.Errorf("settings: browser.kind is one of %s", strings.Join(browser.Kinds, ", "))
 	case s.Browser.Port < 1 || s.Browser.Port > 65535:
 		return errors.New("settings: browser.port must be 1 to 65535")
+	case s.Tabs.Max < 1 || s.Tabs.IdleMinutes < 0:
+		return errors.New("settings: tabs.max must be 1 or more, and tabs.idle_minutes 0 (never) or more")
 	case s.Program.TimeMs <= 0 || s.Program.Calls <= 0 || s.Program.Result <= 0 || s.Program.Parallel <= 0:
 		return errors.New("settings: program limits must be above 0")
 	}

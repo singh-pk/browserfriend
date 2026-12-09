@@ -76,6 +76,8 @@ type Session struct {
 	targetIDs       map[string]string   // a tab's short id (t1) to its target id
 	attached        map[string]*cdp.Tab // the tabs attached on the current connection, by short id
 	tabCount        int
+	used            map[string]time.Time // when each tab was last used, by short id
+	stopIdle        context.CancelFunc   // ends closeIdleTabs
 	currentTab      string               // the tab used when a call names none
 	nextLoad        map[string]time.Time // per site, the earliest next page load
 	captchaSites    map[string]bool      // sites that showed a captcha
@@ -92,10 +94,15 @@ func New(options Options) (*Session, error) {
 		return nil, err
 	}
 
-	return &Session{
+	ctx, stop := context.WithCancel(context.Background())
+	session := &Session{
 		options: options, registry: &cdp.Tabs{Rewrite: options.Rewrite}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
-		nextLoad: map[string]time.Time{}, captchaSites: map[string]bool{},
-	}, nil
+		used: map[string]time.Time{}, stopIdle: stop, nextLoad: map[string]time.Time{}, captchaSites: map[string]bool{},
+	}
+
+	go session.closeIdleTabs(ctx)
+
+	return session, nil
 }
 
 // Config is the tool configuration for functions on global: browserfriend's intro and example, the
@@ -195,6 +202,8 @@ func objectSchema(required []string, properties mcptool.Object) mcptool.Object {
 // closes the tabs the session opened, and the browser when the session started it and nothing is left
 // open for the person. A browser the person opened keeps running, signed in.
 func (s *Session) Close() {
+	s.stopIdle()
+
 	s.mutex.Lock()
 	connection, imported := s.connection, s.imported
 	s.mutex.Unlock()
@@ -334,7 +343,7 @@ func (s *Session) tab(ctx context.Context, id string) (*cdp.Tab, string, error) 
 	}
 
 	s.mutex.Lock()
-	s.currentTab = id
+	s.currentTab, s.used[id] = id, time.Now()
 	s.mutex.Unlock()
 
 	return tab, id, nil

@@ -83,6 +83,8 @@ func TestCheck(t *testing.T) {
 		`{"timing": {"pace": -0.1}}`:                         "timing.pace must be 0 or more",
 		`{"guard": "maybe"}`:                                 `guard is "cut", "stop" or "off"`,
 		`{"passwords": "sometimes"}`:                         `passwords is "allow" or "refuse"`,
+		`{"tabs": {"max": 0}}`:                               "tabs.max must be 1 or more",
+		`{"tabs": {"idle_minutes": -1}}`:                     "tabs.idle_minutes 0 (never) or more",
 		`{"browser": {"port": 0}}`:                           "browser.port must be 1 to 65535",
 		`{"browser": {"port": 65536}}`:                       "browser.port must be 1 to 65535",
 		`{"program": {"time_ms": 0}}`:                        "program limits must be above 0",

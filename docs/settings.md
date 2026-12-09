@@ -36,6 +36,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
   "passwords": "allow",                 // allow or refuse typing into password fields
+  "tabs": { "max": 5, "idle_minutes": 10 }, // the session's own tabs at once, and when an unused one closes
   "program": { "time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4 },
   "features": { "session": false, "network": false, "console": false } // off unless you turn them on
 }
@@ -86,6 +87,17 @@ More in [Security](../SECURITY.md#prompt-injection).
 `passwords` is set only in `settings.json`. The agent can't change it through `settings`, so a page that talks the agent round can't turn a refusal off. A program that embeds browserfriend can set it for its users.
 
 `refuse` covers `type`. Code your agent runs with `query` can still set a field's value directly, so treat `refuse` as a guard against mistakes and tricked agents, not as a lock.
+
+## Tabs
+
+Each `open` without a tab opens a new window, so an agent that never closes its tabs would leave windows piling up. browserfriend tidies them:
+
+| Setting | Default | What happens |
+|---|---|---|
+| `tabs.max` | `5` | The most tabs the session keeps open of its own. An `open` beyond that closes the one used longest ago. |
+| `tabs.idle_minutes` | `10` | A session tab unused this long is closed; `0` never closes one. When the session has none of its own left, the browser browserfriend started closes too, unless something is open for you. The next `open` starts it again. |
+
+Each closing is noted in the agent's next result, such as "closed t2: unused for 10 minutes". A tab counts as used when a function works on it. A tab handed to you, with `park` or by the program that embeds browserfriend, never counts and is never closed.
 
 ## Program limits
 
