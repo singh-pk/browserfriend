@@ -109,6 +109,8 @@ Programs run in a sandbox with no access to your files or the network, only to t
 
 `open`, `click`, `type`, `select`, `press`, `scroll`, `back`, `wait` and `upload` return where the tab is then: `{ tab, url, title }`. `tabs()` returns a list of those. A window that an action opens, such as a sign-in pop-up or a link to a new window, becomes the session's next tab. The result notes it ("t1 opened a window: t2"), and the session closes it with its other tabs.
 
+After an action, the function waits for the page to stop changing for half a second, and at most 3 seconds. A page that never stops changing, such as one with an animation, a live counter or a ticker, returns at 3 seconds with a note that it was still changing.
+
 `bf.help(name)` describes a function in full. `bf.batch([[name, args], ...])` runs several functions at once, `program.parallel` at a time, and returns `{ ok: result }` or `{ error: message }` for each, in order.
 
 ## Example programs

@@ -63,27 +63,39 @@ func (t *Tab) WaitFor(ctx context.Context, condition string) (bool, error) {
 	return false, nil
 }
 
-// quietJS resolves once the DOM has gone ms without a change.
+// quietJS resolves true once the DOM has gone ms without a change, or false when it is still changing
+// after a cap (an animation, a live counter or a ticker may never stop).
 const quietJS = `new Promise(res => {
-  let t = setTimeout(() => { mo.disconnect(); res(true); }, %d);
-  const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { mo.disconnect(); res(true); }, %d); });
+  const finish = quiet => { clearTimeout(t); clearTimeout(cap); mo.disconnect(); res(quiet); };
+  let t = setTimeout(() => finish(true), %d);
+  const cap = setTimeout(() => finish(false), %d);
+  const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => finish(true), %d); });
   mo.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
 })`
 
+// SettleCap is how long Settle waits for a page to go quiet before it goes on anyway.
+const SettleCap = 3 * time.Second
+
 // Settle waits after an action for the page to react: when it navigates, until the new page can be read;
-// then until its DOM has gone quiet for quiet. ctx bounds the whole wait.
-func (t *Tab) Settle(ctx context.Context, quiet time.Duration) {
+// then until its DOM has gone quiet for quiet, or SettleCap has passed. ctx bounds the whole wait. It
+// returns true when the page was still changing at the cap.
+func (t *Tab) Settle(ctx context.Context, quiet time.Duration) bool {
 	milliseconds := int(quiet / time.Millisecond)
+
 	for try := 0; try < 3 && ctx.Err() == nil; try++ {
-		err := t.Eval(ctx, fmt.Sprintf(quietJS, milliseconds, milliseconds), nil)
+		var quieted json.RawMessage
+
+		err := t.Eval(ctx, fmt.Sprintf(quietJS, milliseconds, int(SettleCap/time.Millisecond), milliseconds), &quieted)
 		if err == nil || !navigated(err) {
-			return
+			return err == nil && string(quieted) == "false"
 		}
 
 		if !t.awaitLoad(ctx) {
-			return
+			return false
 		}
 	}
+
+	return false
 }
 
 // scrollJS resolves when a scroll in progress ends (scrollend), or at once when nothing scrolls within

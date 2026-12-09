@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // open takes only http(s) addresses, adding https:// when there is no scheme; it refuses others before
@@ -130,4 +131,30 @@ func TestFrameFormInChrome(t *testing.T) {
 	session.function("select", map[string]any{"ref": refOf(t, snap, "combobox: Size"), "option": "Large"}, false)
 	has(t, "send", session.function("click", map[string]any{"ref": refOf(t, snap, "button: Send")}, false), `"title":"Ann/Large"`)
 	has(t, "far down", session.function("click", map[string]any{"ref": refOf(t, snap, "button: Far down")}, false), `"title":"Ann/Large/far"`)
+}
+
+// A page that never stops changing (an animation, a live counter) still lets open and click return, at
+// the settle cap, with a note that the page was still changing.
+func TestChangingPageInChrome(t *testing.T) {
+	t.Parallel()
+
+	session, _ := start(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<!doctype html><title>Ticker</title><p id=count>0</p><button onclick="document.title = 'Clicked'">Go</button>
+<script>setInterval(() => count.textContent = +count.textContent + 1, 20)</script>`)
+	}))
+	defer site.Close()
+
+	began := time.Now()
+	opened := session.function("open", map[string]any{"url": site.URL}, false)
+	snap := session.code(`return bf.snapshot()`, false)
+	clicked := session.function("click", map[string]any{"ref": refOf(t, snap, "button: Go")}, false)
+
+	has(t, "open", opened, "still changing")
+	has(t, "click", clicked, "still changing", `"title":"Clicked"`)
+
+	if took := time.Since(began); took > 15*time.Second {
+		t.Errorf("open and click took %s", took)
+	}
 }

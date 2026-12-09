@@ -153,7 +153,8 @@ func TestWaitForErrorAfterContextEnds(t *testing.T) {
 }
 
 // Settle waits for a quiet DOM once; a page that keeps navigating gets three tries, one that navigates
-// and never loads ends with ctx, and other errors end it at once.
+// and never loads ends with ctx, and other errors end it at once. Only a page still changing at the cap
+// reports so.
 func TestSettle(t *testing.T) {
 	t.Parallel()
 
@@ -163,11 +164,13 @@ func TestSettle(t *testing.T) {
 		loads       bool
 		evaluations int64
 		bounds      time.Duration
+		changing    bool
 	}{
-		{"quiet page", "", false, 1, 5 * time.Second},
-		{"keeps navigating", "Inspected target navigated or closed", true, 6, 5 * time.Second}, // Eval tries twice
-		{"navigates, never loads", "Inspected target navigated or closed", false, 2, 100 * time.Millisecond},
-		{"other error", "Internal error", true, 1, 5 * time.Second},
+		{"quiet page", "", false, 1, 5 * time.Second, false},
+		{"still changing", "", false, 1, 5 * time.Second, true},
+		{"keeps navigating", "Inspected target navigated or closed", true, 6, 5 * time.Second, false}, // Eval tries twice
+		{"navigates, never loads", "Inspected target navigated or closed", false, 2, 100 * time.Millisecond, false},
+		{"other error", "Internal error", true, 1, 5 * time.Second, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -176,8 +179,12 @@ func TestSettle(t *testing.T) {
 					t.Errorf("quiet script %s", expression)
 				}
 
+				if !strings.Contains(expression, "3000") {
+					t.Errorf("no cap in %s", expression)
+				}
+
 				if test.err == "" {
-					return reply{}
+					return reply{result: map[string]any{"result": map[string]any{"type": "boolean", "value": !test.changing}}}
 				}
 
 				response := reply{err: test.err}
@@ -193,7 +200,9 @@ func TestSettle(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), test.bounds)
 			defer cancel()
 
-			tab.Settle(ctx, 50*time.Millisecond)
+			if changing := tab.Settle(ctx, 50*time.Millisecond); changing != test.changing {
+				t.Errorf("changing %v, want %v", changing, test.changing)
+			}
 
 			if count.Load() != test.evaluations {
 				t.Errorf("%d evaluations, want %d", count.Load(), test.evaluations)
