@@ -75,3 +75,25 @@ func TestActInChrome(t *testing.T) {
 	has(t, "no tab", session.code(`return bf.snapshot()`, true), "no tab is open")
 	has(t, "close again", session.function("close", map[string]any{"tab": "t1"}, true), "there is no tab t1")
 }
+
+// A window a click opens (a pop-up, or a link to a new window) is the session's next tab: the click's
+// result names it, the session reads it, and finish closes it. Run with BF_CDP_TEST=1.
+func TestOpenedWindowsInChrome(t *testing.T) {
+	t.Parallel()
+
+	session, site := start(t, "session")
+	session.function("open", map[string]any{"url": site + "/opens"}, false)
+	snap := session.code(`return bf.snapshot()`, false)
+
+	has(t, "pop-up", session.function("click", map[string]any{"ref": refOf(t, snap, "button: Pop up")}, false), "t1 opened a window: t2")
+	has(t, "link", session.function("click", map[string]any{"ref": refOf(t, snap, "New window"), "tab": "t1"}, false), "t1 opened a window: t3")
+	has(t, "read", session.code(`return bf.snapshot({tab: "t2"})`, false), "Second page")
+	has(t, "tabs", session.code(`return bf.tabs()`, false), "t2,", "t3,")
+
+	popUp, _ := session.server.TargetID("t2")
+	session.function("finish", map[string]any{}, false)
+
+	if openTargets(t, session.server.browserConfig().Port)[popUp] {
+		t.Error("finish left the pop-up open")
+	}
+}

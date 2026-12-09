@@ -137,11 +137,20 @@ func (s *Session) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	s.tabCount++
-	id := "t" + strconv.Itoa(s.tabCount)
-	s.targetIDs[id], s.attached[id], s.currentTab = string(tab.TargetID), tab, id
+	id := s.name(string(tab.TargetID))
+	s.attached[id], s.currentTab = tab, id
 
 	return tab, id, nil
+}
+
+// name gives the browser's tab targetID the session's next short id (t1, t2, ...) and returns it
+// (s.mutex held).
+func (s *Session) name(targetID string) string {
+	s.tabCount++
+	id := "t" + strconv.Itoa(s.tabCount)
+	s.targetIDs[id] = targetID
+
+	return id
 }
 
 // on clicks ref like a person (scrolled into view, clear of overlays) and returns the tab.

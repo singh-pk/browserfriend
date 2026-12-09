@@ -96,7 +96,7 @@ type session struct {
 }
 
 // start starts a session, with the features named turned on, and a site: / is the shop, /next a
-// second page, /fetches a page that fetches /api (JSON) and shows /missing.png (not found), /logs a
+// second page, /opens a page with a pop-up button and a link to a new window, /fetches a page that fetches /api (JSON) and shows /missing.png (not found), /logs a
 // page that logs to its console and throws, /told a page whose title speaks to AI agents.
 func start(t *testing.T, features ...string) (*session, string) {
 	t.Helper()
@@ -106,6 +106,9 @@ func start(t *testing.T, features ...string) (*session, string) {
 		switch r.URL.Path {
 		case "/next":
 			fmt.Fprint(w, `<!doctype html><title>Next</title><p>Second page</p>`)
+			return
+		case "/opens":
+			fmt.Fprint(w, `<!doctype html><title>Opens</title><button onclick="window.open('/next', '_blank', 'popup,width=500,height=400')">Pop up</button> <a href="/next" target="_blank" rel="noopener">New window</a>`)
 			return
 		case "/fetches":
 			fmt.Fprint(w, `<!doctype html><img src="/missing.png"><script>fetch("/api").then(r => r.json()).then(() => document.body.append("fetched"))</script>`)

@@ -59,6 +59,41 @@ func TestHandoffInChrome(t *testing.T) {
 		}
 	})
 
+	t.Run("adopted", func(t *testing.T) {
+		t.Parallel()
+
+		first, site := start(t)
+		first.function("open", map[string]any{"url": site + "/next"}, false)
+		handed, _ := first.server.TargetID("t1")
+
+		if err := first.server.Release("t1"); err != nil {
+			t.Fatal(err)
+		}
+
+		first.server.Close() // as a program restarts, leaving the tab it handed over
+
+		later := newServer(t, first.server.options.Home)
+		client := connect(t, later)
+		second := &session{t, client, later}
+		t.Cleanup(later.Close)
+
+		if _, err := later.Adopt(t.Context(), "no-such-tab"); err == nil {
+			t.Error("adopted a tab that is not open")
+		}
+
+		id, err := later.Adopt(t.Context(), handed)
+		if again, _ := later.Adopt(t.Context(), handed); err != nil || id != "t1" || again != id {
+			t.Fatalf("adopt: %q %v, again %q", id, err, again)
+		}
+
+		has(t, "read", second.code(`return bf.snapshot({tab: "t1"})`, false), "Second page")
+		later.Close()
+
+		if !openTargets(t, later.browserConfig().Port)[handed] {
+			t.Error("Close closed the adopted tab, which is the person's")
+		}
+	})
+
 	t.Run("nothing left", func(t *testing.T) {
 		t.Parallel()
 
