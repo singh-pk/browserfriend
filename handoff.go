@@ -3,6 +3,7 @@ package browserfriend
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/chromedp/cdproto/target"
 
@@ -57,6 +58,47 @@ func (s *Session) Release(tab string) error {
 	s.connection.Release(target.ID(targetID)) // the tab list is the session's, kept across connections
 
 	return nil
+}
+
+// Adopt gives a tab already open in the browser a short id in the session, so the session can read and
+// act on it, such as a tab an earlier session handed to the person. The tab stays the person's: finish
+// and Close leave it open. A tab the session already has keeps its id.
+func (s *Session) Adopt(ctx context.Context, targetID string) (string, error) {
+	s.mutex.Lock()
+	for id, known := range s.targetIDs {
+		if known == targetID {
+			s.mutex.Unlock()
+			return id, nil
+		}
+	}
+	s.mutex.Unlock()
+
+	connection, err := s.browser(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	open, err := pages(ctx, connection)
+	if err != nil {
+		return "", err
+	}
+
+	if !slices.ContainsFunc(open, func(page pageInfo) bool { return string(page.TargetID) == targetID }) {
+		return "", errors.New("no tab " + targetID + " is open in the browser")
+	}
+
+	tab, err := connection.Attach(ctx, target.ID(targetID))
+	if err != nil {
+		return "", err
+	}
+
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	id := s.name(targetID)
+	s.attached[id] = tab
+
+	return id, nil
 }
 
 func (s *Session) park(ctx context.Context, arguments args) (any, error) {

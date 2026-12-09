@@ -431,10 +431,86 @@ func (s *Session) status(ctx context.Context, tab *cdp.Tab, id string) (status, 
 	return status{id, hrefAndTitle[0], title.(string)}, nil
 }
 
-// settle waits for the page to react to an action and returns where the tab is.
+// settle waits for the page to react to an action and returns where the tab is, noting any window the
+// action opened.
 func (s *Session) settle(ctx context.Context, tab *cdp.Tab, id string) (any, error) {
 	tab.Settle(ctx, 500*time.Millisecond)
+
+	if err := s.adoptOpened(ctx); err != nil {
+		return nil, err
+	}
+
 	return s.status(ctx, tab, id)
+}
+
+// pageInfo is a page open in the browser, and the page that opened it, if any.
+type pageInfo struct {
+	TargetID target.ID `json:"targetId"`
+	Type     string    `json:"type"`
+	URL      string    `json:"url"`
+	OpenerID target.ID `json:"openerId"`
+}
+
+// pages lists the pages open in the browser.
+func pages(ctx context.Context, connection *cdp.Browser) ([]pageInfo, error) {
+	var targets struct {
+		TargetInfos []pageInfo `json:"targetInfos"`
+	}
+	if err := connection.Call(ctx, "Target.getTargets", nil, &targets); err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(targets.TargetInfos, func(info pageInfo) bool { return info.Type != "page" }), nil
+}
+
+// adoptOpened makes each window a session tab opened (a pop-up, a link that opens a new window) the
+// session's next tab, closed with the rest, and notes it.
+func (s *Session) adoptOpened(ctx context.Context) error {
+	s.mutex.Lock()
+	connection := s.connection
+	s.mutex.Unlock()
+
+	if connection == nil {
+		return nil
+	}
+
+	open, err := pages(ctx, connection)
+	if err != nil {
+		return nil // the action's own result says what went wrong
+	}
+
+	var opened [][2]string // the opener's id, and the note
+
+	s.mutex.Lock()
+
+	names := map[target.ID]string{}
+	for id, targetID := range s.targetIDs {
+		names[target.ID(targetID)] = id
+	}
+
+	for _, page := range open {
+		opener := names[page.OpenerID]
+		if opener == "" || names[page.TargetID] != "" {
+			continue
+		}
+
+		connection.Adopt(page.TargetID)
+		names[page.TargetID] = s.name(string(page.TargetID))
+		opened = append(opened, [2]string{opener, fmt.Sprintf("%s opened a window: %s (%s)", opener, names[page.TargetID], page.URL)})
+	}
+
+	s.mutex.Unlock()
+
+	for _, line := range opened {
+		screened, err := s.screen(line[0], line[1]) // the address is the page's choice
+		if err != nil {
+			return err
+		}
+
+		s.note("%s", screened)
+	}
+
+	return nil
 }
 
 // pace waits until a page load on address's site is due, then sets when the next one is.
