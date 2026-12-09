@@ -171,6 +171,10 @@ func (b *Browser) Adopt(id target.ID) { b.opened.add(b.address, id) }
 // open.
 func (b *Browser) Release(id target.ID) { b.opened.drop(id) }
 
+// Owns reports whether tab id is in the connection's registry: closed when the process ends, not
+// released, parked or adopted.
+func (b *Browser) Owns(id target.ID) bool { return b.opened.owns(b.address, id) }
+
 // Park releases tab id with its window brought to the front and the tab showing.
 func (b *Browser) Park(ctx context.Context, id target.ID) error {
 	b.Release(id)

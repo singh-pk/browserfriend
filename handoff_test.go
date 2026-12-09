@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,6 +93,60 @@ func TestHandoffInChrome(t *testing.T) {
 
 		if !openTargets(t, later.browserConfig().Port)[handed] {
 			t.Error("Close closed the adopted tab, which is the person's")
+		}
+	})
+
+	t.Run("adopt starts no browser", func(t *testing.T) {
+		t.Parallel()
+
+		session, _ := start(t)
+		config := session.server.browserConfig()
+
+		if browser.WebSocketURL(config) != "" {
+			t.Skip("a browser already runs for this session")
+		}
+
+		if _, err := session.server.Adopt(t.Context(), "some-tab"); err == nil || !strings.Contains(err.Error(), "not running") {
+			t.Errorf("adopt with no browser: %v", err)
+		}
+
+		if browser.WebSocketURL(config) != "" {
+			t.Error("adopt started the browser")
+		}
+	})
+
+	t.Run("windows from a released tab", func(t *testing.T) {
+		t.Parallel()
+
+		session, site := start(t)
+		session.function("open", map[string]any{"url": site + "/opens"}, false)
+		snap := session.code(`return bf.snapshot()`, false)
+
+		if err := session.server.Release("t1"); err != nil {
+			t.Fatal(err)
+		}
+
+		clicked := session.function("click", map[string]any{"ref": refOf(t, snap, "button: Pop up")}, false)
+		if strings.Contains(clicked, "opened a window") {
+			t.Errorf("a window from the person's tab joined the session:\n%s", clicked)
+		}
+
+		if tabs := session.code(`return bf.tabs()`, false); strings.Contains(tabs, "t2") {
+			t.Errorf("tabs: %s", tabs)
+		}
+
+		session.server.Close()
+
+		pages := 0
+
+		for _, page := range openTargets(t, session.server.browserConfig().Port) {
+			if page {
+				pages++
+			}
+		}
+
+		if pages != 2 {
+			t.Errorf("after Close: %d pages open, want the released tab and its window", pages)
 		}
 	})
 
