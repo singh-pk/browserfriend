@@ -95,7 +95,7 @@ func TestOpenedWindowsInChrome(t *testing.T) {
 	popUp, _ := session.server.TargetID("t2")
 	session.function("finish", map[string]any{}, false)
 
-	if openTargets(t, session.server.browserConfig().Port)[popUp] {
+	if !gone(t, session.server.browserConfig().Port, popUp) {
 		t.Error("finish left the pop-up open")
 	}
 }
