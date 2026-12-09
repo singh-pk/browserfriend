@@ -1,0 +1,12 @@
+== full false: url http://test/frames.html, title "Frames", captcha false, more false
+Before the frames
+Apply here
+Name [textbox: Name](e1) Size [combobox: Size = "Small"](e2) Your email[textbox: Your email](e3) [button: Send](e4)
+[frame from another site: http://localhost:1/apply]
+After the frames
+== full true: url http://test/frames.html, title "Frames", captcha false, more false
+Before the frames
+Apply here
+Name [textbox: Name](e1) Size [combobox: Size = "Small"](e2) Your email [textbox: Your email](e3) [button: Send](e4)
+[frame from another site: http://localhost:1/apply]
+After the frames

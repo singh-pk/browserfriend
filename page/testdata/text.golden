@@ -20,6 +20,7 @@ Two
 leading and trailing pipes
 after a comment
 pre keeps no spaces
+inside a frame
 == full true: url http://test/text.html, title "Text", captcha false, more false
 # Main title
 ## Second
@@ -42,6 +43,7 @@ Two
 leading and trailing pipes
 after a comment
 pre keeps no spaces
+inside a frame
 Heading
 ## inside a paragraph
 splits it

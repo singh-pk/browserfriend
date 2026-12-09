@@ -2,6 +2,8 @@ package browserfriend
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -96,4 +98,36 @@ func TestOpenedWindowsInChrome(t *testing.T) {
 	if openTargets(t, session.server.browserConfig().Port)[popUp] {
 		t.Error("finish left the pop-up open")
 	}
+}
+
+// Controls in a frame from the same site take clicks, typing and a pick from a dropdown, in a frame
+// further down the page with a border and padding, and in a frame that scrolls on its own. Run with
+// BF_CDP_TEST=1.
+func TestFrameFormInChrome(t *testing.T) {
+	t.Parallel()
+
+	session, _ := start(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/form":
+			fmt.Fprint(w, `<!doctype html><label>Name <input id=who></label> <label>Size <select id=size><option>Small</option><option>Large</option></select></label>
+<button onclick="parent.document.title = who.value + '/' + size.value">Send</button>`)
+		case "/long":
+			fmt.Fprint(w, `<!doctype html><p>Top of the list</p><div style="height: 1500px"></div><button onclick="parent.document.title += '/far'">Far down</button>`)
+		default:
+			fmt.Fprint(w, `<!doctype html><title>Frames</title><div style="height: 1200px"></div>
+<iframe src="/form" style="margin-left: 150px; width: 500px; height: 120px; border: 6px solid; padding: 10px"></iframe>
+<iframe src="/long" style="width: 400px; height: 200px"></iframe><div style="height: 600px"></div>`)
+		}
+	}))
+	defer site.Close()
+
+	session.function("open", map[string]any{"url": site.URL}, false)
+	snap := session.code(`return bf.snapshot({full: true})`, false)
+
+	session.function("type", map[string]any{"ref": refOf(t, snap, "textbox: Name"), "text": "Ann"}, false)
+	session.function("select", map[string]any{"ref": refOf(t, snap, "combobox: Size"), "option": "Large"}, false)
+	has(t, "send", session.function("click", map[string]any{"ref": refOf(t, snap, "button: Send")}, false), `"title":"Ann/Large"`)
+	has(t, "far down", session.function("click", map[string]any{"ref": refOf(t, snap, "button: Far down")}, false), `"title":"Ann/Large/far"`)
 }

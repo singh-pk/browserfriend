@@ -86,7 +86,7 @@ func (f *fakeTab) Click(ctx context.Context, x, y float64) error {
 }
 
 func (f *fakeTab) MoveTo(ctx context.Context, x, y float64) error {
-	return f.input("move", "")
+	return f.input("move", fmt.Sprintf(":%g,%g", x, y))
 }
 
 func (f *fakeTab) Drag(ctx context.Context, fromX, fromY, toX, toY float64) error {
@@ -107,7 +107,7 @@ func (f *fakeTab) inputs() []string {
 	var out []string
 
 	for _, entry := range f.log {
-		if !strings.HasPrefix(entry, "eval:") && entry != "move" && entry != "scrollend" {
+		if !strings.HasPrefix(entry, "eval:") && !strings.HasPrefix(entry, "move:") && entry != "scrollend" {
 			out = append(out, entry)
 		}
 	}
@@ -117,7 +117,7 @@ func (f *fakeTab) inputs() []string {
 
 func (f *fakeTab) did(entry string) bool {
 	for _, logged := range f.log {
-		if logged == entry {
+		if logged == entry || strings.HasPrefix(logged, entry+":") {
 			return true
 		}
 	}
@@ -224,6 +224,34 @@ func TestClickRef(t *testing.T) {
 		fake.handlers["refRect"] = box(5000)
 		if err := ClickRef(ctx, fake, "e1"); err == nil || err.Error() != "could not scroll it into view" {
 			t.Errorf("err = %v", err)
+		}
+	})
+	t.Run("holds the mouse over the frame the element is in", func(t *testing.T) {
+		fake := newFake()
+		turns := 0
+
+		fake.handlers["refRect"] = func([]any) any {
+			turns++
+			if turns > 2 {
+				return []float64{100, 300, 80, 30, 1200, 800, 250, 400}
+			}
+
+			return []float64{100, 2000, 80, 30, 1200, 800, 250, 400}
+		}
+		if err := ClickRef(ctx, fake, "e1"); err != nil {
+			t.Fatal(err)
+		}
+
+		var moves []string
+
+		for _, entry := range fake.log {
+			if strings.HasPrefix(entry, "move:") {
+				moves = append(moves, entry)
+			}
+		}
+
+		if len(moves) != 2 || moves[0] != "move:250,400" || moves[1] != "move:250,400" {
+			t.Errorf("moves %v, want one over the frame before each wheel turn", moves)
 		}
 	})
 	t.Run("wide boxes are hit near the left", func(t *testing.T) {

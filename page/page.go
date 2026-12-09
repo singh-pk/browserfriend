@@ -21,15 +21,24 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
     if (id === undefined) { id = refs.all.push(new WeakRef(element)); refs.ids.set(element, id); } return 'e' + id; },
   element(ref) { const element = window.__bfRefs?.all[+String(ref).slice(1) - 1]?.deref(); return element && element.isConnected ? element : null; },
   // target: the box of element, kept as the target hit() checks; refRect and cssRect measure with it.
-  target(element) { if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(); return [rect.left, rect.top, rect.width, rect.height, innerWidth, innerHeight]; },
+  // It ends with a point over the frame element is in, when it is in one and that frame shows: the wheel
+  // scrolls only what is under the mouse.
+  target(element) { if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(), [x, y] = this.offset(element), box = [rect.left + x, rect.top + y, rect.width, rect.height, innerWidth, innerHeight],
+    frame = element.ownerDocument.defaultView.frameElement; if (!frame) return box; const outer = frame.getBoundingClientRect(), [frameX, frameY] = this.offset(frame),
+    left = Math.max(0, outer.left + frameX), top = Math.max(0, outer.top + frameY), right = Math.min(innerWidth, outer.right + frameX), bottom = Math.min(innerHeight, outer.bottom + frameY);
+    return right > left && bottom > top ? [...box, (left + right) / 2, (top + bottom) / 2] : box; },
+  // offset: how far the corner of the frame element is in sits from the page's (0, 0 outside frames),
+  // through each same-origin frame around it.
+  offset(element) { let x = 0, y = 0, frame = element.ownerDocument.defaultView.frameElement; while (frame) { const rect = frame.getBoundingClientRect(), style = frame.ownerDocument.defaultView.getComputedStyle(frame);
+    x += rect.left + frame.clientLeft + parseFloat(style.paddingLeft); y += rect.top + frame.clientTop + parseFloat(style.paddingTop); frame = frame.ownerDocument.defaultView.frameElement; } return [x, y]; },
   refRect(ref) { return this.target(this.element(ref)); },
   // cssRect: the nth visible element matching css (and match, a function of an element, when given).
   cssRect(css, nth, match) { return this.target([...document.querySelectorAll(css)].filter(element => element.checkVisibility({ visibilityProperty: true }) && (!match || match(element)))[nth]); },
   // thumb: where the handle of a range input is now (a press elsewhere on its track would jump it);
   // null for anything else.
-  thumb(ref) { const element = this.element(ref); if (!element || element.type !== 'range') return null; const rect = element.getBoundingClientRect(),
+  thumb(ref) { const element = this.element(ref); if (!element || element.type !== 'range') return null; const rect = element.getBoundingClientRect(), [x, y] = this.offset(element),
     low = element.min === '' ? 0 : +element.min, high = element.max === '' ? 100 : +element.max, share = high > low ? (+element.value - low) / (high - low) : 0;
-    return [rect.left + 8 + share * Math.max(0, rect.width - 16), rect.top + rect.height / 2]; },
+    return [x + rect.left + 8 + share * Math.max(0, rect.width - 16), y + rect.top + rect.height / 2]; },
   // hit: whether a click at (x, y) lands on the element refRect last measured, not on a cookie
   // banner, sticky footer or overlay drawn over it.
   hit(x, y) { const target = window.__bfTarget; if (!target) return true; let currentDocument = document, element = currentDocument.elementFromPoint(x, y);
@@ -84,7 +93,7 @@ func into(ctx context.Context, tab Tab, measure string) (float64, float64, error
 			return 0, 0, errMissing
 		}
 
-		x, y, width, height, viewWidth, viewHeight := box[0], box[1], box[2], box[3], box[4], box[5]
+		x, y, width, height, viewHeight := box[0], box[1], box[2], box[3], box[5]
 
 		centerY := y + height/2
 		if centerY > viewHeight*0.15 && centerY < viewHeight*0.85 || y >= 0 && y+height <= viewHeight && height > 0 {
@@ -101,6 +110,10 @@ func into(ctx context.Context, tab Tab, measure string) (float64, float64, error
 					dy = centerY - viewHeight*0.7
 				}
 
+				if err := aim(ctx, tab, box, false); err != nil {
+					return 0, 0, err
+				}
+
 				if err := tab.Wheel(ctx, max(-700, min(700, dy))); err != nil {
 					return 0, 0, err
 				}
@@ -115,10 +128,8 @@ func into(ctx context.Context, tab Tab, measure string) (float64, float64, error
 			return pointX, pointY, nil
 		}
 
-		if try == 0 {
-			if err := tab.MoveTo(ctx, viewWidth*(0.4+0.2*rand.Float64()), viewHeight*0.5); err != nil {
-				return 0, 0, err
-			}
+		if err := aim(ctx, tab, box, try == 0); err != nil {
+			return 0, 0, err
 		}
 
 		dy := max(-700, min(700, centerY-viewHeight/2))
@@ -132,6 +143,20 @@ func into(ctx context.Context, tab Tab, measure string) (float64, float64, error
 	}
 
 	return 0, 0, errors.New("could not scroll it into view")
+}
+
+// aim puts the mouse where the next wheel turn should land: over the frame the measured element is in,
+// when the box names one, or else, when first is true, near the middle of the window.
+func aim(ctx context.Context, tab Tab, box []float64, first bool) error {
+	if len(box) >= 8 {
+		return tab.MoveTo(ctx, box[6], box[7])
+	}
+
+	if first {
+		return tab.MoveTo(ctx, box[4]*(0.4+0.2*rand.Float64()), box[5]*0.5)
+	}
+
+	return nil
 }
 
 // ClickRef clicks the element a snapshot named ref (e12) like a person: it wheels the page until the
