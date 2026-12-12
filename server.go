@@ -77,14 +77,18 @@ type Session struct {
 	attached        map[string]*cdp.Tab // the tabs attached on the current connection, by short id
 	tabCount        int
 	used            map[string]time.Time // when each tab was last used, by short id
-	stopIdle        context.CancelFunc   // ends closeIdleTabs
-	currentTab      string               // the tab used when a call names none
-	nextLoad        map[string]time.Time // per site, the earliest next page load
-	captchaSites    map[string]bool      // sites that showed a captcha
-	notes           []any                // notes for the next result
-	consoleRead     int64                // where in the browser's console log console() reads from next
-	consoleNoted    int64                // where the note of uncaught errors reads from next
-	imported        []*mcp.ClientSession // the project servers whose tools Import added
+	browserPID      struct {             // the browser's process id, asked once per connection (browserProcess)
+		connection *cdp.Browser
+		pid        int
+	}
+	stopIdle     context.CancelFunc   // ends closeIdleTabs
+	currentTab   string               // the tab used when a call names none
+	nextLoad     map[string]time.Time // per site, the earliest next page load
+	captchaSites map[string]bool      // sites that showed a captcha
+	notes        []any                // notes for the next result
+	consoleRead  int64                // where in the browser's console log console() reads from next
+	consoleNoted int64                // where the note of uncaught errors reads from next
+	imported     []*mcp.ClientSession // the project servers whose tools Import added
 }
 
 // New reads the settings in options.Home and returns the server.

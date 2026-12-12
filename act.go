@@ -115,6 +115,8 @@ func (s *Session) open(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	defer s.keepFocus(ctx)()
+
 	before := s.openPages(ctx)
 
 	if err := s.pace(ctx, address); err != nil {
@@ -184,6 +186,8 @@ func (s *Session) click(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	defer s.keepFocus(ctx)()
+
 	before := s.openPages(ctx)
 
 	if err := page.ClickRef(ctx, tab, arguments.Ref); err != nil {
@@ -199,6 +203,8 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	defer s.keepFocus(ctx)()
 
 	before := s.openPages(ctx)
 
@@ -267,6 +273,8 @@ func (s *Session) selectOption(ctx context.Context, arguments args) (any, error)
 		return nil, err
 	}
 
+	defer s.keepFocus(ctx)()
+
 	before := s.openPages(ctx)
 
 	var pick struct {
@@ -318,6 +326,8 @@ func (s *Session) press(ctx context.Context, arguments args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	defer s.keepFocus(ctx)()
 
 	before := s.openPages(ctx)
 
@@ -411,16 +421,7 @@ func (s *Session) close(ctx context.Context, arguments args) (any, error) {
 
 // closeTab closes the session's tab id and forgets it.
 func (s *Session) closeTab(ctx context.Context, id string) error {
-	s.mutex.Lock()
-	targetID, tab, connection := s.targetIDs[id], s.attached[id], s.connection
-	delete(s.targetIDs, id)
-	delete(s.attached, id)
-	delete(s.used, id)
-
-	if s.currentTab == id {
-		s.currentTab = ""
-	}
-	s.mutex.Unlock()
+	targetID, tab, connection := s.forget(id)
 
 	if tab != nil {
 		return tab.Close(ctx)
@@ -433,6 +434,23 @@ func (s *Session) closeTab(ctx context.Context, id string) error {
 	connection.Release(target.ID(targetID))
 
 	return connection.Call(ctx, "Target.closeTarget", map[string]any{"targetId": targetID}, nil)
+}
+
+// forget drops the session's tab id from its tabs, and returns what it knew of it.
+func (s *Session) forget(id string) (string, *cdp.Tab, *cdp.Browser) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	targetID, tab := s.targetIDs[id], s.attached[id]
+	delete(s.targetIDs, id)
+	delete(s.attached, id)
+	delete(s.used, id)
+
+	if s.currentTab == id {
+		s.currentTab = ""
+	}
+
+	return targetID, tab, s.connection
 }
 
 // ownTabs is the session's own tabs (not handed to the person), the one used longest ago first, and
@@ -472,9 +490,10 @@ func (s *Session) closeIdleTabs(ctx context.Context) {
 	}
 }
 
-// closeIdle closes the session's own tabs unused for tabs.idle_minutes at now, and notes it. When none
-// of its own is left, it ends the browser as finish does: only one the session started, with nothing
-// left open for the person.
+// closeIdle closes the session's own tabs unused for tabs.idle_minutes at now, and notes it. When that
+// is all of them, browser.Finish closes them, and the browser too as finish does: only one the session
+// started, with nothing left open for the person. Finish knows which tabs it is closing, where tabs
+// closed just before would still be listed as open, and keep the browser.
 func (s *Session) closeIdle(ctx context.Context, now time.Time) {
 	s.mutex.Lock()
 	minutes, connection := s.sessionSettings.Tabs.IdleMinutes, s.connection
@@ -486,7 +505,7 @@ func (s *Session) closeIdle(ctx context.Context, now time.Time) {
 
 	own, _ := s.ownTabs(connection)
 
-	var closed []string
+	var idle []string
 
 	for _, id := range own {
 		s.mutex.Lock()
@@ -497,23 +516,27 @@ func (s *Session) closeIdle(ctx context.Context, now time.Time) {
 			break // the rest were used later
 		}
 
-		if s.closeTab(ctx, id) == nil {
-			closed = append(closed, id)
-		}
+		idle = append(idle, id)
 	}
 
-	if len(closed) == 0 {
+	if len(idle) == 0 {
 		return
 	}
 
-	slices.Sort(closed)
-	s.note("closed %s: unused for %d minutes", strings.Join(closed, ", "), minutes)
+	if len(idle) == len(own) {
+		for _, id := range idle {
+			s.forget(id)
+		}
 
-	if _, count := s.ownTabs(connection); count == 0 {
 		if done, _ := browser.Finish(ctx, s.browserConfig(), connection); done {
 			connection.Close()
 		}
+	} else {
+		idle = slices.DeleteFunc(idle, func(id string) bool { return s.closeTab(ctx, id) != nil })
 	}
+
+	slices.Sort(idle)
+	s.note("closed %s: unused for %d minutes", strings.Join(idle, ", "), minutes)
 }
 
 // noOption is the error for an option the dropdown does not have, naming the ones it has: page text,

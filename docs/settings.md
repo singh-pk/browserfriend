@@ -36,6 +36,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
   "passwords": "allow",                 // allow or refuse typing into password fields
+  "return_focus": true,                 // on macOS, give your focus back when a page's pop-up takes it
   "tabs": { "max": 5, "idle_minutes": 10 }, // the session's own tabs at once, and when an unused one closes
   "program": { "time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4 },
   "features": { "session": false, "network": false, "console": false } // off unless you turn them on
@@ -76,6 +77,14 @@ Some web pages hide instructions meant for AI agents. The guard decides what hap
 | `off` | No scanning. |
 
 More in [Security](../SECURITY.md#prompt-injection).
+
+## Focus
+
+browserfriend opens its windows without taking your focus. A page can still take it: when a page opens a pop-up window, such as a sign-in or an application form, Chrome brings that window to the front. On macOS it does this once you've used that browser yourself, for example to sign in, and nothing in Chrome turns it off.
+
+With `return_focus` on (the default), browserfriend watches while each action runs. If its browser comes to the front, it gives the focus straight back to the app you were using, so you may see a brief flicker but keep working where you were. It leaves the focus alone when you were already using that browser, and `park`, which brings a tab forward for you on purpose, isn't affected. It uses macOS's own app switching and sends no commands to your apps, so it needs no permission.
+
+Set `"return_focus": false` to let pop-ups come to the front. This setting only has an effect on macOS.
 
 ## Passwords
 
