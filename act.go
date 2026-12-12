@@ -115,6 +115,8 @@ func (s *Session) open(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	defer s.keepFocus(ctx)()
+
 	before := s.openPages(ctx)
 
 	if err := s.pace(ctx, address); err != nil {
@@ -184,6 +186,8 @@ func (s *Session) click(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	defer s.keepFocus(ctx)()
+
 	before := s.openPages(ctx)
 
 	if err := page.ClickRef(ctx, tab, arguments.Ref); err != nil {
@@ -199,6 +203,8 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	defer s.keepFocus(ctx)()
 
 	before := s.openPages(ctx)
 
@@ -267,6 +273,8 @@ func (s *Session) selectOption(ctx context.Context, arguments args) (any, error)
 		return nil, err
 	}
 
+	defer s.keepFocus(ctx)()
+
 	before := s.openPages(ctx)
 
 	var pick struct {
@@ -318,6 +326,8 @@ func (s *Session) press(ctx context.Context, arguments args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	defer s.keepFocus(ctx)()
 
 	before := s.openPages(ctx)
 

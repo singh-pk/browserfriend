@@ -31,7 +31,9 @@ type Settings struct {
 	CaptchaGap humanize.Range `json:"captcha_gap_ms"` // instead, once the site has shown a captcha
 	Guard      string         `json:"guard"`          // text aimed at AI agents: cut it, stop, or off
 	Passwords  string         `json:"passwords"`      // type into a field that takes a password: allow or refuse
-	Tabs       struct {
+	// ReturnFocus gives the person's focus back when an action brings the browser to the front (macOS).
+	ReturnFocus bool `json:"return_focus"`
+	Tabs        struct {
 		Max         int `json:"max"`          // the session's own tabs open at once: open closes the one used longest ago
 		IdleMinutes int `json:"idle_minutes"` // a session tab unused this long is closed; 0 never
 	} `json:"tabs"`
@@ -60,6 +62,7 @@ func defaults() Settings {
 	settings.CaptchaGap = humanize.Range{30000, 90000}
 	settings.Guard = "cut"
 	settings.Passwords = "allow"
+	settings.ReturnFocus = true
 	settings.Tabs.Max, settings.Tabs.IdleMinutes = 5, 10
 	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4
 
