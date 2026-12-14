@@ -31,6 +31,7 @@ type Settings struct {
 	CaptchaGap humanize.Range `json:"captcha_gap_ms"` // instead, once the site has shown a captcha
 	Guard      string         `json:"guard"`          // text aimed at AI agents: cut it, stop, or off
 	Passwords  string         `json:"passwords"`      // type into a field that takes a password: allow or refuse
+	Captchas   string         `json:"captchas"`       // person: captchas are the person's; checkbox: the agent sees and clicks their checkboxes
 	// ReturnFocus gives the person's focus back when an action brings the browser to the front (macOS).
 	ReturnFocus bool `json:"return_focus"`
 	Tabs        struct {
@@ -62,6 +63,7 @@ func defaults() Settings {
 	settings.CaptchaGap = humanize.Range{30000, 90000}
 	settings.Guard = "cut"
 	settings.Passwords = "allow"
+	settings.Captchas = "person"
 	settings.ReturnFocus = true
 	settings.Tabs.Max, settings.Tabs.IdleMinutes = 5, 10
 	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4
@@ -115,6 +117,8 @@ func (s Settings) check() error {
 		return errors.New(`settings: guard is "cut", "stop" or "off"`)
 	case s.Passwords != "allow" && s.Passwords != "refuse":
 		return errors.New(`settings: passwords is "allow" or "refuse"`)
+	case s.Captchas != "person" && s.Captchas != "checkbox":
+		return errors.New(`settings: captchas is "person" or "checkbox"`)
 	case !slices.Contains(browser.Kinds, s.Browser.Kind):
 		return fmt.Errorf("settings: browser.kind is one of %s", strings.Join(browser.Kinds, ", "))
 	case s.Browser.Port < 1 || s.Browser.Port > 65535:
@@ -173,7 +177,7 @@ func (s *Session) settingsFunctions() []Function {
 			Name: "settings", Summary: "read or change the settings",
 			Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 				"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
-				"Program limits, the browser, features and passwords are set only in settings.json.",
+				"Program limits, the browser, features, passwords and captchas are set only in settings.json.",
 			Schema: mcptool.Object{"type": "object", "additionalProperties": true},
 		}, s.settings),
 	}
@@ -193,6 +197,8 @@ func (s *Session) settings(_ context.Context, change json.RawMessage) (any, erro
 		return nil, errors.New("settings: features take effect in the next session: set them in settings.json")
 	case changed.Passwords != s.sessionSettings.Passwords: // else a page that talks the agent round could turn a refusal off
 		return nil, errors.New("settings: passwords is set only in settings.json")
+	case changed.Captchas != s.sessionSettings.Captchas: // the person decides whether the agent clicks captchas
+		return nil, errors.New("settings: captchas is set only in settings.json")
 	case changed.Program != s.sessionSettings.Program || changed.Browser != s.sessionSettings.Browser:
 		return nil, errors.New("settings: program limits and the browser take effect the next time browserfriend starts: set them in settings.json")
 	}

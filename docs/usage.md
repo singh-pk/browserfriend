@@ -40,7 +40,7 @@ Use `browserfriend start` instead if you installed with Go. Options such as `--h
 
 ## When it needs you
 
-browserfriend doesn't solve captchas. When a page shows one, your agent is told, and it can ask you to solve it in the browser window. browserfriend then waits longer between page loads on that site.
+When a page shows a captcha, your agent is told, and it can ask you to solve it in the browser window. browserfriend then waits longer between page loads on that site. If you'd rather your agent click "Verify you are human" checkboxes itself, set [`captchas`](settings.md#captchas) to `checkbox`. Picture puzzles are always left to you.
 
 With the [`session` feature](settings.md#features) turned on, your agent can also bring a tab to the front for you, for a captcha, a sign-in or anything else it needs a person for. That tab stays open after the session ends, so you can finish in your own time.
 
@@ -81,7 +81,7 @@ Sign in to Example
 
 Then it acts on a reference, such as `bf.click({ ref: "e4" })`. A snapshot covers what's on screen unless the agent asks for the whole page, and hidden text never appears in it.
 
-A frame from the same site is read in place, and its controls take references like any other. A frame from another site shows as one line with its address, `[frame from another site: …]`, which the agent can `open` in a tab to read and act on.
+Frames and shadow DOM are read in place, including frames from other sites (an embedded form or a payment field) and closed shadow roots. A control in a frame from another site has a reference that starts with its frame's, such as `e4.e2`, and the agent uses it like any other. An ad's frame, a frame that shows nothing and a frame nested too deeply show as one line with their address instead, `[frame from another site: …]`, which the agent can `open` in a tab.
 
 Programs run in a sandbox with no access to your files or the network, only to the browser (`upload` reads the files it's given), and each has limits on time, calls and the size of its result ([settings](settings.md#program-limits)).
 
@@ -96,7 +96,8 @@ Programs run in a sandbox with no access to your files or the network, only to t
 | `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after |
 | `select({ ref, option, tab? })` | Pick a dropdown option by its text, or the start of it |
 | `press({ key, tab? })` | Press Enter, Tab, Backspace, Escape, Space, an arrow key, Home or End |
-| `scroll({ dy?, tab? })` | Scroll with the mouse wheel, 600 px by default; negative scrolls up |
+| `find({ text?, regex?, around?, scroll?, max?, links?, tab? })` | The lines of the page that hold `text` (in any case) or match `regex`, with their references: far smaller than a snapshot. With `scroll`, it scrolls down a screen at a time, as you'd read, until a line matches or the page ends, so one call works through an endless feed. `around` adds lines before and after each match, `max` caps the screens (30) |
+| `scroll({ dy?, tab? })` | Scroll with the mouse wheel where the mouse is, 600 px by default; negative scrolls up. Returns how far it `moved`, whether the page `grew` (loaded more) and whether it reached the `end`, waiting a moment at the bottom for more to load |
 | `upload({ ref, files, tab? })` | Attach files from your computer to a file field, given by absolute paths |
 | `back({ tab? })` | Go back one page |
 | `wait({ text?, ms?, tab? })` | Wait for text to appear (up to 30 s), or for a time (up to 30000 ms) |
@@ -107,7 +108,7 @@ Programs run in a sandbox with no access to your files or the network, only to t
 | `requests({ tab? })`, `body({ id, tab? })` | A tab's network requests, and a response's content. With the `network` feature |
 | `console()` | What pages printed to their consoles, and their errors. With the `console` feature |
 
-`open`, `click`, `type`, `select`, `press`, `scroll`, `back`, `wait` and `upload` return where the tab is then: `{ tab, url, title }`. `tabs()` returns a list of those. A window that an action opens, such as a sign-in pop-up or a link to a new window, becomes the session's next tab. The result notes it ("t1 opened a window: t2"), and the session closes it with its other tabs. This holds in a tab handed to the person with `park` too. A window the person opens there themselves stays theirs, and the session leaves it alone.
+`open`, `back`, `wait` and `upload` return where the tab is then: `{ tab, url, title }`. `click`, `type`, `select` and `press` add `changed`, the lines the action added to the page, such as a cart count that went up, an error under a field or new results, so the agent often needs no snapshot to see what happened. They leave it empty when the page moved to another address. `scroll` adds `moved`, `grew` and `end`, and `find` returns `{ tab, url, title, matches, scrolls, end }`. `tabs()` returns a list of those. A window that an action opens, such as a sign-in pop-up or a link to a new window, becomes the session's next tab. The result notes it ("t1 opened a window: t2"), and the session closes it with its other tabs. This holds in a tab handed to the person with `park` too. A window the person opens there themselves stays theirs, and the session leaves it alone.
 
 After an action, the function waits for the page to stop changing for half a second, and at most 3 seconds. A page that never stops changing, such as one with an animation, a live counter or a ticker, returns at 3 seconds with a note that it was still changing.
 
@@ -124,6 +125,24 @@ bf.type({ ref: "e1", text: "ada@example.com", clear: true });
 bf.select({ ref: "e3", option: "Germany" });
 bf.click({ ref: "e4" });
 return bf.wait({ text: "Thanks" });
+```
+
+**Find a post in an endless feed**
+
+```js
+bf.open({ url: "social.example.com/feed" });
+return bf.find({ text: "@quillon", scroll: true }).matches;
+```
+
+**Collect an endless list, scrolling like a person**
+
+```js
+const seen = new Set();
+for (let i = 0; i < 40; i++) {
+  for (const name of bf.query({ js: `return [...document.querySelectorAll('article h3')].map(h => h.innerText)` })) seen.add(name);
+  if (bf.scroll({ dy: 700 }).end) break;
+}
+return [...seen];
 ```
 
 **Read a table across several pages**

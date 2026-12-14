@@ -77,14 +77,23 @@ func (s *Session) snapshot(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
-	snapshot, err := page.TakeSnapshot(ctx, tab, arguments.Full)
+	s.mutex.Lock()
+	checkboxes := s.sessionSettings.Captchas == "checkbox"
+	s.mutex.Unlock()
+
+	snapshot, err := page.Read(ctx, tab, page.Options{Full: arguments.Full, Checkboxes: checkboxes})
 	if err != nil {
 		return nil, err
 	}
 
 	if snapshot.Captcha {
 		s.sawCaptcha(snapshot.URL)
-		s.note("%s: the page shows a captcha; the person may need to solve it in the browser window", id)
+
+		if checkboxes {
+			s.note("%s: the page shows a captcha: click its checkbox when the snapshot shows one, and wait a few seconds; a puzzle is for the person to solve in the browser window", id)
+		} else {
+			s.note("%s: the page shows a captcha; the person may need to solve it in the browser window", id)
+		}
 	}
 
 	text := fmt.Sprintf("%s %s %q\n%s", id, snapshot.URL, snapshot.Title, snapshot.Text(arguments.Links))

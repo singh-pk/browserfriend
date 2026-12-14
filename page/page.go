@@ -20,17 +20,39 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
   ref(element) { const refs = window.__bfRefs || (window.__bfRefs = { all: [], ids: new WeakMap() }); let id = refs.ids.get(element);
     if (id === undefined) { id = refs.all.push(new WeakRef(element)); refs.ids.set(element, id); } return 'e' + id; },
   element(ref) { const element = window.__bfRefs?.all[+String(ref).slice(1) - 1]?.deref(); return element && element.isConnected ? element : null; },
+  // root: the shadow root of element, open or closed (a closed one once RevealClosed handed it over).
+  root(element) { return element.shadowRoot || window.__bfClosed?.get(element) || null; },
+  // place: where the document sits on the page, as Go's Frame sets window.__bfFrame before each script
+  // in a frame from another origin ({x, y} of its corner, the clip of the page it shows, the window's
+  // size); the page itself sits at (0, 0) and shows the window.
+  place() { return window.__bfFrame || { x: 0, y: 0, clip: { left: 0, top: 0, right: innerWidth, bottom: innerHeight }, view: [innerWidth, innerHeight] }; },
   // target: the box of element, kept as the target hit() checks; refRect and cssRect measure with it.
   // It ends with a point over the frame element is in, when it is in one and that frame shows: the wheel
   // scrolls only what is under the mouse.
-  target(element) { if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(), [x, y] = this.offset(element), box = [rect.left + x, rect.top + y, rect.width, rect.height, innerWidth, innerHeight],
-    frame = element.ownerDocument.defaultView.frameElement; if (!frame) return box; const outer = frame.getBoundingClientRect(), [frameX, frameY] = this.offset(frame),
-    left = Math.max(0, outer.left + frameX), top = Math.max(0, outer.top + frameY), right = Math.min(innerWidth, outer.right + frameX), bottom = Math.min(innerHeight, outer.bottom + frameY);
-    return right > left && bottom > top ? [...box, (left + right) / 2, (top + bottom) / 2] : box; },
-  // offset: how far the corner of the frame element is in sits from the page's (0, 0 outside frames),
-  // through each same-origin frame around it.
+  target(element) { if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(), [x, y] = this.offset(element), place = this.place(),
+    box = [rect.left + x, rect.top + y, rect.width, rect.height, ...place.view], frame = element.ownerDocument.defaultView.frameElement; let clip = place.clip;
+    if (frame) { const outer = frame.getBoundingClientRect(), [frameX, frameY] = this.offset(frame);
+      clip = { left: Math.max(clip.left, outer.left + frameX), top: Math.max(clip.top, outer.top + frameY), right: Math.min(clip.right, outer.right + frameX), bottom: Math.min(clip.bottom, outer.bottom + frameY) }; }
+    else if (!window.__bfFrame) return box;
+    return clip.right > clip.left && clip.bottom > clip.top ? [...box, (clip.left + clip.right) / 2, (clip.top + clip.bottom) / 2] : box; },
+  // offset: how far the corner of the document element is in sits from the page's, through each
+  // same-origin frame around it and from where the document itself sits.
   offset(element) { let x = 0, y = 0, frame = element.ownerDocument.defaultView.frameElement; while (frame) { const rect = frame.getBoundingClientRect(), style = frame.ownerDocument.defaultView.getComputedStyle(frame);
-    x += rect.left + frame.clientLeft + parseFloat(style.paddingLeft); y += rect.top + frame.clientTop + parseFloat(style.paddingTop); frame = frame.ownerDocument.defaultView.frameElement; } return [x, y]; },
+    x += rect.left + frame.clientLeft + parseFloat(style.paddingLeft); y += rect.top + frame.clientTop + parseFloat(style.paddingTop); frame = frame.ownerDocument.defaultView.frameElement; }
+    const place = this.place(); return [x + place.x, y + place.y]; },
+  // frameBox: where the document of the frame element of ref sits, for Go's Frame: the corner of its
+  // content, the part of the page it shows, the window's size. Null when it is gone.
+  frameBox(ref) { const element = this.element(ref); if (!element) return null; const rect = element.getBoundingClientRect(), style = getComputedStyle(element), [x, y] = this.offset(element), place = this.place(),
+    left = x + rect.left + element.clientLeft + parseFloat(style.paddingLeft), top = y + rect.top + element.clientTop + parseFloat(style.paddingTop);
+    return { x: left, y: top, view: place.view, clip: { left: Math.max(place.clip.left, left), top: Math.max(place.clip.top, top), right: Math.min(place.clip.right, x + rect.left + element.clientLeft + element.clientWidth), bottom: Math.min(place.clip.bottom, y + rect.top + element.clientTop + element.clientHeight) } }; },
+  // closedHosts: elements that may hold a closed shadow root, each offered once: what shows on the page
+  // while nothing of its own inside draws (a root draws instead of its children), and custom elements.
+  closedHosts(limit) { const found = [], checked = window.__bfChecked || (window.__bfChecked = new WeakSet()), plain = /^(IMG|INPUT|IFRAME|FRAME|VIDEO|AUDIO|CANVAS|BR|HR|SCRIPT|STYLE|LINK|META|SOURCE|TEXTAREA|SELECT|OPTION|OBJECT|EMBED|PICTURE|svg)$/;
+    const draws = node => node.nodeType === Node.ELEMENT_NODE ? node.getClientRects().length > 0 : node.nodeType === Node.TEXT_NODE && !!node.data.trim() && (() => { const range = document.createRange(); range.selectNodeContents(node); return range.getClientRects().length > 0; })();
+    const visit = root => { for (const element of root.querySelectorAll('*')) { if (found.length >= limit) return; const open = this.root(element); if (open) { visit(open); continue; }
+      if (checked.has(element) || plain.test(element.tagName) || !element.localName.includes('-') && [...element.childNodes].some(draws)) continue;
+      const box = element.getBoundingClientRect(); if (box.width * box.height < 100 || !element.checkVisibility()) continue; checked.add(element); found.push(element); } };
+    visit(document); return found; },
   refRect(ref) { return this.target(this.element(ref)); },
   // cssRect: the nth visible element matching css (and match, a function of an element, when given).
   cssRect(css, nth, match) { return this.target([...document.querySelectorAll(css)].filter(element => element.checkVisibility({ visibilityProperty: true }) && (!match || match(element)))[nth]); },
@@ -41,15 +63,25 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
     return [x + rect.left + 8 + share * Math.max(0, rect.width - 16), y + rect.top + rect.height / 2]; },
   // hit: whether a click at (x, y) lands on the element refRect last measured, not on a cookie
   // banner, sticky footer or overlay drawn over it.
-  hit(x, y) { const target = window.__bfTarget; if (!target) return true; let currentDocument = document, element = currentDocument.elementFromPoint(x, y);
+  hit(x, y) { const target = window.__bfTarget; if (!target) return true; const place = this.place(); x -= place.x; y -= place.y;
+    let currentDocument = document, element = this.deepest(currentDocument, x, y);
     // An element in a same-origin frame: follow the point into the frame, in the frame's own coordinates.
     while (element && element.tagName === 'IFRAME' && target.ownerDocument !== currentDocument) { let frameDocument = null; try { frameDocument = element.contentDocument; } catch (_) {} if (!frameDocument) break;
       const rect = element.getBoundingClientRect(), style = currentDocument.defaultView.getComputedStyle(element);
-      x -= rect.left + element.clientLeft + parseFloat(style.paddingLeft); y -= rect.top + element.clientTop + parseFloat(style.paddingTop); currentDocument = frameDocument; element = currentDocument.elementFromPoint(x, y); }
+      x -= rect.left + element.clientLeft + parseFloat(style.paddingLeft); y -= rect.top + element.clientTop + parseFloat(style.paddingTop); currentDocument = frameDocument; element = this.deepest(currentDocument, x, y); }
     if (!element) return true;
     if (element === target || target.contains(element)) return true;
     if (element.contains(target)) { const outer = element.getBoundingClientRect(), inner = target.getBoundingClientRect(); return outer.width * outer.height <= Math.max(4 * inner.width * inner.height, 60000); }
     const label = element.closest('label'); return !!label && (label.control === target || label.contains(target)); },
+  // scroller: what the wheel at (x, y) scrolls: the nearest box under it that scrolls down, else the page.
+  scroller(x, y) { const page = document.scrollingElement || document.documentElement; for (let element = this.deepest(document, x, y); element && element !== document.body && element !== page; element = element.parentElement || element.getRootNode().host) {
+    if (/(auto|scroll|overlay)/.test(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1) return element; } return page; },
+  // scrollState: [top, height, view] of the scroller, and the page's top when it is a box of its own.
+  // Given (x, y) it finds the scroller; without, it measures the one found last.
+  scrollState(x, y) { const page = document.scrollingElement || document.documentElement; if (x !== undefined || !window.__bfScroller?.isConnected) window.__bfScroller = this.scroller(x ?? innerWidth / 2, y ?? innerHeight / 2);
+    const element = window.__bfScroller; return [element.scrollTop, element.scrollHeight, element.clientHeight, element === page ? 0 : page.scrollTop]; },
+  // deepest: the element at (x, y) in a document, followed into shadow roots, open or closed.
+  deepest(root, x, y) { let element = root.elementFromPoint(x, y); for (let depth = 0, shadow = element && this.root(element); shadow && depth < 8; depth++, shadow = this.root(element)) { const inner = shadow.elementFromPoint(x, y); if (!inner || inner === element) break; element = inner; } return element; },
 });
 `
 
@@ -162,7 +194,7 @@ func aim(ctx context.Context, tab Tab, box []float64, first bool) error {
 // ClickRef clicks the element a snapshot named ref (e12) like a person: it wheels the page until the
 // element is in view and clear of overlays, then clicks a point inside it.
 func ClickRef(ctx context.Context, tab Tab, ref string) error {
-	x, y, err := intoRef(ctx, tab, ref)
+	x, y, _, err := intoRef(ctx, tab, ref)
 	if err != nil {
 		return err
 	}
@@ -170,14 +202,19 @@ func ClickRef(ctx context.Context, tab Tab, ref string) error {
 	return tab.Click(ctx, x, y)
 }
 
-// intoRef is into for the element of ref.
-func intoRef(ctx context.Context, tab Tab, ref string) (float64, float64, error) {
-	x, y, err := into(ctx, tab, js("refRect", ref))
-	if errors.Is(err, errMissing) {
-		return 0, 0, gone(ref)
+// intoRef is into for the element of ref, in the frame Resolve finds, which it returns too.
+func intoRef(ctx context.Context, tab Tab, ref string) (float64, float64, Tab, error) {
+	target, local, err := Resolve(ctx, tab, ref)
+	if err != nil {
+		return 0, 0, nil, err
 	}
 
-	return x, y, err
+	x, y, err := into(ctx, target, js("refRect", local))
+	if errors.Is(err, errMissing) {
+		return 0, 0, nil, gone(ref)
+	}
+
+	return x, y, target, err
 }
 
 // gone is the error for a ref whose element is no longer on the page.
@@ -187,14 +224,14 @@ func gone(ref string) error { return errors.New(ref + " is not on the page now: 
 // dx, dy pixels away when to is empty (a slider's handle, a crop box's corner). It wheels ref into view
 // as ClickRef does; to must be in view already. A range input is pressed on its handle.
 func DragRef(ctx context.Context, tab Tab, ref, to string, dx, dy float64) error {
-	fromX, fromY, err := intoRef(ctx, tab, ref)
+	fromX, fromY, target, err := intoRef(ctx, tab, ref)
 	if err != nil {
 		return err
 	}
 
 	if to == "" {
 		var thumb []float64
-		if err := tab.Eval(ctx, js("thumb", ref), &thumb); err != nil {
+		if err := target.Eval(ctx, js("thumb", ref[strings.LastIndex(ref, ".")+1:]), &thumb); err != nil {
 			return err
 		}
 
@@ -205,8 +242,13 @@ func DragRef(ctx context.Context, tab Tab, ref, to string, dx, dy float64) error
 		return tab.Drag(ctx, fromX, fromY, fromX+dx, fromY+dy)
 	}
 
+	toTarget, toLocal, err := Resolve(ctx, tab, to)
+	if err != nil {
+		return err
+	}
+
 	var box []float64
-	if err := tab.Eval(ctx, js("refRect", to), &box); err != nil {
+	if err := toTarget.Eval(ctx, js("refRect", toLocal), &box); err != nil {
 		return err
 	}
 

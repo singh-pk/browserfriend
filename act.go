@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,13 +35,13 @@ func (s *Session) actFunctions() []Function {
 
 		function(true, mcptool.Func{
 			Name: "click", Summary: "click a control",
-			Description: "Clicks the control like a person: scrolls it into view, clear of overlays. Returns {tab, url, title}.",
+			Description: "Clicks the control like a person: scrolls it into view, clear of overlays. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read).",
 			Schema:      objectSchema([]string{"ref"}, mcptool.Object{"ref": refArg}),
 		}, s.click),
 
 		function(true, mcptool.Func{
 			Name: "type", Summary: "type into a field",
-			Description: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title}.",
+			Description: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read).",
 			Schema: objectSchema([]string{"ref", "text"}, mcptool.Object{
 				"ref": refArg, "text": stringSchema("What to type; a newline is Shift+Enter."),
 				"clear":  mcptool.Object{"type": "boolean", "description": "Empty the field first."},
@@ -50,21 +51,38 @@ func (s *Session) actFunctions() []Function {
 
 		function(true, mcptool.Func{
 			Name: "select", Summary: "pick an option in a dropdown",
-			Description: "Picks the option of a dropdown (a select) by its text, typing it as a person would on the focused dropdown. Returns {tab, url, title}.",
+			Description: "Picks the option of a dropdown (a select) by its text, typing it as a person would on the focused dropdown. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read).",
 			Schema:      objectSchema([]string{"ref", "option"}, mcptool.Object{"ref": refArg, "option": stringSchema("The option's text, or its start.")}),
 		}, s.selectOption),
 
 		function(true, mcptool.Func{
 			Name: "press", Summary: "press a key",
-			Description: "Presses a named key in the focused element. Returns {tab, url, title}.",
+			Description: "Presses a named key in the focused element. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read).",
 			Schema:      objectSchema([]string{"key"}, mcptool.Object{"key": mcptool.Object{"type": "string", "enum": keys}}),
 		}, s.press),
 
 		function(true, mcptool.Func{
 			Name: "scroll", Summary: "scroll the page",
-			Description: "Scrolls with the mouse wheel by dy pixels (negative is up). Returns {tab, url, title}.",
-			Schema:      objectSchema(nil, mcptool.Object{"dy": mcptool.Object{"type": "number", "default": 600, "description": "Pixels; 600 when left out."}}),
+			Description: "Scrolls with the mouse wheel by dy pixels (negative is up) where the mouse is. Returns {tab, url, title, moved, grew, end}: " +
+				"moved is pixels, grew is true when the page loaded more, end is true when it can go no further (after waiting for more to load). " +
+				"Loop on it in code, e.g. while (!bf.scroll().end) {...}.",
+			Schema: objectSchema(nil, mcptool.Object{"dy": mcptool.Object{"type": "number", "default": 600, "description": "Pixels; 600 when left out."}}),
 		}, s.scroll),
+
+		function(true, mcptool.Func{
+			Name: "find", Summary: "find text on the page, scrolling if asked",
+			Description: "The lines of the whole page that hold text (any case) or match regex, in snapshot form with their refs: much smaller than a snapshot. " +
+				"With scroll, scrolls down a screen at a time like a person until a line matches or the page ends: one call for an endless feed. " +
+				"Returns {tab, url, title, matches: [line], scrolls, end}.",
+			Schema: objectSchema(nil, mcptool.Object{
+				"text":   stringSchema("Words to find, in any case."),
+				"regex":  stringSchema("Or a regular expression (RE2), e.g. \\$\\d+ for prices."),
+				"around": mcptool.Object{"type": "integer", "description": "Lines to show before and after each match; 0 when left out."},
+				"scroll": mcptool.Object{"type": "boolean", "description": "Scroll down until it shows or the page ends."},
+				"max":    mcptool.Object{"type": "integer", "description": "Screens to scroll at most; 30 when left out."},
+				"links":  mcptool.Object{"type": "boolean", "description": "Add each link's target after its ref."},
+			}),
+		}, s.find),
 
 		function(true, mcptool.Func{
 			Name: "back", Summary: "go back a page",
@@ -188,13 +206,13 @@ func (s *Session) click(ctx context.Context, arguments args) (any, error) {
 
 	defer s.keepFocus(ctx)()
 
-	before := s.openPages(ctx)
+	before, seen := s.openPages(ctx), s.pageLines(ctx, tab)
 
 	if err := page.ClickRef(ctx, tab, arguments.Ref); err != nil {
 		return nil, err
 	}
 
-	return s.settle(ctx, tab, id, before)
+	return s.settleChanged(ctx, tab, id, before, seen)
 }
 
 // typeText is the type function (type is a Go keyword).
@@ -206,7 +224,7 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 
 	defer s.keepFocus(ctx)()
 
-	before := s.openPages(ctx)
+	before, seen := s.openPages(ctx), s.pageLines(ctx, tab)
 
 	if err := s.refusePassword(ctx, tab, arguments.Ref); err != nil {
 		return nil, err
@@ -236,7 +254,7 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 		}
 	}
 
-	return s.settle(ctx, tab, id, before)
+	return s.settleChanged(ctx, tab, id, before, seen)
 }
 
 // refusePassword fails when the settings refuse passwords and ref is a field that takes one: a password
@@ -250,7 +268,12 @@ func (s *Session) refusePassword(ctx context.Context, tab *cdp.Tab, ref string) 
 		return nil
 	}
 
-	raw, err := page.Query(ctx, tab, `const element = pageTools.element(`+cdp.QuoteJS(ref)+`);
+	target, local, err := page.Resolve(ctx, tab, ref)
+	if err != nil {
+		return err
+	}
+
+	raw, err := page.Query(ctx, target, `const element = pageTools.element(`+cdp.QuoteJS(local)+`);
 return !!element && (element.type === 'password' || /\b(current|new)-password\b/.test(element.getAttribute('autocomplete') || ''))`)
 	if err != nil {
 		return err
@@ -275,14 +298,19 @@ func (s *Session) selectOption(ctx context.Context, arguments args) (any, error)
 
 	defer s.keepFocus(ctx)()
 
-	before := s.openPages(ctx)
+	before, seen := s.openPages(ctx), s.pageLines(ctx, tab)
 
 	var pick struct {
 		Type, Text string
 		Options    []string
 	}
 
-	raw, err := page.Query(ctx, tab, `const element = pageTools.element(`+cdp.QuoteJS(arguments.Ref)+`); if (!element || element.tagName !== 'SELECT') return null;
+	target, ref, err := page.Resolve(ctx, tab, arguments.Ref)
+	if err != nil {
+		return nil, err
+	}
+
+	raw, err := page.Query(ctx, target, `const element = pageTools.element(`+cdp.QuoteJS(ref)+`); if (!element || element.tagName !== 'SELECT') return null;
 const options = [...element.options].map(o => o.text.trim()), want = `+cdp.QuoteJS(strings.ToLower(arguments.Option))+`;
 let i = options.findIndex(o => o.toLowerCase() === want); if (i < 0) i = options.findIndex(o => o.toLowerCase().startsWith(want));
 if (i < 0) return {options};
@@ -309,7 +337,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 		return nil, err
 	}
 
-	got, err := page.Query(ctx, tab, `return pageTools.element(`+cdp.QuoteJS(arguments.Ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
+	got, err := page.Query(ctx, target, `return pageTools.element(`+cdp.QuoteJS(ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
 	if err == nil && string(got) != strconv.Quote(pick.Text) {
 		err = fmt.Errorf("typing %q did not pick %q (the dropdown shows %s)", pick.Type, pick.Text, got)
 	}
@@ -318,7 +346,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 		return nil, err
 	}
 
-	return s.settle(ctx, tab, id, before)
+	return s.settleChanged(ctx, tab, id, before, seen)
 }
 
 func (s *Session) press(ctx context.Context, arguments args) (any, error) {
@@ -329,13 +357,85 @@ func (s *Session) press(ctx context.Context, arguments args) (any, error) {
 
 	defer s.keepFocus(ctx)()
 
-	before := s.openPages(ctx)
+	before, seen := s.openPages(ctx), s.pageLines(ctx, tab)
 
 	if err := tab.Press(ctx, arguments.Key); err != nil {
 		return nil, err
 	}
 
-	return s.settle(ctx, tab, id, before)
+	return s.settleChanged(ctx, tab, id, before, seen)
+}
+
+// maxChanged is how many new lines an action's result lists at most.
+const maxChanged = 20
+
+// pageLines is the lines of the whole page now, as a snapshot reads them, and last its address; nil when
+// it cannot be read.
+func (s *Session) pageLines(ctx context.Context, tab *cdp.Tab) []string {
+	s.mutex.Lock()
+	checkboxes := s.sessionSettings.Captchas == "checkbox"
+	s.mutex.Unlock()
+
+	snapshot, err := page.Read(ctx, tab, page.Options{Full: true, Checkboxes: checkboxes})
+	if err != nil {
+		return nil
+	}
+
+	return append(snapshot.TextLines(false), snapshot.URL)
+}
+
+// settleChanged is settle, with the lines the action added to the page (a count that went up, an error
+// under a field, the results of a search), so no snapshot is needed to see what it did. A page that
+// changed its address gets none: it is another page.
+func (s *Session) settleChanged(ctx context.Context, tab *cdp.Tab, id string, before map[target.ID]bool, seen []string) (any, error) {
+	settled, err := s.settle(ctx, tab, id, before)
+	if err != nil || len(seen) == 0 {
+		return settled, err
+	}
+
+	now := s.pageLines(ctx, tab)
+	if len(now) == 0 || now[len(now)-1] != seen[len(seen)-1] {
+		return settled, nil
+	}
+
+	count := map[string]int{}
+	for _, line := range seen[:len(seen)-1] {
+		count[refless(line)]++
+	}
+
+	changed := []string{}
+
+	for _, line := range now[:len(now)-1] {
+		if key := refless(line); count[key] > 0 {
+			count[key]--
+			continue
+		}
+
+		if len(changed) == maxChanged {
+			changed = append(changed, "… (more: snapshot() shows the page)")
+			break
+		}
+
+		screened, err := s.screen(id, line)
+		if err != nil {
+			return nil, err
+		}
+
+		changed = append(changed, screened.(string))
+	}
+
+	return struct {
+		status
+		Changed []string `json:"changed"`
+	}{settled.(status), changed}, nil
+}
+
+// refs matches the refs in snapshot lines, which renumber when the page changes above them.
+var refs = regexp.MustCompile(`\]\((?:e[0-9]+\.)*e[0-9]+\)`)
+
+// refless is a snapshot line without its refs, so a line that only moved is not reported as changed.
+func refless(line string) string {
+	return refs.ReplaceAllString(line, "]()")
 }
 
 func (s *Session) scroll(ctx context.Context, arguments args) (any, error) {
@@ -344,15 +444,59 @@ func (s *Session) scroll(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
-	if err := tab.Wheel(ctx, arguments.DeltaY); err != nil {
+	scrolled, err := page.Scroll(ctx, tab, arguments.DeltaY)
+	if err != nil {
 		return nil, err
 	}
 
-	if err := tab.ScrollEnd(ctx); err != nil {
+	where, err := s.status(ctx, tab, id)
+
+	return struct {
+		status
+		page.Scrolled
+	}{where, scrolled}, err
+}
+
+// find returns the lines of the page that match, scrolling down for them when asked.
+func (s *Session) find(ctx context.Context, arguments args) (any, error) {
+	tab, id, err := s.tab(ctx, arguments.Tab)
+	if err != nil {
 		return nil, err
 	}
 
-	return s.status(ctx, tab, id)
+	s.mutex.Lock()
+	checkboxes := s.sessionSettings.Captchas == "checkbox"
+	s.mutex.Unlock()
+
+	found, err := page.Find(ctx, tab, page.FindOptions{
+		Text: arguments.Text, Regex: arguments.Regex, Around: arguments.Around, Scroll: arguments.Scroll, Max: arguments.Max,
+		Links: arguments.Links, Read: page.Options{Checkboxes: checkboxes},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if found.Captcha {
+		s.sawCaptcha(found.URL)
+		s.note("%s: the page shows a captcha; snapshot() shows it", id)
+	}
+
+	title, err := s.screen(id, found.Title)
+	if err != nil {
+		return nil, err
+	}
+
+	matches := make([]string, len(found.Matches))
+	for i, line := range found.Matches {
+		screened, err := s.screen(id, line)
+		if err != nil {
+			return nil, err
+		}
+
+		matches[i] = screened.(string)
+	}
+
+	return map[string]any{"tab": id, "url": found.URL, "title": title, "matches": matches, "scrolls": found.Scrolls, "end": found.End}, nil
 }
 
 func (s *Session) back(ctx context.Context, arguments args) (any, error) {

@@ -83,6 +83,7 @@ func TestCheck(t *testing.T) {
 		`{"timing": {"pace": -0.1}}`:                         "timing.pace must be 0 or more",
 		`{"guard": "maybe"}`:                                 `guard is "cut", "stop" or "off"`,
 		`{"passwords": "sometimes"}`:                         `passwords is "allow" or "refuse"`,
+		`{"captchas": "solve"}`:                              `captchas is "person" or "checkbox"`,
 		`{"tabs": {"max": 0}}`:                               "tabs.max must be 1 or more",
 		`{"tabs": {"idle_minutes": -1}}`:                     "tabs.idle_minutes 0 (never) or more",
 		`{"browser": {"port": 0}}`:                           "browser.port must be 1 to 65535",
@@ -200,6 +201,10 @@ func TestSettingsFunction(t *testing.T) {
 
 	if _, err := server.settings(ctx, json.RawMessage(`{"passwords": "refuse"}`)); err == nil || !strings.Contains(err.Error(), "passwords is set only in settings.json") {
 		t.Errorf("passwords changed for the session: %v", err)
+	}
+
+	if _, err := server.settings(ctx, json.RawMessage(`{"captchas": "checkbox"}`)); err == nil || !strings.Contains(err.Error(), "captchas is set only in settings.json") {
+		t.Errorf("captchas changed for the session: %v", err)
 	}
 
 	for _, change := range []string{`{"program": {"calls": 5}}`, `{"browser": {"kind": "edge"}}`} {
