@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -232,9 +233,44 @@ func lineText(line []Part, links bool) string {
 // Query runs body, the body of a JavaScript function, in the tab's isolated world (the page's DOM, not
 // its scripts) and returns its JSON result. ref(el) gives an element's ref, for ClickRef and the rest.
 func Query(ctx context.Context, tab Tab, body string) (json.RawMessage, error) {
+	return query(ctx, tab, "", body)
+}
+
+// deepUse is how a script asks for closed shadow roots: they are handed over only then, as finding them
+// takes a walk of the page.
+var deepUse = regexp.MustCompile(`\b(deep|shadow)\s*\(`)
+
+// QueryIn is Query in the frame of the iframe frame names (e4, or e4.e2 for a frame inside it; empty for
+// the tab itself), with deep(css), every match in the document and in the shadow roots in it, open or
+// closed, and shadow(el), an element's shadow root, open or closed. Refs from ref(el) carry the frame's
+// prefix, so click and type reach them.
+func QueryIn(ctx context.Context, tab Tab, frame, body string) (json.RawMessage, error) {
+	prefix := ""
+
+	if frame != "" {
+		target, _, err := Resolve(ctx, tab, frame+".e0")
+		if err != nil {
+			return nil, errors.New(frame + " is not a frame on the page now: take a new snapshot")
+		}
+
+		tab, prefix = target, frame+"."
+	}
+
+	if deepUse.MatchString(body) {
+		revealClosed(ctx, tab)
+	}
+
+	return query(ctx, tab, prefix, `const shadow = el => pageTools.root(el);
+const deep = (css, from = document) => { const found = [...from.querySelectorAll(css)];
+  for (const element of from.querySelectorAll('*')) { const root = pageTools.root(element); if (root) found.push(...deep(css, root)); } return found; };
+`+body)
+}
+
+// query is Query with refs prefixed by prefix.
+func query(ctx context.Context, tab Tab, prefix, body string) (json.RawMessage, error) {
 	var out json.RawMessage
 
-	err := tab.Eval(ctx, "(() => { "+lib+"const ref = el => pageTools.ref(el); return (() => {\n"+body+"\n})(); })()", &out)
+	err := tab.Eval(ctx, "(() => { "+lib+"const ref = el => "+cdp.QuoteJS(prefix)+" + pageTools.ref(el); return (() => {\n"+body+"\n})(); })()", &out)
 	if len(out) == 0 {
 		out = json.RawMessage("null")
 	}

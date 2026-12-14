@@ -91,7 +91,7 @@ Programs run in a sandbox with no access to your files or the network, only to t
 |---|---|
 | `open({ url, tab? })` | Load a page, in a new tab unless `tab` is given. Only `http` and `https`; `https://` is added when the address has no scheme |
 | `snapshot({ full?, links?, tab? })` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
-| `query({ js, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result. Inside it, `ref(el)` gives an element's reference for `click` and `type` |
+| `query({ js, frame?, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result. Inside it, `ref(el)` gives an element's reference for `click` and `type`, `deep(css)` finds matches inside shadow roots too (closed ones included), and `shadow(el)` gives an element's shadow root. Give `frame`, a frame's reference from a snapshot, to run it inside that frame, even one from another site |
 | `click({ ref, tab? })` | Scroll a control into view and click it with the mouse. Like a person, it first gives what the page last showed a moment's look ([`timing.look_ms`](settings.md#pace)), and a link or a form's submit button waits out the [site's gap](settings.md#per-site-pacing) |
 | `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after |
 | `select({ ref, option, tab? })` | Pick a dropdown option by its text, or the start of it |

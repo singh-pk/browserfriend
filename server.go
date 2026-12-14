@@ -52,6 +52,7 @@ type args struct {
 	Tab          string   `json:"tab"`
 	ID           string   `json:"id"`
 	Ref          string   `json:"ref"`
+	Frame        string   `json:"frame"`
 	URL          string   `json:"url"`
 	Script       string   `json:"js"`
 	Text         string   `json:"text"`

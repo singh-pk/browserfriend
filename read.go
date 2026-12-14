@@ -31,8 +31,13 @@ func (s *Session) readFunctions() []Function {
 		function(false, mcptool.Func{
 			Name: "query", Summary: "run JavaScript on the page's DOM",
 			Description: "Runs js, a function body, on the page's DOM in a world of its own (the page's scripts cannot see it) and returns its JSON " +
-				"result: pull a list or table out in one call. ref(el) gives an element's ref for click and type.",
-			Schema: objectSchema([]string{"js"}, mcptool.Object{"js": stringSchema(`e.g. return [...document.querySelectorAll('h2')].map(h => h.innerText)`)}),
+				"result: pull a list or table out in one call. ref(el) gives an element's ref for click and type. deep(css) finds matches inside " +
+				"shadow roots too, closed ones included; shadow(el) is an element's shadow root. frame, a frame's ref from a snapshot, runs js in that frame, " +
+				"one from another site included.",
+			Schema: objectSchema([]string{"js"}, mcptool.Object{
+				"js":    stringSchema(`e.g. return [...document.querySelectorAll('h2')].map(h => h.innerText)`),
+				"frame": stringSchema("the ref of a frame, e.g. e4"),
+			}),
 		}, s.query),
 
 		function(false, mcptool.Func{
@@ -110,7 +115,7 @@ func (s *Session) query(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
-	result, err := page.Query(ctx, tab, arguments.Script)
+	result, err := page.QueryIn(ctx, tab, arguments.Frame, arguments.Script)
 	if err != nil {
 		return nil, err
 	}

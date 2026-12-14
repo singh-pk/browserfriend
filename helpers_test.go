@@ -205,7 +205,7 @@ func (s *session) function(name string, args map[string]any, wantErr bool) strin
 func refOf(t *testing.T, snap, label string) string {
 	t.Helper()
 
-	match := regexp.MustCompile(`\[` + regexp.QuoteMeta(label) + `[^\]]*\]\((e\d+)`).FindStringSubmatch(snap)
+	match := regexp.MustCompile(`\[` + regexp.QuoteMeta(label) + `[^\]]*\]\((e[\d.e]+)`).FindStringSubmatch(snap)
 	if match == nil {
 		t.Fatalf("no %q in snapshot:\n%s", label, snap)
 	}

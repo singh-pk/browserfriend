@@ -3,6 +3,7 @@ package cdp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -194,6 +195,36 @@ func TestNonTextFramesAreSkipped(t *testing.T) {
 
 	if err := browser.Call(testContext(t), "Test.ping", nil, nil); err != nil || browser.Closed() {
 		t.Fatalf("connection must survive a binary frame: %v", err)
+	}
+}
+
+// A message Chrome sends that does not parse (here a reply with a key twice) fails the call it answers,
+// and an event like it is dropped: the connection goes on.
+func TestUnreadableMessagesAreSkipped(t *testing.T) {
+	t.Parallel()
+	fake := newFake(t, func(message fakeMessage) (reply, bool) { return reply{drop: true}, message.Method == "Test.twice" })
+	browser := connect(t, fake)
+	fake.waitForConnection(t, browser)
+
+	callErr := make(chan error, 1)
+	go func() { callErr <- browser.Call(testContext(t), "Test.twice", nil, nil) }()
+
+	fake.waitFor("Test.twice", 1)
+	fake.mutex.Lock()
+	id := fake.messages[len(fake.messages)-1].ID
+	connection := fake.connection
+	fake.mutex.Unlock()
+	fake.writeMu.Lock()
+	websocket.Message.Send(connection, `{"method":"Test.event","params":{"a":1,"a":2}}`)
+	websocket.Message.Send(connection, fmt.Sprintf(`{"id":%d,"result":{"v":1,"v":2}}`, id))
+	fake.writeMu.Unlock()
+
+	if err := <-callErr; err == nil || errors.Is(err, errClosed) {
+		t.Errorf("the call with the unreadable reply: %v", err)
+	}
+
+	if err := browser.Call(testContext(t), "Test.ping", nil, nil); err != nil || browser.Closed() {
+		t.Fatalf("connection must survive an unreadable message: %v", err)
 	}
 }
 
