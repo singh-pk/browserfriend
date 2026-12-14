@@ -14,10 +14,10 @@
     "deploy": "wrangler pages deploy ../_site --project-name browserfriend"
   },
   "dependencies": {
-    "astro": "7.4.14"
+    "astro": "7.5.0"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "0.5.3",
+    "@astrojs/compiler-rs": "0.6.0",
     "@biomejs/biome": "2.6.10",
     "@napi-rs/image": "1.16.1",
     "@stylistic/eslint-plugin": "6.1.0",
@@ -26,7 +26,7 @@
     "oxlint": "1.97.0",
     "pagefind": "1.6.0",
     "subset-font": "2.10.0",
-    "wrangler": "4.171.1"
+    "wrangler": "4.173.1"
   },
   "engines": {
     "node": ">=22"
