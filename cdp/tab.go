@@ -33,6 +33,8 @@ type Tab struct {
 	frames   map[cdp.FrameID]*Frame // frames of the current document read so far (see Frame)
 	children []target.SessionID     // sessions of frames in processes of their own
 	ready    chan struct{}          // DOMContentLoaded: the document can be read
+	loading  bool                   // the page started loading a new document that cannot be read yet
+	shown    time.Time              // when the page loaded or last showed more (Look)
 
 	mouseX, mouseY float64          // where the pointer was left: the next path starts there
 	typing         *humanize.Typist // typing session, see typist
@@ -199,7 +201,26 @@ func (t *Tab) dispatch() {
 		case "Page.domContentEventFired":
 			// Not the load event too: an Open that returned at DOMContentLoaded would leave the load
 			// event that follows as a signal the next document is ready.
+			t.setLoading(false)
+			t.Shown()
 			signal(t.ready)
+		case "Page.frameStartedLoading", "Page.frameStoppedLoading":
+			// The page's own frame (its id is the target's) starts a new document: a link clicked,
+			// a form sent. One that stops without a document (a download, a 204) wakes the wait too.
+			var frame struct {
+				FrameID string `json:"frameId"`
+			}
+			if jsonv2.Unmarshal(received.Params, &frame) != nil || frame.FrameID != string(t.TargetID) {
+				continue
+			}
+
+			if received.Method == "Page.frameStartedLoading" {
+				drain(t.ready)
+				t.setLoading(true)
+			} else if t.Loading() {
+				t.setLoading(false)
+				signal(t.ready)
+			}
 		case "Page.javascriptDialogOpening":
 			// A dialog blocks the page until answered. Alerts are acknowledged; confirm, prompt and
 			// "leave site?" are declined, so nothing is agreed to on the person's behalf.
@@ -227,6 +248,21 @@ func (t *Tab) dispatch() {
 			}
 		}
 	}
+}
+
+func (t *Tab) setLoading(loading bool) {
+	t.mutex.Lock()
+	t.loading = loading
+	t.mutex.Unlock()
+}
+
+// Loading reports a new document on its way that cannot be read yet: a link or a form the page
+// followed, whose server has not answered.
+func (t *Tab) Loading() bool {
+	t.mutex.Lock()
+	defer t.mutex.Unlock()
+
+	return t.loading
 }
 
 // forget stops routing the session's events to the tab and ends its dispatch goroutine.

@@ -185,7 +185,7 @@ func TestProxy(t *testing.T) {
 
 	go server.read(newLines(fromServer, 0), stop)
 
-	env := server.env(ctx, "rf", []string{"echo"})
+	env := server.env(ctx, "rf", []string{"echo"}, nil)
 
 	if help, err := env.Help("echo"); err != nil || help != "help for echo" {
 		t.Errorf("Help = %q, %v", help, err)
@@ -219,7 +219,7 @@ func TestProxySendFails(t *testing.T) {
 	pipeReader.Close()
 
 	server := &proxy{out: &sender{writer: pipeWriter}, waiting: map[int64]chan message{}}
-	if _, err := server.env(context.Background(), "rf", nil).Call(context.Background(), "echo", nil); !errors.Is(err, errServerGone) {
+	if _, err := server.env(context.Background(), "rf", nil, nil).Call(context.Background(), "echo", nil); !errors.Is(err, errServerGone) {
 		t.Errorf("Call = %v", err)
 	}
 }

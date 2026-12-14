@@ -52,7 +52,7 @@ func Serve(in io.Reader, out io.Writer, version string) int {
 		exitAfter(grace, "the server closed the pipe")
 	})
 
-	result, err := run(ctx, server.env(ctx, start.Global, start.Names), *start.Limits, start.Code)
+	result, err := run(ctx, server.env(ctx, start.Global, start.Names, start.Programs), *start.Limits, start.Code)
 
 	done := message{Operation: operationDone, Text: string(result)} // a string, so the server gets the JSON byte for byte
 	if err != nil {
@@ -133,11 +133,12 @@ func (p *proxy) ask(ctx context.Context, request message) (string, error) {
 
 // env is the Env a program in the worker reaches: names are the functions it can call; a call of any
 // other name is refused by the server.
-func (p *proxy) env(ctx context.Context, global string, names []string) Env {
+func (p *proxy) env(ctx context.Context, global string, names []string, programs map[string]string) Env {
 	return Env{
-		Global: global,
-		Names:  names,
-		Help:   func(name string) (string, error) { return p.ask(ctx, message{Operation: operationHelp, Name: name}) },
+		Global:   global,
+		Names:    names,
+		Programs: programs,
+		Help:     func(name string) (string, error) { return p.ask(ctx, message{Operation: operationHelp, Name: name}) },
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			return p.ask(ctx, message{Operation: operationCall, Name: name, Args: args})
 		},

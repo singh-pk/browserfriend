@@ -21,6 +21,8 @@ type Scroller interface {
 	Tab
 	Pointer() (float64, float64)
 	WaitFor(ctx context.Context, condition string) (bool, error)
+	Skim(ctx context.Context) error // waits as a person skims what shows before scrolling on
+	Shown()                         // marks that the page showed something new
 }
 
 // growWait is how long Scroll waits, at the bottom, for the page to load more.
@@ -33,10 +35,16 @@ const growWait = 2500 * time.Millisecond
 func Scroll(ctx context.Context, tab Scroller, dy float64) (Scrolled, error) {
 	x, y := tab.Pointer()
 
+	if err := tab.Skim(ctx); err != nil {
+		return Scrolled{}, err
+	}
+
 	var before []float64
 	if err := tab.Eval(ctx, js("scrollState", x, y), &before); err != nil {
 		return Scrolled{}, err
 	}
+
+	defer tab.Shown()
 
 	if err := tab.Wheel(ctx, dy); err != nil {
 		return Scrolled{}, err

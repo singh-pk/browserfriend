@@ -92,12 +92,14 @@ Programs run in a sandbox with no access to your files or the network, only to t
 | `open({ url, tab? })` | Load a page, in a new tab unless `tab` is given. Only `http` and `https`; `https://` is added when the address has no scheme |
 | `snapshot({ full?, links?, tab? })` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
 | `query({ js, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result. Inside it, `ref(el)` gives an element's reference for `click` and `type` |
-| `click({ ref, tab? })` | Scroll a control into view and click it with the mouse |
+| `click({ ref, tab? })` | Scroll a control into view and click it with the mouse. Like a person, it first gives what the page last showed a moment's look ([`timing.look_ms`](settings.md#pace)), and a link or a form's submit button waits out the [site's gap](settings.md#per-site-pacing) |
 | `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after |
 | `select({ ref, option, tab? })` | Pick a dropdown option by its text, or the start of it |
 | `press({ key, tab? })` | Press Enter, Tab, Backspace, Escape, Space, an arrow key, Home or End |
 | `find({ text?, regex?, around?, scroll?, max?, links?, tab? })` | The lines of the page that hold `text` (in any case) or match `regex`, with their references: far smaller than a snapshot. With `scroll`, it scrolls down a screen at a time, as you'd read, until a line matches or the page ends, so one call works through an endless feed. `around` adds lines before and after each match, `max` caps the screens (30) |
-| `scroll({ dy?, tab? })` | Scroll with the mouse wheel where the mouse is, 600 px by default; negative scrolls up. Returns how far it `moved`, whether the page `grew` (loaded more) and whether it reached the `end`, waiting a moment at the bottom for more to load |
+| `scroll({ dy?, tab? })` | Scroll with the mouse wheel where the mouse is, 600 px by default; negative scrolls up. Each scroll first skims what shows, as a person would (`timing.skim_ms`). Returns how far it `moved`, whether the page `grew` (loaded more) and whether it reached the `end`, waiting a moment at the bottom for more to load |
+| `next({ tab? })` | Click the page's next-page link, or its Load more or Show more button, the way you would. It first gives the page the few seconds a person would spend looking it over ([`timing.look_ms`](settings.md#pace)), and waits out the site's gap. Returns `found: false` when there is none, as on the last page, so a program can loop until the end. It skips a disabled Next and a slideshow's next-slide arrow |
+| `save({ name, description, code })` | Keep a program that worked, so any later program can call it as `bf.<name>(args)`, in this session or the next. See [Saved programs](#saved-programs) |
 | `upload({ ref, files, tab? })` | Attach files from your computer to a file field, given by absolute paths |
 | `back({ tab? })` | Go back one page |
 | `wait({ text?, ms?, tab? })` | Wait for text to appear (up to 30 s), or for a time (up to 30000 ms) |
@@ -108,7 +110,7 @@ Programs run in a sandbox with no access to your files or the network, only to t
 | `requests({ tab? })`, `body({ id, tab? })` | A tab's network requests, and a response's content. With the `network` feature |
 | `console()` | What pages printed to their consoles, and their errors. With the `console` feature |
 
-`open`, `back`, `wait` and `upload` return where the tab is then: `{ tab, url, title }`. `click`, `type`, `select` and `press` add `changed`, the lines the action added to the page, such as a cart count that went up, an error under a field or new results, so the agent often needs no snapshot to see what happened. They leave it empty when the page moved to another address. `scroll` adds `moved`, `grew` and `end`, and `find` returns `{ tab, url, title, matches, scrolls, end }`. `tabs()` returns a list of those. A window that an action opens, such as a sign-in pop-up or a link to a new window, becomes the session's next tab. The result notes it ("t1 opened a window: t2"), and the session closes it with its other tabs. This holds in a tab handed to the person with `park` too. A window the person opens there themselves stays theirs, and the session leaves it alone.
+`open`, `back`, `wait` and `upload` return where the tab is then: `{ tab, url, title }`. `click`, `type`, `select` and `press` add `changed`, the lines the action added to the page, such as a cart count that went up, an error under a field or new results, so the agent often needs no snapshot to see what happened. They leave it empty when the page moved to another address. `next` adds `found` and the `label` of what it clicked. `scroll` adds `moved`, `grew` and `end`, and `find` returns `{ tab, url, title, matches, scrolls, end }`. `tabs()` returns a list of those. A window that an action opens, such as a sign-in pop-up or a link to a new window, becomes the session's next tab. The result notes it ("t1 opened a window: t2"), and the session closes it with its other tabs. This holds in a tab handed to the person with `park` too. A window the person opens there themselves stays theirs, and the session leaves it alone.
 
 After an action, the function waits for the page to stop changing for half a second, and at most 3 seconds. A page that never stops changing, such as one with an animation, a live counter or a ticker, returns at 3 seconds with a note that it was still changing.
 
@@ -145,14 +147,31 @@ for (let i = 0; i < 40; i++) {
 return [...seen];
 ```
 
-**Read a table across several pages**
+**Read a table across every page**
 
 ```js
 const rows = [];
-for (const n of [1, 2, 3]) {
-  bf.open({ url: `shop.example.com/items?page=${n}`, tab: "t1" });
+bf.open({ url: "shop.example.com/items" });
+do {
   rows.push(...bf.query({ js: `return [...document.querySelectorAll('.item')]
     .map(i => ({ name: i.querySelector('h3').innerText, price: i.querySelector('.price').innerText }))` }));
-}
+} while (bf.next().found && rows.length < 500);
 return rows;
 ```
+
+## Saved programs
+
+When a program works, your agent can keep it with `save`, and call it again later in one step instead of working it out again:
+
+```js
+bf.save({
+  name: "order_status",
+  description: "the status of an order on shop.example.com; args: { order }",
+  code: `bf.open({ url: "shop.example.com/orders/" + args.order });
+         return bf.find({ text: "Status" }).matches;`,
+});
+// later, in this session or another:
+return bf.order_status({ order: "1042" });
+```
+
+Each program is a file in the `programs` folder of browserfriend's home (`~/.browserfriend/programs/order_status.js`): a first line with its description, then its code. They stay on your computer. You can read, change or delete them there, or add your own. The tool's description lists them for every new session, so your agent knows what's there, and `bf.help("order_status")` shows one's code. A saved program runs inside the program that calls it, in the same sandbox and under the same limits, and it can call any function, including other saved programs. Saving a name again replaces it, and saving it with empty `code` deletes it.

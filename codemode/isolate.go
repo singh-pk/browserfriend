@@ -82,7 +82,7 @@ func Isolated(ctx context.Context, env Env, limits Limits, code string, worker W
 
 	// What the worker says is read even when it took no program: one that exits at once may have said
 	// why, and that beats the broken pipe the send then gets.
-	sendErr := server.out.send(message{Operation: operationStart, Version: worker.Version, Code: code, Limits: &limits, Global: env.Global, Names: env.Names})
+	sendErr := server.out.send(message{Operation: operationStart, Version: worker.Version, Code: code, Limits: &limits, Global: env.Global, Names: env.Names, Programs: env.Programs})
 
 	result, err = server.serve(ctx, newLines(stdout, maxLine))
 	if err == nil && sendErr != nil {

@@ -119,3 +119,32 @@ func TestPlain(t *testing.T) {
 		}
 	}
 }
+
+// A saved program runs as a function, shows in the description and in help, and a function's name
+// keeps the function.
+func TestSavedPrograms(t *testing.T) {
+	t.Parallel()
+	fixture := newFixture(t)
+	fixture.tool.config.Programs = func() []Program {
+		return []Program{
+			{Name: "twice", Description: "notes text twice", Code: `return ex.note({ text: args.text, times: 2 })`},
+			{Name: "status", Description: "shadows a function", Code: `return "saved"`},
+		}
+	}
+
+	if out, isErr := fixture.program(t, `return ex.twice({ text: "ab" })`); isErr || out != "abab" {
+		t.Errorf("twice: %q, %v", out, isErr)
+	}
+
+	if out, isErr := fixture.program(t, `return ex.status()`); isErr || out != `{"ok":true}` {
+		t.Errorf("status: %q, %v", out, isErr)
+	}
+
+	if description := fixture.tool.describe(); !strings.Contains(description, "\ntwice(args) — notes text twice") || strings.Contains(description, "shadows") {
+		t.Errorf("description: %s", description)
+	}
+
+	if help, err := fixture.tool.Help("ex.twice"); err != nil || !strings.Contains(help, "ex.twice(args) — saved program: notes text twice\nreturn ex.note") {
+		t.Errorf("help: %q, %v", help, err)
+	}
+}

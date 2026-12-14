@@ -247,6 +247,7 @@
   // opacity: a child of a visibility:hidden element can set it back to visible, so it is checked per
   // node rather than ending the walk.
   function walk(node, shown) {
+    if (!node) return;
     if (node.nodeType === Node.TEXT_NODE) {
       if (shown) walkText(node);
       return;

@@ -85,6 +85,13 @@ func (s *Session) actFunctions() []Function {
 		}, s.find),
 
 		function(true, mcptool.Func{
+			Name: "next", Summary: "go to the next page of a list, or load more of it",
+			Description: "Clicks the page's next-page link or its Load more button like a person, when it has one. Returns {found, label, tab, url, title, changed}: " +
+				"found is false on the last page, so loop in code: while ((await bf.next()).found) {...}. On a new page changed is empty: read it with find or snapshot.",
+			Schema: objectSchema(nil, mcptool.Object{}),
+		}, s.next),
+
+		function(true, mcptool.Func{
 			Name: "back", Summary: "go back a page",
 			Description: "Goes back one page, as the back button does. Returns {tab, url, title}.", Schema: objectSchema(nil, mcptool.Object{}),
 		}, s.back),
@@ -204,6 +211,18 @@ func (s *Session) click(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	// A person looks over what the page last showed before clicking on, and a click that loads a page
+	// waits out the site's gap as open does.
+	if err := tab.Look(ctx); err != nil {
+		return nil, err
+	}
+
+	if address := page.Destination(ctx, tab, arguments.Ref); address != "" {
+		if err := s.pace(ctx, address); err != nil {
+			return nil, err
+		}
+	}
+
 	defer s.keepFocus(ctx)()
 
 	before, seen := s.openPages(ctx), s.pageLines(ctx, tab)
@@ -212,7 +231,12 @@ func (s *Session) click(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
-	return s.settleChanged(ctx, tab, id, before, seen)
+	result, err := s.settleChanged(ctx, tab, id, before, seen)
+	if changed, ok := result.(changedStatus); ok && len(changed.Changed) > 0 {
+		tab.Shown()
+	}
+
+	return result, err
 }
 
 // typeText is the type function (type is a Go keyword).
@@ -395,6 +419,9 @@ func (s *Session) settleChanged(ctx context.Context, tab *cdp.Tab, id string, be
 
 	now := s.pageLines(ctx, tab)
 	if len(now) == 0 || now[len(now)-1] != seen[len(seen)-1] {
+		// The action loaded another page: the next load on its site waits the site's gap.
+		s.loaded(settled.(status).URL)
+
 		return settled, nil
 	}
 
@@ -424,10 +451,13 @@ func (s *Session) settleChanged(ctx context.Context, tab *cdp.Tab, id string, be
 		changed = append(changed, screened.(string))
 	}
 
-	return struct {
-		status
-		Changed []string `json:"changed"`
-	}{settled.(status), changed}, nil
+	return changedStatus{settled.(status), changed}, nil
+}
+
+// changedStatus is where a tab is after an action, and the lines the action added to the page.
+type changedStatus struct {
+	status
+	Changed []string `json:"changed"`
 }
 
 // refs matches the refs in snapshot lines, which renumber when the page changes above them.
@@ -455,6 +485,90 @@ func (s *Session) scroll(ctx context.Context, arguments args) (any, error) {
 		status
 		page.Scrolled
 	}{where, scrolled}, err
+}
+
+// next clicks the control that shows the next part of the list on the page, if there is one.
+func (s *Session) next(ctx context.Context, arguments args) (any, error) {
+	tab, id, err := s.tab(ctx, arguments.Tab)
+	if err != nil {
+		return nil, err
+	}
+
+	ref, label, err := page.NextControl(ctx, tab)
+	if err != nil {
+		return nil, err
+	}
+
+	if ref == "" {
+		here, err := s.status(ctx, tab, id)
+		if err != nil {
+			return nil, err
+		}
+
+		return struct {
+			Found bool `json:"found"`
+			status
+		}{false, here}, nil
+	}
+
+	label, err = screenedText(s, id, label)
+	if err != nil {
+		return nil, err
+	}
+
+	defer s.keepFocus(ctx)()
+
+	// A person looks the page over before going on, and the next part is a request to the site like a
+	// page load: it waits out the site's gap too, the longer one after a captcha.
+	if err := tab.Look(ctx); err != nil {
+		return nil, err
+	}
+
+	before, seen, size := s.openPages(ctx), s.pageLines(ctx, tab), page.Size(ctx, tab)
+	if size != nil {
+		if err := s.pace(ctx, size.URL); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := page.ClickRef(ctx, tab, ref); err != nil {
+		return nil, err
+	}
+
+	if !tab.Loading() {
+		page.AwaitGrowth(ctx, tab, size)
+	}
+
+	tab.Shown()
+
+	result, err := s.settleChanged(ctx, tab, id, before, seen)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := json.Marshal(result)
+	if err != nil {
+		return nil, err
+	}
+
+	fields := map[string]any{}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+
+	fields["found"], fields["label"] = true, label
+
+	return fields, nil
+}
+
+// screenedText is text from a page after the guard: what the model may read of it.
+func screenedText(s *Session, id, text string) (string, error) {
+	screened, err := s.screen(id, text)
+	if err != nil {
+		return "", err
+	}
+
+	return screened.(string), nil
 }
 
 // find returns the lines of the page that match, scrolling down for them when asked.

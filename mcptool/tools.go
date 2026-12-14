@@ -1,6 +1,7 @@
 package mcptool
 
 import (
+	"cmp"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -40,16 +41,30 @@ func (t *Tool) describe() string {
 		builder.WriteString(function.Name + "(" + signature(function.Schema, false) + ") — " + function.Summary + "\n")
 	}
 
+	if programs := t.programs(); len(programs) > 0 {
+		builder.WriteString("Saved programs (" + t.config.Global + ".<name>(args); help(name) shows the code):\n")
+
+		for _, program := range programs {
+			builder.WriteString(program.Name + "(args) — " + cmp.Or(program.Description, "no description: see its help") + "\n")
+		}
+	}
+
 	return strings.TrimSpace(builder.String())
 }
 
 // env is what a program reaches: the functions, their help, and calls that check their arguments
 // first.
 func (t *Tool) env() codemode.Env {
+	programs := map[string]string{}
+	for _, program := range t.programs() {
+		programs[program.Name] = program.Code
+	}
+
 	return codemode.Env{
-		Global: t.config.Global,
-		Names:  t.names(),
-		Help:   t.Help,
+		Programs: programs,
+		Global:   t.config.Global,
+		Names:    t.names(),
+		Help:     t.Help,
 		Call: func(ctx context.Context, name string, args json.RawMessage) (string, error) {
 			result := t.call(ctx, name, args)
 			if result.IsError {

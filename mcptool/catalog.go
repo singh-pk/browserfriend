@@ -13,6 +13,13 @@ import (
 func (t *Tool) Help(name string) (string, error) {
 	function := t.lookup(name)
 	if function == nil {
+		short := t.short(name)
+		for _, program := range t.programs() {
+			if program.Name == short {
+				return t.config.Global + "." + program.Name + "(args) — saved program: " + program.Description + "\n" + program.Code, nil
+			}
+		}
+
 		return "", t.unknown(name)
 	}
 
