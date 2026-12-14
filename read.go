@@ -14,7 +14,7 @@ import (
 func (s *Session) readFunctions() []Function {
 	return []Function{
 		function(false, mcptool.Func{
-			Name: "tabs", Summary: "the open tabs",
+			Name: "tabs", Summary: "the open tabs", Minor: true,
 			Description: "The tabs this session opened: [{tab, url, title}].", Schema: none,
 		}, s.tabs),
 
@@ -41,7 +41,7 @@ func (s *Session) readFunctions() []Function {
 		}, s.query),
 
 		function(false, mcptool.Func{
-			Name: "check", Summary: "what pages can see of the browser",
+			Name: "check", Summary: "what pages can see of the browser", Minor: true,
 			Description: "Opens a blank tab and reports the signs anti-bot scripts read (webdriver, headless, plugins, languages, a DevTools client with Runtime on).",
 			Schema:      none,
 		}, s.check),

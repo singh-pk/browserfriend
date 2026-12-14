@@ -27,6 +27,7 @@ type Func struct {
 	Summary     string // one line for the catalog
 	Description string // the full description, in its help
 	Schema      Object // the input schema: an object
+	Minor       bool   // rarely needed: the catalog names it on one line with the others, its help says more
 }
 
 // Config sets up the tool.
@@ -41,6 +42,9 @@ type Config struct {
 	// Programs are the saved programs, asked for at each program and in the description. A name
 	// that is also a function's is left out.
 	Programs func() []Program
+	// Common are the optional parameters every function takes (e.g. tab): the catalog leaves them out of
+	// each line, so the intro should name them once. Help still shows them.
+	Common []string
 }
 
 // Program is a saved program: a function body a program calls as <Global>.<Name>(args), which gets

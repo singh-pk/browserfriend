@@ -63,7 +63,7 @@ func (s *Session) savedPrograms() []mcptool.Program {
 func (s *Session) programFunctions() []Function {
 	return []Function{
 		function(false, mcptool.Func{
-			Name: "save", Summary: "save a program to call again later",
+			Name: "save", Summary: "save a program to call again later", Minor: true,
 			Description: "Saves code, a function body like a program's that gets its arguments as args, as a program any later program can call as bf.<name>(args), " +
 				"in this session or the next: save a loop that worked so the next time is one call. It is kept on this computer, in the programs folder of " +
 				"browserfriend's home. Saving a name again replaces it; empty code deletes it. Returns {saved, file}.",

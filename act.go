@@ -72,6 +72,7 @@ func (s *Session) actFunctions() []Function {
 		function(true, mcptool.Func{
 			Name: "find", Summary: "find text on the page, scrolling if asked",
 			Description: "The lines of the whole page that hold text (any case) or match regex, in snapshot form with their refs: much smaller than a snapshot. " +
+				"A long line comes back as the words around each match. " +
 				"With scroll, scrolls down a screen at a time like a person until a line matches or the page ends: one call for an endless feed. " +
 				"Returns {tab, url, title, matches: [line], scrolls, end}.",
 			Schema: objectSchema(nil, mcptool.Object{
@@ -103,13 +104,13 @@ func (s *Session) actFunctions() []Function {
 		}, s.wait),
 
 		function(true, mcptool.Func{
-			Name: "upload", Summary: "put files on a file input",
+			Name: "upload", Summary: "put files on a file input", Minor: true,
 			Description: "Puts local files on the file input, as choosing them in the file picker does. Returns {tab, url, title}.",
 			Schema:      objectSchema([]string{"ref", "files"}, mcptool.Object{"ref": refArg, "files": mcptool.Object{"type": "array", "items": mcptool.Object{"type": "string"}, "description": "Absolute paths."}}),
 		}, s.upload),
 
 		function(true, mcptool.Func{
-			Name: "close", Summary: "close a tab",
+			Name: "close", Summary: "close a tab", Minor: true,
 			Description: "Closes the tab.", Schema: objectSchema([]string{"tab"}, mcptool.Object{"tab": stringSchema("The tab to close (t1...).")}),
 		}, s.close),
 	}
