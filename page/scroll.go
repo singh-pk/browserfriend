@@ -160,8 +160,9 @@ func Find(ctx context.Context, tab Scroller, options FindOptions) (Found, error)
 	}
 }
 
-// matcher is the test a line passes: it holds text in any case, or matches pattern.
-func matcher(text, pattern string) (func(string) bool, error) {
+// matcher finds where a line holds text in any case, or matches pattern: the [start, end] of each hit,
+// none when the line does not match.
+func matcher(text, pattern string) (func(string) [][]int, error) {
 	switch {
 	case text != "" && pattern != "":
 		return nil, errors.New("find takes text or regex, not both")
@@ -171,24 +172,93 @@ func matcher(text, pattern string) (func(string) bool, error) {
 			return nil, errors.New("regex: " + err.Error())
 		}
 
-		return expression.MatchString, nil
+		return func(line string) [][]int { return expression.FindAllStringIndex(line, -1) }, nil
 	case strings.TrimSpace(text) != "":
-		lowered := strings.ToLower(text)
-		return func(line string) bool { return strings.Contains(strings.ToLower(line), lowered) }, nil
+		expression := regexp.MustCompile("(?i)" + regexp.QuoteMeta(text))
+		return func(line string) [][]int { return expression.FindAllStringIndex(line, -1) }, nil
 	}
 
 	return nil, errors.New("find needs text or regex")
 }
 
+// longLine is the length past which a matching line is cut down to what is around its hits, and
+// aroundHit how much is kept on either side of each.
+const (
+	longLine  = 400
+	aroundHit = 150
+)
+
+// control is a control in a snapshot line, [name](ref), which a cut must not split.
+var control = regexp.MustCompile(`\[[^\]]*\]\([^)]*\)`)
+
+// excerpt is line cut down to the parts around hits, each widened to whole words and whole controls,
+// with "…" where text was left out. A short line comes back whole.
+func excerpt(line string, hits [][]int) string {
+	if len(line) <= longLine || len(hits) == 0 {
+		return line
+	}
+
+	controls := control.FindAllStringIndex(line, -1)
+
+	// widen moves a cut at i, in the direction step, to a space outside every control (or an end).
+	widen := func(i, step int) int {
+		inside := func(i int) bool {
+			for _, span := range controls {
+				if i > span[0] && i < span[1] {
+					return true
+				}
+			}
+
+			return false
+		}
+
+		for i > 0 && i < len(line) && (line[i] != ' ' || inside(i)) {
+			i += step
+		}
+
+		return max(0, min(len(line), i))
+	}
+
+	var parts [][2]int
+
+	for _, hit := range hits {
+		start, end := widen(max(0, hit[0]-aroundHit), -1), widen(min(len(line), hit[1]+aroundHit), 1)
+		if len(parts) > 0 && start <= parts[len(parts)-1][1] {
+			parts[len(parts)-1][1] = max(parts[len(parts)-1][1], end)
+			continue
+		}
+
+		parts = append(parts, [2]int{start, end})
+	}
+
+	pieces := make([]string, len(parts))
+	for i, part := range parts {
+		pieces[i] = strings.TrimSpace(line[part[0]:part[1]])
+	}
+
+	cut := strings.Join(pieces, " … ")
+	if parts[0][0] > 0 {
+		cut = "… " + cut
+	}
+
+	if parts[len(parts)-1][1] < len(line) {
+		cut += " …"
+	}
+
+	return cut
+}
+
 // matching is the lines of snapshot that match, each with around lines on either side; a gap between
-// runs of lines is marked "…".
-func matching(snapshot Snapshot, match func(string) bool, around int, links bool) []string {
+// runs of lines is marked "…". A long matching line is cut down to what is around its hits.
+func matching(snapshot Snapshot, match func(string) [][]int, around int, links bool) []string {
 	lines := snapshot.TextLines(links)
 
 	keep := make([]bool, len(lines))
 
+	hits := make([][][]int, len(lines))
+
 	for i, line := range lines {
-		if match(line) {
+		if hits[i] = match(line); len(hits[i]) > 0 {
 			for j := max(0, i-around); j <= min(len(lines)-1, i+around); j++ {
 				keep[j] = true
 			}
@@ -212,7 +282,7 @@ func matching(snapshot Snapshot, match func(string) bool, around int, links bool
 			out = append(out, "…")
 		}
 
-		out = append(out, lines[i])
+		out = append(out, excerpt(lines[i], hits[i]))
 		last = i
 	}
 

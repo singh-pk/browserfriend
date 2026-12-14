@@ -36,9 +36,22 @@ func (t *Tool) describe() string {
 	var builder strings.Builder
 	builder.WriteString(t.config.Intro)
 
+	var minor []string
+
 	for _, name := range t.names() {
 		function := t.functions[name]
-		builder.WriteString(function.Name + "(" + signature(function.Schema, false) + ") — " + function.Summary + "\n")
+
+		call := function.Name + "(" + signature(function.Schema, false, t.config.Common...) + ")"
+		if function.Minor {
+			minor = append(minor, call)
+			continue
+		}
+
+		builder.WriteString(call + " — " + function.Summary + "\n")
+	}
+
+	if len(minor) > 0 {
+		builder.WriteString("Also: " + strings.Join(minor, ", ") + "\n")
 	}
 
 	if programs := t.programs(); len(programs) > 0 {

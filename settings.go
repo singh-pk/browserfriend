@@ -174,7 +174,7 @@ func savePort(home string, port int) error {
 func (s *Session) settingsFunctions() []Function {
 	return []Function{
 		function(false, mcptool.Func{
-			Name: "settings", Summary: "read or change the settings",
+			Name: "settings", Summary: "read or change the settings", Minor: true,
 			Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 				"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
 				"Program limits, the browser, features, passwords and captchas are set only in settings.json.",

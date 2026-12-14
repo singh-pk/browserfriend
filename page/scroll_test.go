@@ -142,9 +142,34 @@ func TestMatching(t *testing.T) {
 		t.Errorf("around 1: %s", got)
 	}
 
+	// A long line comes back as what is around its hits, cut at spaces and never inside a control.
+	filler := strings.Repeat("words of filler text ", 20)
+	long := filler + "[Sign up](e3)[Cart](e4) the bridge reopened in 1987 " + filler + "a second bridge " + filler
+	cut := excerpt(long, mustHits(t, "bridge", long))
+
+	if !strings.Contains(cut, "[Sign up](e3)[Cart](e4) the bridge reopened in 1987") || !strings.Contains(cut, "a second bridge") ||
+		strings.Count(cut, "…") != 3 || len(cut) > 2*(2*aroundHit+60) || strings.Contains(cut, "up](e3)") && !strings.Contains(cut, "[Sign up](e3)") {
+		t.Errorf("excerpt: %s", cut)
+	}
+
+	if short := "the bridge"; excerpt(short, mustHits(t, "bridge", short)) != short {
+		t.Error("a short line was cut")
+	}
+
 	for _, pair := range [][2]string{{"", ""}, {"a", "b"}, {"", "("}} {
 		if _, err := matcher(pair[0], pair[1]); err == nil {
 			t.Errorf("matcher(%q, %q) took it", pair[0], pair[1])
 		}
 	}
+}
+
+func mustHits(t *testing.T, text, line string) [][]int {
+	t.Helper()
+
+	match, err := matcher(text, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return match(line)
 }

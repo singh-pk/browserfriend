@@ -45,7 +45,7 @@ func (t *Tool) unknown(name string) error {
 // signature renders an object schema's properties as {a, b?: int, c?: x|y}: required first in their
 // order, then the optional ones by name. Strings have no type. full spells out every enum value; the
 // catalog's compact form shortens long enums.
-func signature(schema Object, full bool) string {
+func signature(schema Object, full bool, skip ...string) string {
 	properties, _ := schema["properties"].(Object)
 	if len(properties) == 0 {
 		return ""
@@ -56,12 +56,16 @@ func signature(schema Object, full bool) string {
 	var optionalKeys []string
 
 	for key := range properties {
-		if !slices.Contains(requiredKeys, key) {
+		if !slices.Contains(requiredKeys, key) && !slices.Contains(skip, key) {
 			optionalKeys = append(optionalKeys, key)
 		}
 	}
 
 	slices.Sort(optionalKeys)
+
+	if len(requiredKeys)+len(optionalKeys) == 0 {
+		return ""
+	}
 
 	parts := make([]string, 0, len(properties))
 
