@@ -103,3 +103,35 @@ func TestWireBytes(t *testing.T) {
 		}
 	}
 }
+
+// A saved program is a function on the global: it takes its arguments as args, calls the functions,
+// and counts against the program's limits. One that does not compile fails only when it is called.
+func TestSavedPrograms(t *testing.T) {
+	t.Parallel()
+
+	for name, run := range map[string]runner{"run": run, "worker": inWorker(t)} {
+		env := fakeEnv(&counters{})
+		env.Programs = map[string]string{"twice": `return [await rf.echo(args), await rf.echo(args)]`, "broken": `return (`, "echo": `return "not this"`}
+
+		for _, test := range []struct{ code, out, err string }{
+			{code: `return rf.twice({ n: 1 })`, out: `[{"n":1},{"n":1}]`},
+			{code: `return [typeof rf.twice, "twice" in rf, Object.keys(rf).includes("twice")]`, out: `["function",true,true]`},
+			{code: `return rf.echo({ a: 1 })`, out: `{"a":1}`},
+			{code: `return rf.broken({})`, err: "the saved program broken does not compile"},
+			{code: `try { await rf.broken({}) } catch (e) {} return rf.twice({})`, out: `[{},{}]`},
+		} {
+			out, err := run(context.Background(), env, testLimits, test.code)
+			if test.err != "" {
+				if err == nil || !strings.Contains(err.Error(), test.err) {
+					t.Errorf("%s: %s: got %s, %v", name, test.code, out, err)
+				}
+
+				continue
+			}
+
+			if err != nil || string(out) != test.out {
+				t.Errorf("%s: %s: got %s, %v; want %s", name, test.code, out, err, test.out)
+			}
+		}
+	}
+}

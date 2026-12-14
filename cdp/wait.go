@@ -86,7 +86,8 @@ func (t *Tab) Settle(ctx context.Context, quiet time.Duration) bool {
 		var quieted json.RawMessage
 
 		err := t.Eval(ctx, fmt.Sprintf(quietJS, milliseconds, int(SettleCap/time.Millisecond), milliseconds), &quieted)
-		if err == nil || !navigated(err) {
+		// The old page can sit quiet while the next one's server takes its time: wait for that one.
+		if (err == nil && !t.Loading()) || (err != nil && !navigated(err)) {
 			return err == nil && string(quieted) == "false"
 		}
 

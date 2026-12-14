@@ -29,6 +29,8 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
     "hover_ms": [60, 180], "click_hold_ms": [40, 110],
     "wheel_step_ms": [30, 90], "wheel_spread": 0.15,
     "key_pause_ms": [90, 350], "key_hold_ms": [60, 120],
+    "look_ms": [1500, 5000],            // how long what a page showed is looked over before the next click or next()
+    "skim_ms": [600, 2000],             // how long a screen is skimmed before the next scroll
     "input_ack_ms": 8000,               // how long an input can go unanswered before the tab counts as hidden
     "typing": { "wpm": [40, 80], "think_ms": 650, "hold_ms": 85, "interval_ms": [25, 4000] }
   },
@@ -46,7 +48,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
 
 ## Pace
 
-`timing.pace` scales every pause: moving the mouse, hovering, clicking, scrolling and typing.
+`timing.pace` scales every pause: moving the mouse, hovering, clicking, scrolling and typing. It scales looking too: before a click or `next`, what the page last showed stays on screen for `timing.look_ms`, counted from when it showed, so time your agent spent thinking counts. Before a scroll, the screen stays up for the shorter `timing.skim_ms`.
 
 | `pace` | Effect |
 |---|---|
@@ -66,6 +68,8 @@ The other `timing` settings shape the movement itself, such as how far the mouse
 |---|---|---|
 | `site_gap_ms` | `[0, 0]` | Wait between page loads on the same site. Set it to something like `[2000, 6000]` for sites that limit how often you can load pages. |
 | `captcha_gap_ms` | `[30000, 90000]` | Once a site has shown a captcha, wait this long between its page loads instead. |
+
+Clicks wait for the gap too when they'd load a page, such as a link or a form's submit button, and so does `next`. Any page that loads after a click counts toward the gap on its site.
 
 ## Prompt-injection guard
 

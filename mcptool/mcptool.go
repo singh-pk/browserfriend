@@ -38,6 +38,26 @@ type Config struct {
 	Worker  codemode.Worker // starts the process each program runs in (required)
 	// Events are the background work finished since the last result, added to each tool result.
 	Events func() []any
+	// Programs are the saved programs, asked for at each program and in the description. A name
+	// that is also a function's is left out.
+	Programs func() []Program
+}
+
+// Program is a saved program: a function body a program calls as <Global>.<Name>(args), which gets
+// its argument object as args.
+type Program struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Code        string `json:"code"`
+}
+
+// programs are the saved programs whose names are no function's.
+func (t *Tool) programs() []Program {
+	if t.config.Programs == nil {
+		return nil
+	}
+
+	return slices.DeleteFunc(t.config.Programs(), func(program Program) bool { return t.functions[program.Name] != nil })
 }
 
 // function is a registered Func: its resolved schema and its handler.

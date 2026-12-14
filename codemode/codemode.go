@@ -36,6 +36,10 @@ type Env struct {
 	// Call runs a function on its JSON arguments and returns its text, or an error carrying its message.
 	// It may run on any goroutine: batch runs several at once.
 	Call func(ctx context.Context, name string, args json.RawMessage) (string, error)
+	// Programs are saved programs a program can call as <global>.<name>(args), by name: each is a
+	// function body that gets its argument object as args and may call the functions itself. They run
+	// in the program, under its limits.
+	Programs map[string]string
 }
 
 // Limits bound one program. The server sends them to the worker, so their JSON names are part of the
@@ -221,6 +225,13 @@ func (o *globalObject) Get(key string) goja.Value {
 
 	var function goja.Value
 
+	if body, ok := o.run.env.Programs[key]; ok && !slices.Contains(o.run.env.Names, key) {
+		function = o.run.program(key, body)
+		o.functions[key] = function
+
+		return function
+	}
+
 	switch key {
 	case "batch":
 		function = o.run.vm.ToValue(o.run.batch)
@@ -238,13 +249,38 @@ func (o *globalObject) Get(key string) goja.Value {
 func (o *globalObject) Set(string, goja.Value) bool { return false }
 
 func (o *globalObject) Has(key string) bool {
-	return key == "batch" || key == "help" || slices.Contains(o.run.env.Names, key)
+	_, saved := o.run.env.Programs[key]
+
+	return saved || key == "batch" || key == "help" || slices.Contains(o.run.env.Names, key)
 }
 
 func (o *globalObject) Delete(string) bool { return false }
 
 func (o *globalObject) Keys() []string {
-	return append(append([]string{}, o.run.env.Names...), "batch", "help")
+	keys := append(append([]string{}, o.run.env.Names...), "batch", "help")
+	for name := range o.run.env.Programs {
+		if !slices.Contains(keys, name) {
+			keys = append(keys, name)
+		}
+	}
+
+	return keys
+}
+
+// program is the saved program name as a function of its argument object. One that does not compile
+// throws when called, so it spoils no other program.
+func (r *execution) program(name, body string) goja.Value {
+	compiled, err := goja.Compile("program "+name, "(async function (args) {"+body+"\n})", false)
+	if err == nil {
+		var value goja.Value
+		if value, err = r.vm.RunProgram(compiled); err == nil {
+			return value
+		}
+	}
+
+	message := fmt.Sprintf("the saved program %s does not compile: %v", name, err)
+
+	return r.vm.ToValue(func(goja.FunctionCall) goja.Value { r.throw(message); return nil })
 }
 
 // throw raises message as a JavaScript Error the program can catch.
