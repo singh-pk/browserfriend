@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -23,16 +24,31 @@ type Control struct {
 	Href  string `json:"href"`
 }
 
-// Part is a run of text or one control: a snapshot line is a list of them.
+// Part is a run of text or one control: a snapshot line is a list of them. While a snapshot is read, a
+// part can also be a frame from another origin, which TakeSnapshot reads and puts in its place.
 type Part struct {
 	Text    string
 	Control *Control
+	Frame   *FramePart
 }
 
-// UnmarshalJSON reads a string as text and an object as a control.
+// FramePart is a frame from another origin: the ref of its iframe and its address.
+type FramePart struct {
+	Ref string `json:"frame"`
+	Src string `json:"src"`
+}
+
+// UnmarshalJSON reads a string as text, an object with a frame as a frame, and any other object as a
+// control.
 func (p *Part) UnmarshalJSON(data []byte) error {
 	if len(data) > 0 && data[0] == '"' {
 		return json.Unmarshal(data, &p.Text)
+	}
+
+	var frame FramePart
+	if err := json.Unmarshal(data, &frame); err == nil && frame.Ref != "" {
+		p.Frame = &frame
+		return nil
 	}
 
 	p.Control = new(Control)
@@ -50,13 +66,106 @@ type Snapshot struct {
 	More    bool     `json:"more"`
 }
 
-// TakeSnapshot reads the page in the tab: only what is in the viewport unless full.
+// Frames from other origins a snapshot reads: at most this many, this deep. The rest are listed with
+// their address.
+const (
+	maxFrames     = 8
+	maxFrameDepth = 3
+)
+
+// Options say what a snapshot reads.
+type Options struct {
+	Full bool // the whole page, not only what is in the viewport
+	// Checkboxes reads the frames of captchas that ask for a click on a checkbox (Turnstile, reCAPTCHA's
+	// and hCaptcha's), so the agent can click it. Other captcha frames (puzzles) are never read.
+	Checkboxes bool
+}
+
+// TakeSnapshot reads the page in the tab: only what is in the viewport unless full. Closed shadow roots
+// are read as open ones, and frames from other origins in place, their controls' refs led by their
+// iframe's (e4.e2: e2 in the frame of e4).
 func TakeSnapshot(ctx context.Context, tab Tab, full bool) (Snapshot, error) {
+	return Read(ctx, tab, Options{Full: full})
+}
+
+// Read is TakeSnapshot with options.
+func Read(ctx context.Context, tab Tab, options Options) (Snapshot, error) {
+	frames := maxFrames
+	return snapshotOf(ctx, tab, options, "", 0, &frames)
+}
+
+func snapshotOf(ctx context.Context, tab Tab, options Options, prefix string, depth int, frames *int) (Snapshot, error) {
 	var snapshot Snapshot
 
-	err := tab.Eval(ctx, "(() => { "+lib+"return ("+snapshotJS+")("+cdp.QuoteJS(full)+"); })()", &snapshot)
+	revealClosed(ctx, tab)
 
-	return snapshot, err
+	if err := tab.Eval(ctx, "(() => { "+lib+"return ("+snapshotJS+")("+cdp.QuoteJS(options.Full)+", "+cdp.QuoteJS(options.Checkboxes)+"); })()", &snapshot); err != nil {
+		return snapshot, err
+	}
+
+	lines := make([][]Part, 0, len(snapshot.Lines))
+
+	for _, line := range snapshot.Lines {
+		if len(line) != 1 || line[0].Frame == nil {
+			for _, part := range line {
+				if part.Control != nil {
+					part.Control.Ref = prefix + part.Control.Ref
+				}
+			}
+
+			lines = append(lines, line)
+
+			continue
+		}
+
+		mark := line[0].Frame
+		// A frame that cannot be read, or shows nothing (an error page), is listed with its address.
+		inner, err := frameSnapshot(ctx, tab, mark.Ref, options, prefix, depth, frames)
+		if err != nil || len(inner.Lines) == 0 {
+			lines = append(lines, []Part{{Text: "[frame from another site: " + mark.Src + "]"}})
+			continue
+		}
+
+		snapshot.Captcha = snapshot.Captcha || inner.Captcha
+		lines = append(lines, inner.Lines...)
+	}
+
+	snapshot.Lines = lines
+
+	return snapshot, nil
+}
+
+// frameSnapshot reads the frame of the iframe ref in tab, when the limits allow.
+func frameSnapshot(ctx context.Context, tab Tab, ref string, options Options, prefix string, depth int, frames *int) (Snapshot, error) {
+	if depth >= maxFrameDepth || *frames <= 0 {
+		return Snapshot{}, errors.New("too many frames")
+	}
+
+	*frames--
+
+	frame, err := openFrame(ctx, tab, ref)
+	if err != nil {
+		return Snapshot{}, err
+	}
+
+	return snapshotOf(ctx, frame, options, prefix+ref+".", depth+1, frames)
+}
+
+// revealClosed hands the closed shadow roots in the document to its world (cdp.Tab.RevealClosed), in
+// rounds, as a closed root can hold another. A tab that cannot (a test's fake) is read as it is.
+func revealClosed(ctx context.Context, tab Tab) {
+	revealer, ok := tab.(interface {
+		RevealClosed(ctx context.Context, expression string) (int, error)
+	})
+	if !ok {
+		return
+	}
+
+	for round := 0; round < 3; round++ {
+		if found, err := revealer.RevealClosed(ctx, js("closedHosts", 200)); err != nil || found == 0 {
+			return
+		}
+	}
 }
 
 // Text is the snapshot as the model reads it: one line per line of the page, each control as
@@ -64,39 +173,57 @@ func TakeSnapshot(ctx context.Context, tab Tab, full bool) (Snapshot, error) {
 func (s Snapshot) Text(links bool) string {
 	var builder strings.Builder
 
-	for _, line := range s.Lines {
-		for _, part := range line {
-			control := part.Control
-			if control == nil {
-				builder.WriteString(part.Text)
-				continue
-			}
+	for _, line := range s.TextLines(links) {
+		builder.WriteString(line)
+		builder.WriteByte('\n')
+	}
 
-			label := control.Name
-			if control.Role != "link" {
-				label = control.Role
-				if control.Name != "" {
-					label += ": " + control.Name
-				}
-			}
+	return builder.String()
+}
 
-			if control.Value != "" {
-				label += " = " + strconv.Quote(control.Value)
-			}
+// TextLines is Text as a list of lines.
+func (s Snapshot) TextLines(links bool) []string {
+	lines := make([]string, len(s.Lines))
+	for i, line := range s.Lines {
+		lines[i] = lineText(line, links)
+	}
 
-			if control.State != "" {
-				label += " (" + control.State + ")"
-			}
+	return lines
+}
 
-			target := control.Ref
-			if links && control.Href != "" {
-				target += " " + control.Href
-			}
+// lineText is one line of Text, without its newline.
+func lineText(line []Part, links bool) string {
+	var builder strings.Builder
 
-			builder.WriteString("[" + label + "](" + target + ")")
+	for _, part := range line {
+		control := part.Control
+		if control == nil {
+			builder.WriteString(part.Text)
+			continue
 		}
 
-		builder.WriteByte('\n')
+		label := control.Name
+		if control.Role != "link" {
+			label = control.Role
+			if control.Name != "" {
+				label += ": " + control.Name
+			}
+		}
+
+		if control.Value != "" {
+			label += " = " + strconv.Quote(control.Value)
+		}
+
+		if control.State != "" {
+			label += " (" + control.State + ")"
+		}
+
+		target := control.Ref
+		if links && control.Href != "" {
+			target += " " + control.Href
+		}
+
+		builder.WriteString("[" + label + "](" + target + ")")
 	}
 
 	return builder.String()
@@ -116,6 +243,18 @@ func Query(ctx context.Context, tab Tab, body string) (json.RawMessage, error) {
 }
 
 // Upload puts files on the file input a snapshot named ref.
-func Upload(ctx context.Context, tab *cdp.Tab, ref string, files []string) error {
-	return tab.SetFiles(ctx, js("element", ref), files)
+func Upload(ctx context.Context, tab Tab, ref string, files []string) error {
+	target, ref, err := Resolve(ctx, tab, ref)
+	if err != nil {
+		return err
+	}
+
+	setter, ok := target.(interface {
+		SetFiles(ctx context.Context, expression string, files []string) error
+	})
+	if !ok {
+		return errors.New("this page cannot take files")
+	}
+
+	return setter.SetFiles(ctx, js("element", ref), files)
 }

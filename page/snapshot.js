@@ -2,11 +2,11 @@
 // strings and controls ({ref, role, name, value, state, href}). Hidden content (display, visibility,
 // opacity, zero-size clipped boxes such as sr-only text) never appears. Refs stay the same for an
 // element as long as the document lives (pageTools.ref). Only what is in the viewport unless full. A
-// frame from the same site is read in place; a frame from another site, which this script cannot read,
-// is listed with its address to open.
-(full => {
-  const viewWidth = innerWidth;
-  const viewHeight = innerHeight;
+// frame from the same origin is read in place; a frame from another origin, which this script cannot
+// read, is a part {frame: ref, src} that Go reads in the frame's own world and puts in its place. Run in
+// such a frame, the script reads the part of the page the frame shows (pageTools.place).
+((full, checkboxes) => {
+  const place = pageTools.place();
 
   const MAX_NAME = 100;
   const MAX_VALUE = 100;
@@ -43,8 +43,15 @@
 
   const HEADING = /^H([1-6])$/;
 
+  // Frames that serve ads: listed with their address, not read.
+  const AD_FRAMES = /doubleclick\.net|googlesyndication\.com|adservice\.|amazon-adsystem\.com|adnxs\.com|taboola\.com|outbrain\.com|criteo\.|moatads\.com/;
+
   // Frames that hold a captcha; "captcha" covers reCAPTCHA and hCaptcha.
   const CAPTCHA_FRAMES = 'iframe[src*="captcha"], iframe[src*="challenges.cloudflare"], iframe[src*="arkoselabs"]';
+
+  // The captcha frames that only ask for a click on a checkbox: Turnstile, reCAPTCHA's anchor and
+  // hCaptcha's checkbox. Read when checkboxes is on; a puzzle's frame never is.
+  const CHECKBOX_FRAMES = 'iframe[src*="challenges.cloudflare"], iframe[src*="recaptcha"][src*="/anchor"], iframe[src*="hcaptcha"][src*="frame=checkbox"]';
 
   // Cloudflare's "checking your browser" page.
   const CHALLENGE_TITLE = /^Just a moment/;
@@ -53,8 +60,8 @@
 
   // Where the document being read sits: boxes in a frame are measured from the frame's corner, so shift
   // moves them to the page's, and clip is the part of the page the frame shows.
-  let shift = { x: 0, y: 0 };
-  let clip = { top: 0, left: 0, bottom: viewHeight, right: viewWidth };
+  let shift = { x: place.x, y: place.y };
+  let clip = place.clip;
 
   const inView = box => box.bottom + shift.y > clip.top && box.top + shift.y < clip.bottom && box.right + shift.x > clip.left && box.left + shift.x < clip.right;
 
@@ -76,7 +83,7 @@
     // Anything else that takes a click or the keyboard focus, unless it holds controls of its own: a
     // focusable column or card is read for what is in it.
     if (!element.hasAttribute('onclick') && element.getAttribute('tabindex') !== '0') return null;
-    return element.shadowRoot || holdsControls(element) ? null : 'clickable';
+    return pageTools.root(element) || holdsControls(element) ? null : 'clickable';
   }
 
   const INNER_CONTROLS = ['a[href]', 'button', 'input:not([type=hidden])', 'select', 'textarea', 'summary', '[onclick]',
@@ -84,7 +91,14 @@
 
   // Whether root holds a control, in its own tree or a shadow root anywhere in it.
   function holdsControls(root) {
-    return !!root.querySelector(INNER_CONTROLS) || [...root.querySelectorAll('*')].some(element => element.shadowRoot && holdsControls(element.shadowRoot));
+    return !!root.querySelector(INNER_CONTROLS) || [...root.querySelectorAll('*')].some(element => pageTools.root(element) && holdsControls(pageTools.root(element)));
+  }
+
+  // Whether element is a checkbox or radio made see-through so its label can draw it (a custom
+  // checkbox): the label shows, and a click on the box still reaches the input.
+  function drawnByLabel(element) {
+    return element.tagName === 'INPUT' && (element.type === 'checkbox' || element.type === 'radio') && element.checkVisibility()
+      && !!element.labels?.[0]?.checkVisibility({ opacityProperty: true });
   }
 
   // The text of the elements an aria-labelledby lists.
@@ -247,7 +261,7 @@
 
     // display:contents draws no box of its own, only its children's, so only they can be checked.
     if (style.display !== 'contents') {
-      if (!element.checkVisibility({ opacityProperty: true })) return;
+      if (!element.checkVisibility({ opacityProperty: true }) && !drawnByLabel(element)) return;
 
       // Screen-reader-only text is drawn in a box of a pixel or less with the overflow clipped: a
       // person never sees it, so the model does not read it.
@@ -270,7 +284,7 @@
     } else if (role) {
       if (full || inView(box)) add(control(element, role));
     } else {
-      for (const child of element.shadowRoot?.childNodes || []) walk(child, visible);
+      for (const child of pageTools.root(element)?.childNodes || []) walk(child, visible);
       for (const child of element.childNodes) walk(child, visible);
     }
 
@@ -278,11 +292,14 @@
     if (isBlock) endLine();
   }
 
-  // frame reads a frame from the same site in place, its boxes shifted to the page's and clipped to the
-  // frame; a frame from another site is listed with its address. A captcha's frame is neither: the
-  // snapshot reports it as captcha.
+  // frame reads a frame from the same origin in place, its boxes shifted to the page's and clipped to the
+  // frame; a frame from another origin is a part for Go to read, and an ad's frame is listed with its
+  // address. A captcha's frame is none of these: the snapshot reports it as captcha.
   function frame(element, box) {
-    if (element.matches(CAPTCHA_FRAMES)) return;
+    if (element.matches(CAPTCHA_FRAMES)) {
+      sawCaptcha = true; // a captcha in a shadow root is not found by the query at the end
+      if (!(checkboxes && element.matches(CHECKBOX_FRAMES))) return;
+    }
 
     let inner = null;
     try {
@@ -309,10 +326,12 @@
     if (box.width < MIN_FRAME || box.height < MIN_FRAME || !/^https?:/.test(element.src)) return;
     if (!full && !inView(box)) return;
     endLine();
-    add('[frame from another site: ' + element.src.slice(0, MAX_HREF) + ']');
+    if (AD_FRAMES.test(element.src)) add('[frame from another site: ' + element.src.slice(0, MAX_HREF) + ']');
+    else current.push({ frame: pageTools.ref(element), src: element.src.slice(0, MAX_HREF) });
     endLine();
   }
 
+  let sawCaptcha = false;
   walk(document.body, true);
   endLine();
 
@@ -320,7 +339,7 @@
     url: location.href,
     title: document.title,
     lines,
-    captcha: !!document.querySelector(CAPTCHA_FRAMES) || CHALLENGE_TITLE.test(document.title),
-    more: !full && scrollY + viewHeight < document.documentElement.scrollHeight - 4,
+    captcha: sawCaptcha || !!document.querySelector(CAPTCHA_FRAMES) || CHALLENGE_TITLE.test(document.title),
+    more: !full && !window.__bfFrame && scrollY + innerHeight < document.documentElement.scrollHeight - 4,
   };
 })

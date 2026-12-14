@@ -29,7 +29,10 @@ type Tab struct {
 
 	mutex sync.Mutex
 	world runtime.ExecutionContextID // isolated world in the current document, 0 when unknown
-	ready chan struct{}              // DOMContentLoaded: the document can be read
+
+	frames   map[cdp.FrameID]*Frame // frames of the current document read so far (see Frame)
+	children []target.SessionID     // sessions of frames in processes of their own
+	ready    chan struct{}          // DOMContentLoaded: the document can be read
 
 	mouseX, mouseY float64          // where the pointer was left: the next path starts there
 	typing         *humanize.Typist // typing session, see typist
@@ -127,7 +130,9 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 
 // Detach drops the session and leaves the tab open.
 func (t *Tab) Detach(ctx context.Context) error {
+	t.detachFrames(ctx)
 	t.forget()
+
 	return t.browser.Call(ctx, "Target.detachFromTarget", map[string]any{"sessionId": t.session}, nil)
 }
 
@@ -216,7 +221,8 @@ func (t *Tab) dispatch() {
 			var navigation page.EventFrameNavigated
 			if jsonv2.Unmarshal(received.Params, &navigation, chromedp.DefaultUnmarshalOptions) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
 				t.mutex.Lock()
-				t.world = 0 // a new document: the old isolated world is gone
+				t.world = 0 // a new document: the old isolated world is gone, and its frames
+				t.frames = nil
 				t.mutex.Unlock()
 			}
 		}
@@ -353,21 +359,23 @@ func (t *Tab) isolatedWorld(ctx context.Context) (runtime.ExecutionContextID, er
 // Eval evaluates expression in an isolated world (the page's DOM, not its JavaScript globals) and decodes the
 // JSON result into out (nil to ignore it). Promises are awaited.
 func (t *Tab) Eval(ctx context.Context, expression string, out any) error {
+	return evaluate(ctx, t, expression, out)
+}
+
+// evaluate is Eval in where; a world the document took with it when it navigated is made again once.
+func evaluate(ctx context.Context, where scope, expression string, out any) error {
 	for attempt := 0; attempt < 2; attempt++ {
-		world, err := t.isolatedWorld(ctx)
+		world, err := where.context(ctx)
 		if err != nil {
 			return err
 		}
 
 		var result runtime.EvaluateResult
 
-		err = t.Call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "contextId": world, "returnByValue": true, "awaitPromise": true}, &result)
+		err = where.call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "contextId": world, "returnByValue": true, "awaitPromise": true}, &result)
 		if err != nil {
 			if attempt == 0 && navigated(err) {
-				t.mutex.Lock()
-				t.world = 0 // navigated meanwhile: make a new world
-				t.mutex.Unlock()
-
+				where.reset() // navigated meanwhile: make a new world
 				continue
 			}
 
@@ -375,12 +383,7 @@ func (t *Tab) Eval(ctx context.Context, expression string, out any) error {
 		}
 
 		if result.ExceptionDetails != nil {
-			message := result.ExceptionDetails.Text
-			if result.ExceptionDetails.Exception != nil && result.ExceptionDetails.Exception.Description != "" {
-				message = result.ExceptionDetails.Exception.Description
-			}
-
-			return errors.New("script error: " + message)
+			return errors.New("script error: " + exceptionText(result.ExceptionDetails))
 		}
 
 		if out != nil && result.Result != nil && len(result.Result.Value) > 0 {
@@ -396,13 +399,17 @@ func (t *Tab) Eval(ctx context.Context, expression string, out any) error {
 // SetFiles puts files on the file input that expression (run in the isolated world) evaluates to, as if the
 // person picked them in the file dialog.
 func (t *Tab) SetFiles(ctx context.Context, expression string, files []string) error {
-	world, err := t.isolatedWorld(ctx)
+	return setFiles(ctx, t, expression, files)
+}
+
+func setFiles(ctx context.Context, where scope, expression string, files []string) error {
+	world, err := where.context(ctx)
 	if err != nil {
 		return err
 	}
 
 	var result runtime.EvaluateResult
-	if err := t.Call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "contextId": world}, &result); err != nil {
+	if err := where.call(ctx, "Runtime.evaluate", map[string]any{"expression": expression, "contextId": world}, &result); err != nil {
 		return err
 	}
 
@@ -410,9 +417,9 @@ func (t *Tab) SetFiles(ctx context.Context, expression string, files []string) e
 		return errors.New("file input not found")
 	}
 
-	defer t.Call(ctx, "Runtime.releaseObject", map[string]any{"objectId": result.Result.ObjectID}, nil)
+	defer where.call(ctx, "Runtime.releaseObject", map[string]any{"objectId": result.Result.ObjectID}, nil)
 
-	return t.Call(ctx, "DOM.setFileInputFiles", map[string]any{"files": files, "objectId": result.Result.ObjectID}, nil)
+	return where.call(ctx, "DOM.setFileInputFiles", map[string]any{"files": files, "objectId": result.Result.ObjectID}, nil)
 }
 
 // Back goes one step back in the tab's history, as the browser's back button does, and waits for the
