@@ -114,6 +114,14 @@ func (b *Browser) read() {
 				continue
 			}
 
+			// A message that does not parse (a key twice, say) came whole off the socket, so the
+			// connection goes on: the call it answers fails, an event is dropped.
+			var syntax *jsonv2.SyntacticError
+			if errors.As(err, &syntax) {
+				b.unreadable(message.ID, err)
+				continue
+			}
+
 			b.mutex.Lock()
 
 			b.err = err
@@ -146,6 +154,18 @@ func (b *Browser) read() {
 		if tab != nil {
 			tab.events.push(event{Method: string(message.Method), Params: message.Params})
 		}
+	}
+}
+
+// unreadable fails call id, if it is waiting, with err, the reason its reply could not be read.
+func (b *Browser) unreadable(id int64, err error) {
+	b.mutex.Lock()
+	replies := b.pending[id]
+	delete(b.pending, id)
+	b.mutex.Unlock()
+
+	if replies != nil {
+		replies <- &cdproto.Message{ID: id, Error: &cdproto.Error{Code: -1, Message: "unreadable reply: " + err.Error()}}
 	}
 }
 
@@ -191,7 +211,10 @@ func (b *Browser) call(ctx context.Context, session target.SessionID, method str
 		return ctx.Err()
 	case answer, ok := <-replies:
 		if !ok {
-			return errClosed
+			b.mutex.Lock()
+			defer b.mutex.Unlock()
+
+			return fmt.Errorf("%w: %w", errClosed, b.err)
 		}
 
 		if answer.Error != nil {
