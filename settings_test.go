@@ -21,7 +21,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatalf("the defaults do not pass their own check: %v", err)
 	}
 
-	if settings.Browser.Port != 9230 || settings.Browser.Kind != "chrome" || settings.Guard != "cut" || settings.Timing != cdp.DefaultTiming ||
+	if settings.Browser.Port != 9230 || settings.Browser.Kind != "chrome" || settings.Guard != "cut" || settings.Captchas != "checkbox" || settings.Timing != cdp.DefaultTiming ||
 		settings.SiteGap != (humanize.Range{}) || settings.CaptchaGap != (humanize.Range{30000, 90000}) ||
 		settings.Program.TimeMs != 120000 || settings.Program.Calls != 100 || settings.Program.Result != 100000 || settings.Program.Parallel != 4 {
 		t.Errorf("defaults: %+v", settings)
@@ -203,7 +203,7 @@ func TestSettingsFunction(t *testing.T) {
 		t.Errorf("passwords changed for the session: %v", err)
 	}
 
-	if _, err := server.settings(ctx, json.RawMessage(`{"captchas": "checkbox"}`)); err == nil || !strings.Contains(err.Error(), "captchas is set only in settings.json") {
+	if _, err := server.settings(ctx, json.RawMessage(`{"captchas": "person"}`)); err == nil || !strings.Contains(err.Error(), "captchas is set only in settings.json") {
 		t.Errorf("captchas changed for the session: %v", err)
 	}
 

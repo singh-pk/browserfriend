@@ -1,0 +1,365 @@
+{
+  "set": "challenges",
+  "mode": "watch",
+  "network": "home",
+  "when": "2026-12-15T12:58:51+05:30",
+  "browser": "159.0.8154.59",
+  "browserfriend": "v0.2.12-4-g47c0600-dirty",
+  "judge": "claude-opus-5-5",
+  "protocol": "Stealth Bench V2 observation (20 s and 60 s), one scroll between; judge prompt from stealth_bench/v2/judge.py",
+  "repetitions": 2,
+  "attempts": 26,
+  "passed": 22,
+  "unresolved": 0,
+  "pass_pct": 84.6,
+  "upper_bound_pct": 84.6,
+  "counts": {
+    "accessible": 10,
+    "bot_block": 2,
+    "fail": 2,
+    "pass": 12
+  },
+  "plain": {
+    "passed": 15,
+    "pass_pct": 57.7,
+    "both_passed": 15,
+    "only_browserfriend": 7,
+    "only_plain": 0,
+    "browserfriend_pct_of_plain": 100
+  },
+  "results": [
+    {
+      "task_id": "cloudflare-antibot",
+      "url": "https://www.scrapingcourse.com/antibot-challenge",
+      "tests": "Cloudflare antibot challenge",
+      "repetition": 1,
+      "outcome": "pass",
+      "detail": "Antibot Challenge - ScrapingCourse.com",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ],
+      "plain": "fail"
+    },
+    {
+      "task_id": "cloudflare-antibot",
+      "url": "https://www.scrapingcourse.com/antibot-challenge",
+      "tests": "Cloudflare antibot challenge",
+      "repetition": 2,
+      "outcome": "pass",
+      "detail": "Antibot Challenge - ScrapingCourse.com",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ],
+      "plain": "fail"
+    },
+    {
+      "task_id": "cloudflare-challenge",
+      "url": "https://www.scrapingcourse.com/cloudflare-challenge",
+      "tests": "Cloudflare managed challenge",
+      "repetition": 1,
+      "outcome": "pass",
+      "detail": "Cloudflare Challenge - ScrapingCourse.com",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ],
+      "plain": "fail"
+    },
+    {
+      "task_id": "cloudflare-challenge",
+      "url": "https://www.scrapingcourse.com/cloudflare-challenge",
+      "tests": "Cloudflare managed challenge",
+      "repetition": 2,
+      "outcome": "pass",
+      "detail": "Cloudflare Challenge - ScrapingCourse.com",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ],
+      "plain": "fail"
+    },
+    {
+      "task_id": "footlocker",
+      "url": "https://www.footlocker.com/",
+      "tests": "real site",
+      "repetition": 1,
+      "outcome": "accessible",
+      "detail": "The final snapshot at 60s shows the full Foot Locker homepage: the nav bar, the search box, and promo tiles such as \"40% OFF Jordan Apparel\". Its text includes product listings like \"Up to 70% Off Sale\" with prices. No challenge or block appears.",
+      "vendors": [
+        "queue-it"
+      ],
+      "plain": "accessible"
+    },
+    {
+      "task_id": "footlocker",
+      "url": "https://www.footlocker.com/",
+      "tests": "real site",
+      "repetition": 2,
+      "outcome": "accessible",
+      "detail": "The final screenshot at 60s shows the full Foot Locker homepage with no challenge on it: the search bar, the nav menu (Men, Women, Kids, Sale), and promo tiles like \"40% OFF Jordan Apparel\" with \"Shop Now\" links. The page text also lists real products with prices.",
+      "vendors": [
+        "queue-it"
+      ],
+      "plain": "accessible"
+    },
+    {
+      "task_id": "hyatt",
+      "url": "https://www.hyatt.com/",
+      "tests": "real site",
+      "repetition": 1,
+      "outcome": "accessible",
+      "detail": "The final screenshot shows Hyatt's real homepage at /loyalty/en-US with a working hotel search form (\"Destination\", check-in/checkout dates, \"FIND HOTELS\") and the \"MEMBERS SAVE MORE\" section. Only a cookie banner sits over it, and there is no challenge or block.",
+      "vendors": [
+        "cloudflare"
+      ],
+      "plain": "uncertain"
+    },
+    {
+      "task_id": "hyatt",
+      "url": "https://www.hyatt.com/",
+      "tests": "real site",
+      "repetition": 2,
+      "outcome": "accessible",
+      "detail": "The final screenshot shows the real Hyatt homepage at hyatt.com/loyalty/en-US. It has a working hotel search form (Destination, check-in and checkout dates, \"FIND HOTELS\"), plus \"MEMBERS SAVE MORE\" and \"MORE PLACES TO DISCOVER\". Only a cookie banner covers part of it; there's no CAPTCHA or block page.",
+      "vendors": [
+        "cloudflare"
+      ],
+      "plain": "uncertain"
+    },
+    {
+      "task_id": "leboncoin",
+      "url": "https://www.leboncoin.fr/",
+      "tests": "real site",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "detail": "Both screenshots, including the final one at 60s, show a full-page leboncoin \"Verification Required\" slider CAPTCHA (\"Slide right to secure your access\") citing \"Automated (bot) activity on your network\". The homepage text in the DOM is hidden behind this challenge, which was never solved.",
+      "vendors": [
+        "datadome"
+      ],
+      "plain": "bot_block"
+    },
+    {
+      "task_id": "leboncoin",
+      "url": "https://www.leboncoin.fr/",
+      "tests": "real site",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "detail": "At 60s the page still shows leboncoin's \"Verification Required\" slider challenge (\"Slide right to secure your access\") and the message \"Automated (bot) activity on your network\". The site returned HTTP 403.",
+      "vendors": [
+        "datadome"
+      ],
+      "plain": "bot_block"
+    },
+    {
+      "task_id": "nike",
+      "url": "https://www.nike.com/",
+      "tests": "real site",
+      "repetition": 1,
+      "outcome": "accessible",
+      "detail": "The request redirected to Nike's India store (nike.in), and the full homepage loaded. The final screenshot shows the nav (New \u0026 Featured, Men, Women, Kids, Jordan), the \"DELIVER ON SUNDAY.\" hero banner, and the text lists products with prices such as \"Nike Zoom Skylon 11 ... ₹11,995\". There is no challenge or block page.",
+      "vendors": [
+        "akamai"
+      ],
+      "plain": "accessible"
+    },
+    {
+      "task_id": "nike",
+      "url": "https://www.nike.com/",
+      "tests": "real site",
+      "repetition": 2,
+      "outcome": "accessible",
+      "detail": "nike.com redirected to the regional Nike India homepage, \"Nike. Just Do It. Nike IN\". The final screenshot shows the full nav, the \"DELIVER ON SUNDAY.\" hero and product listings with prices, such as \"Nike Pegasus 42 GORE-TEX ₹15,995\". There is no challenge or block.",
+      "vendors": [
+        "akamai"
+      ],
+      "plain": "accessible"
+    },
+    {
+      "task_id": "nowsecure",
+      "url": "https://nowsecure.nl/",
+      "tests": "Cloudflare challenge (nodriver's test page)",
+      "repetition": 1,
+      "outcome": "pass",
+      "detail": "nowsecure.nl",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "nowsecure",
+      "url": "https://nowsecure.nl/",
+      "tests": "Cloudflare challenge (nodriver's test page)",
+      "repetition": 2,
+      "outcome": "pass",
+      "detail": "nowsecure.nl",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "recaptcha-v3",
+      "url": "https://recaptcha-demo.appspot.com/recaptcha-v3-request-scores.php",
+      "tests": "reCAPTCHA v3 score (0.7 or more passes)",
+      "repetition": 1,
+      "outcome": "pass",
+      "detail": "score 0.9",
+      "vendors": [
+        "recaptcha"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "recaptcha-v3",
+      "url": "https://recaptcha-demo.appspot.com/recaptcha-v3-request-scores.php",
+      "tests": "reCAPTCHA v3 score (0.7 or more passes)",
+      "repetition": 2,
+      "outcome": "pass",
+      "detail": "score 0.9",
+      "vendors": [
+        "recaptcha"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "ticketmaster",
+      "url": "https://www.ticketmaster.com/",
+      "tests": "real site",
+      "repetition": 1,
+      "outcome": "accessible",
+      "detail": "The final screenshot shows the full Ticketmaster homepage: a \"P!NK Live at Sphere\" promo, a working search bar, and event listings under \"HAPPENING THIS WEEK\". The only overlay is a cookie banner, and there is no CAPTCHA or block.",
+      "vendors": [
+        "recaptcha",
+        "kasada"
+      ],
+      "plain": "accessible"
+    },
+    {
+      "task_id": "ticketmaster",
+      "url": "https://www.ticketmaster.com/",
+      "tests": "real site",
+      "repetition": 2,
+      "outcome": "accessible",
+      "detail": "At 60s the final screenshot shows the full Ticketmaster homepage. It has the search bar, a \"It's A Wonderful Life: A Live Radio Play\" hero and event listings like \"HAPPENING THIS WEEK\". The only thing on top is a cookie banner (\"Your Privacy Choices\"), and there's no CAPTCHA or block.",
+      "vendors": [
+        "recaptcha",
+        "kasada"
+      ],
+      "plain": "accessible"
+    },
+    {
+      "task_id": "turnstile-invisible",
+      "url": "https://peet.ws/turnstile-test/invisible.html",
+      "tests": "Turnstile, invisible",
+      "repetition": 1,
+      "outcome": "pass",
+      "detail": "token issued",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "turnstile-invisible",
+      "url": "https://peet.ws/turnstile-test/invisible.html",
+      "tests": "Turnstile, invisible",
+      "repetition": 2,
+      "outcome": "pass",
+      "detail": "token issued",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "turnstile-managed",
+      "url": "https://peet.ws/turnstile-test/managed.html",
+      "tests": "Turnstile, managed (may ask for a click)",
+      "repetition": 1,
+      "outcome": "fail",
+      "detail": "no token",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ],
+      "plain": "fail"
+    },
+    {
+      "task_id": "turnstile-managed",
+      "url": "https://peet.ws/turnstile-test/managed.html",
+      "tests": "Turnstile, managed (may ask for a click)",
+      "repetition": 2,
+      "outcome": "fail",
+      "detail": "no token",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ],
+      "plain": "fail"
+    },
+    {
+      "task_id": "turnstile-non-interactive",
+      "url": "https://peet.ws/turnstile-test/non-interactive.html",
+      "tests": "Turnstile, no click",
+      "repetition": 1,
+      "outcome": "pass",
+      "detail": "token issued",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "turnstile-non-interactive",
+      "url": "https://peet.ws/turnstile-test/non-interactive.html",
+      "tests": "Turnstile, no click",
+      "repetition": 2,
+      "outcome": "pass",
+      "detail": "token issued",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ],
+      "plain": "pass"
+    },
+    {
+      "task_id": "zillow",
+      "url": "https://www.zillow.com/",
+      "tests": "real site",
+      "repetition": 1,
+      "outcome": "accessible",
+      "detail": "At 60s the final screenshot shows the real Zillow homepage. It has the \"Rentals. Homes. Agents. Loans.\" hero, a working address search box, the nav bar and BuyAbility listings, with no challenge or block visible.",
+      "vendors": [
+        "perimeterx"
+      ],
+      "plain": "accessible"
+    },
+    {
+      "task_id": "zillow",
+      "url": "https://www.zillow.com/",
+      "tests": "real site",
+      "repetition": 2,
+      "outcome": "accessible",
+      "detail": "The final screenshot at 60s shows the normal Zillow homepage. It has the \"Rentals. Homes. Agents. Loans.\" hero, a working address search box, the navigation bar and the BuyAbility section, with no CAPTCHA or block page.",
+      "vendors": [
+        "perimeterx"
+      ],
+      "plain": "bot_block"
+    }
+  ],
+  "judge_usd": 2.7024524
+}

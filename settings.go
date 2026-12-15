@@ -63,7 +63,7 @@ func defaults() Settings {
 	settings.CaptchaGap = humanize.Range{30000, 90000}
 	settings.Guard = "cut"
 	settings.Passwords = "allow"
-	settings.Captchas = "person"
+	settings.Captchas = "checkbox"
 	settings.ReturnFocus = true
 	settings.Tabs.Max, settings.Tabs.IdleMinutes = 5, 10
 	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4

@@ -38,6 +38,10 @@ done
 description = "bot-detection sites in a visible Chrome; results to detect/results and the README"
 run = "go run ./detect"
 
+[tasks.access]
+description = "real sites and bot checks in a visible Chrome, judged by claude -p; name the network: mise run access -- -network home [-set stealthbench -reps 2] [-mode agent] [-plain]"
+run = "go run ./detect/access"
+
 [tasks.release-files]
 description = "build every platform's binary into dist/, pin their SHA-256 in plugin/release.json, and set VERSION in package.json and its copies (mise run manifests)"
 usage = 'arg "<version>" help="the version without the v, e.g. 0.2.0"'

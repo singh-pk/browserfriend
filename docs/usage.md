@@ -40,7 +40,7 @@ Use `browserfriend start` instead if you installed with Go. Options such as `--h
 
 ## When it needs you
 
-When a page shows a captcha, your agent is told, and it can ask you to solve it in the browser window. browserfriend then waits longer between page loads on that site. If you'd rather your agent click "Verify you are human" checkboxes itself, set [`captchas`](settings.md#captchas) to `checkbox`. Picture puzzles are always left to you.
+When a captcha asks you to tick "Verify you are human" or "I'm not a robot", your agent clicks the box itself, the way you would. Picture puzzles are always left to you: your agent is told, and it can ask you to solve one in the browser window. browserfriend then waits longer between page loads on that site. If you'd rather solve every captcha yourself, set [`captchas`](settings.md#captchas) to `person`.
 
 With the [`session` feature](settings.md#features) turned on, your agent can also bring a tab to the front for you, for a captcha, a sign-in or anything else it needs a person for. That tab stays open after the session ends, so you can finish in your own time.
 
