@@ -100,18 +100,6 @@ func TestSignals(t *testing.T) {
 	}
 }
 
-func mcpText(result *mcp.CallToolResult) string {
-	var builder strings.Builder
-
-	for _, content := range result.Content {
-		if textContent, ok := content.(*mcp.TextContent); ok {
-			builder.WriteString(textContent.Text)
-		}
-	}
-
-	return builder.String()
-}
-
 // Without --home the settings come from ~/.browserfriend.
 func TestDefaultHome(t *testing.T) {
 	home := t.TempDir()

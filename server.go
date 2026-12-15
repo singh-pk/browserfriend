@@ -286,6 +286,12 @@ func StartBrowser(home string, urls []string) error {
 	return browser.Start(config, urls)
 }
 
+// BrowserConfig is the browser of the server whose home folder is home, as its settings.json says: an
+// error when the settings are refused. It is what browserfriend doctor checks.
+func BrowserConfig(home string) (browser.Config, error) {
+	return homeConfig(home)
+}
+
 // homeConfig is the browser of the server whose home folder is home.
 func homeConfig(home string) (browser.Config, error) {
 	settings, err := load(home)

@@ -11,6 +11,8 @@ You don't use browserfriend directly. You ask your agent for something, and your
 - [What your agent sees](#what-your-agent-sees)
 - [Functions](#functions)
 - [Example programs](#example-programs)
+- [Saved programs](#saved-programs)
+- [From a shell](#from-a-shell)
 
 ## Asking your agent
 
@@ -175,3 +177,18 @@ return bf.order_status({ order: "1042" });
 ```
 
 Each program is a file in the `programs` folder of browserfriend's home (`~/.browserfriend/programs/order_status.js`): a first line with its description, then its code. They stay on your computer. You can read, change or delete them there, or add your own. The tool's description lists them for every new session, so your agent knows what's there, and `bf.help("order_status")` shows one's code. A saved program runs inside the program that calls it, in the same sandbox and under the same limits, and it can call any function, including other saved programs. Saving a name again replaces it, and saving it with empty `code` deletes it.
+
+## From a shell
+
+You can run a program yourself, without an agent, the way your agent would. browserfriend prints what it returns:
+
+```sh
+npx browserfriend run -e 'bf.open({ url: "news.ycombinator.com" }); return bf.query({ js: `return [...document.querySelectorAll(".titleline > a")].slice(0, 3).map(a => a.innerText)` })'
+npx browserfriend run program.js        # a program in a file
+cat program.js | npx browserfriend run -  # or on standard input
+```
+
+It uses the same browser, profile and settings as your agent, so your sign-ins and saved programs work too, as in `npx browserfriend run -e 'return bf.order_status({ order: "1042" })'`. Messages along the way, such as a page asking for you, go to standard error. If the program fails, the error goes there too and `run` exits with status 1, so a script can tell.
+
+The browser closes when `run` ends, unless it was open already, such as after `start`. `npx browserfriend stop` closes a browser left open. `npx browserfriend version` prints the version, and `npx browserfriend help` lists every command.
+

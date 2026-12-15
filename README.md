@@ -82,7 +82,7 @@ codex plugin add browserfriend@browserfriend
 { "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }
 ```
 
-Some clients name the key differently, such as `servers` in VS Code.
+Some clients name the key differently, such as `servers` in VS Code. Or let it add itself to every client it finds: `npx browserfriend setup`.
 
 Then ask your agent: *"Open news.ycombinator.com and list the top 5 stories."*
 

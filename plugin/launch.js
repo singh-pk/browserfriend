@@ -56,7 +56,8 @@ async function binary() {
 
 binary().then(
   (executable) => {
-    const child = spawn(executable, process.argv.slice(2), { stdio: 'inherit', windowsHide: true });
+    // BF_LAUNCHER tells browserfriend setup that this copy came from npm, so clients should start it with npx.
+    const child = spawn(executable, process.argv.slice(2), { stdio: 'inherit', windowsHide: true, env: { ...process.env, BF_LAUNCHER: 'node' } });
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal));
     child.on('error', (err) => fail(`${executable} could not start: ${err.message}`));
     child.on('exit', (code, signal) => process.exit(code ?? 128 + (os.constants.signals[signal] || 0)));
