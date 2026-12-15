@@ -7,6 +7,7 @@ browserfriend works with any app that supports MCP servers. It runs on macOS, Li
 - [Claude Code](#claude-code)
 - [Codex](#codex)
 - [Any other MCP client (npx)](#any-other-mcp-client-npx)
+- [Let it set itself up](#let-it-set-itself-up)
 - [With Go](#with-go)
 - [Updating](#updating)
 - [Where it keeps its files](#where-it-keeps-its-files)
@@ -38,14 +39,28 @@ Cursor, VS Code, Claude Desktop, Windsurf, Cline, Zed and other clients start an
 
 Some clients name the key differently, such as `servers` in VS Code. The command and arguments stay the same.
 
+## Let it set itself up
+
+Rather than edit settings by hand, let browserfriend add itself to the MCP clients it finds on your computer:
+
+```sh
+npx browserfriend setup
+```
+
+It installs the plugin in Claude Code and Codex, and adds the entry above to Cursor, VS Code, Claude Desktop, Windsurf and Gemini CLI. A client that already has browserfriend is left as it is, and a settings file it changes is first copied to the same name with `.before-browserfriend` added. To set up only some clients, name them, as in `npx browserfriend setup cursor vscode`. Add `--dry-run` to see what it would do without changing anything. Restart the clients afterwards.
+
+If something doesn't work, `npx browserfriend doctor` checks the browser, your settings and each client, and says what to fix.
+
 ## With Go
 
 If you'd rather not use Node, install it with Go and add it to your client:
 
 ```sh
 go install github.com/singh-pk/browserfriend/cmd/browserfriend@latest
-claude mcp add browserfriend -- browserfriend   # or: codex mcp add browserfriend -- browserfriend
+browserfriend setup
 ```
+
+`setup` adds the program you just installed to your clients. To add it to one client by hand instead, use `claude mcp add browserfriend -- browserfriend` or `codex mcp add browserfriend -- browserfriend`.
 
 Ready-made downloads for every platform are on the [releases page](https://github.com/singh-pk/browserfriend/releases).
 

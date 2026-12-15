@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -45,7 +46,55 @@ type exitCode int
 
 func (c exitCode) Error() string { return "exit status " + strconv.Itoa(int(c)) }
 
-// run serves MCP on stdin and stdout, or runs one program as the worker (codemode.WorkerCommand).
+// commands are the subcommands; with none, browserfriend serves MCP.
+var commands = []struct{ name, args, summary string }{
+	{"start", "[url...]", "open the browser for you, such as to sign in; it stays open"},
+	{"stop", "", "close the browser browserfriend started"},
+	{"run", "[file | - | -e code]", "run a program as your agent would, and print its result"},
+	{"doctor", "", "check the browser, settings and MCP clients, and say what to fix"},
+	{"setup", "[client...]", "add browserfriend to your MCP clients: those it finds, or those named"},
+	{"version", "", "print the version"},
+	{"help", "", "print this"},
+}
+
+// options are the flags. home and config are taken before or after a subcommand.
+type options struct {
+	home, config, eval string
+	dryRun, version    bool
+}
+
+// flagSet is the flags for command ("" for serving): the shared ones, and the command's own.
+func flagSet(command string, o *options, stderr io.Writer) *flag.FlagSet {
+	flags := flag.NewFlagSet("browserfriend "+command, flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.StringVar(&o.home, "home", o.home, "folder for the browser profile and settings.json (default ~/.browserfriend)")
+	flags.StringVar(&o.config, "config", o.config, "a project's tool: its global, intro, home and the MCP servers whose tools it adds (see docs/embedding.md)")
+
+	switch command {
+	case "":
+		flags.BoolVar(&o.version, "version", false, "print the version")
+	case "run":
+		flags.StringVar(&o.eval, "e", "", "the program itself, instead of a file")
+	case "setup":
+		flags.BoolVar(&o.dryRun, "dry-run", false, "show what would change, and change nothing")
+	}
+
+	flags.Usage = func() {
+		fmt.Fprint(stderr, "Usage:\n  browserfriend [flags]"+strings.Repeat(" ", 22)+"serve MCP on stdin and stdout, for your agent\n")
+
+		for _, c := range commands {
+			fmt.Fprintf(stderr, "  %-42s %s\n", strings.TrimSpace("browserfriend "+c.name+" "+c.args), c.summary)
+		}
+
+		fmt.Fprint(stderr, "\nFlags:\n")
+		flags.PrintDefaults()
+	}
+
+	return flags
+}
+
+// run serves MCP on stdin and stdout, runs a subcommand, or runs one program as the worker
+// (codemode.WorkerCommand).
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if len(args) > 0 && args[0] == codemode.WorkerCommand {
 		if code := codemode.Serve(stdin, stdout, version); code != 0 {
@@ -55,22 +104,30 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return nil
 	}
 
-	flags := flag.NewFlagSet("browserfriend", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	flags.Usage = func() {
-		fmt.Fprint(stderr, "Usage:\n  browserfriend [flags]                 serve MCP on stdin and stdout\n"+
-			"  browserfriend [flags] start [url...]  open the browser for the person, such as to sign in; it stays open\n")
-		flags.PrintDefaults()
-	}
+	var o options
 
-	home := flags.String("home", "", "folder for the browser profile and settings.json (default ~/.browserfriend)")
-
-	configFile := flags.String("config", "", "a project's tool: its global, intro, home and the MCP servers whose tools it adds (see docs/embedding.md)")
+	flags := flagSet("", &o, stderr)
 	err := flags.Parse(args)
+	rest, command := flags.Args(), ""
 
-	start := err == nil && flags.Arg(0) == "start"
-	if start { // flags may follow start too: browserfriend start --home /path https://site.example
-		err = flags.Parse(flags.Args()[1:])
+	if err == nil && len(rest) > 0 {
+		command = rest[0]
+		if command == "help" {
+			flagSet("", &o, stdout).Usage()
+			return nil
+		}
+
+		if !slices.ContainsFunc(commands, func(c struct{ name, args, summary string }) bool { return c.name == command }) {
+			fmt.Fprintf(stderr, "browserfriend: no command %q\n", command)
+			flags.Usage()
+
+			return exitCode(2)
+		}
+
+		// flags may follow the command too: browserfriend start --home /path https://site.example
+		flags = flagSet(command, &o, stderr)
+		err = flags.Parse(rest[1:])
+		rest = flags.Args()
 	}
 
 	switch {
@@ -78,47 +135,84 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return nil
 	case err != nil:
 		return exitCode(2) // as flag.ExitOnError: Parse printed the error and the usage
+	case o.version || command == "version":
+		fmt.Fprintln(stdout, "browserfriend", version)
+		return nil
 	}
 
 	project := projectConfig{Global: "bf"}
-	if *configFile != "" {
-		if err := readConfig(*configFile, &project); err != nil {
+	if o.config != "" {
+		if err := readConfig(o.config, &project); err != nil {
 			return err
 		}
 	}
 
-	*home = cmp.Or(*home, project.Home, "~/.browserfriend")
-	if rest, ok := strings.CutPrefix(*home, "~/"); ok {
-		userHome, err := os.UserHomeDir()
-		if err != nil {
-			return err
-		}
-
-		*home = filepath.Join(userHome, rest)
-	}
-
-	if start {
-		return browserfriend.StartBrowser(*home, flags.Args())
-	}
-
-	executable, err := os.Executable()
+	home, err := homeFolder(cmp.Or(o.home, project.Home))
 	if err != nil {
 		return err
 	}
 
-	if executable, err = filepath.EvalSymlinks(executable); err != nil {
-		return err
+	switch command {
+	case "start":
+		return browserfriend.StartBrowser(home, rest)
+	case "stop":
+		return browserfriend.CloseBrowser(home)
+	case "run":
+		return runCommand(home, project, o.eval, rest, stdin, stdout, stderr)
+	case "doctor":
+		return doctor(home, o.home, stdout)
+	case "setup":
+		return setup(o.home, o.config, rest, o.dryRun, stdout)
 	}
 
-	session, err := browserfriend.New(browserfriend.Options{Home: *home, Worker: codemode.Command(executable, version)})
+	// The plugin's launcher passes on SIGTERM and SIGHUP too: each ends the server so its tabs close.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+
+	session, tool, _, err := newTool(ctx, home, project)
 	if err != nil {
 		return err
 	}
 	defer session.Close()
 
-	// The plugin's launcher passes on SIGTERM and SIGHUP too: each ends the server so its tabs close.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	defer stop()
+	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
+	tool.Register(mcpServer)
+
+	return mcpServer.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})
+}
+
+// homeFolder is home with ~/ expanded; empty means ~/.browserfriend.
+func homeFolder(home string) (string, error) {
+	home = cmp.Or(home, "~/.browserfriend")
+
+	rest, ok := strings.CutPrefix(home, "~/")
+	if !ok {
+		return home, nil
+	}
+
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(userHome, rest), nil
+}
+
+// newTool is the session on home and its tool, with the project's servers added, as an agent gets it.
+func newTool(ctx context.Context, home string, project projectConfig) (*browserfriend.Session, *mcptool.Tool, mcptool.Config, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return nil, nil, mcptool.Config{}, err
+	}
+
+	if executable, err = filepath.EvalSymlinks(executable); err != nil {
+		return nil, nil, mcptool.Config{}, err
+	}
+
+	session, err := browserfriend.New(browserfriend.Options{Home: home, Worker: codemode.Command(executable, version)})
+	if err != nil {
+		return nil, nil, mcptool.Config{}, err
+	}
 
 	config := session.Config(project.Global)
 	if project.Intro != "" {
@@ -129,13 +223,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	session.AddTo(tool)
 
 	if err := session.Import(ctx, tool, project.Servers); err != nil {
-		return err
+		session.Close()
+		return nil, nil, mcptool.Config{}, err
 	}
 
-	mcpServer := mcp.NewServer(&mcp.Implementation{Name: "browserfriend", Version: version}, nil)
-	tool.Register(mcpServer)
-
-	return mcpServer.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})
+	return session, tool, config, nil
 }
 
 type nopCloser struct{ io.Writer }
