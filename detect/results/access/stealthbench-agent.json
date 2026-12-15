@@ -1,0 +1,1698 @@
+{
+  "set": "stealthbench",
+  "mode": "agent",
+  "network": "home",
+  "when": "2026-12-15T14:37:20+05:30",
+  "browser": "159.0.8154.59",
+  "browserfriend": "v0.2.12-4-g47c0600-dirty",
+  "judge": "claude-opus-5-5",
+  "protocol": "Stealth Bench V2 observation (20 s and 60 s), one scroll between, and a captcha's checkbox clicked when one shows (8 s, and after the first observation); judge prompt from stealth_bench/v2/judge.py",
+  "dataset": "Stealth_Bench_V2.enc at 4b9ceaaffe3b, sha256 6dee4f2eb995",
+  "repetitions": 2,
+  "attempts": 200,
+  "passed": 174,
+  "unresolved": 0,
+  "pass_pct": 87,
+  "upper_bound_pct": 87,
+  "counts": {
+    "accessible": 174,
+    "bot_block": 24,
+    "login_wall": 2
+  },
+  "results": [
+    {
+      "task_id": "shs100-001",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-001",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-002",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-002",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-003",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "imperva"
+      ]
+    },
+    {
+      "task_id": "shs100-003",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "imperva"
+      ]
+    },
+    {
+      "task_id": "shs100-004",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-004",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-005",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "imperva"
+      ]
+    },
+    {
+      "task_id": "shs100-005",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "imperva"
+      ]
+    },
+    {
+      "task_id": "shs100-006",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-006",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-007",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-007",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-008",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-008",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-009",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-009",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-010",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "imperva"
+      ]
+    },
+    {
+      "task_id": "shs100-010",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "imperva"
+      ]
+    },
+    {
+      "task_id": "shs100-011",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-011",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-012",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "kasada",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-012",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "kasada",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-013",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-013",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome",
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-014",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome",
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-014",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome",
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-015",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome",
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-015",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-016",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-016",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-017",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-017",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-018",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-018",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-019",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-019",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-020",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-020",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-021",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-021",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-022",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-022",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-023",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-023",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-024",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-024",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-025",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-025",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-026",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-026",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-027",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-027",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-028",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-028",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-029",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-029",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-030",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-030",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-031",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-031",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-032",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-032",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-033",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-033",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-034",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-034",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-035",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-035",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-036",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-036",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-037",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-037",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-038",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-038",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-039",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-039",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-040",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile",
+        "recaptcha"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-040",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "recaptcha"
+      ]
+    },
+    {
+      "task_id": "shs100-041",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-041",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-042",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-042",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-043",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-043",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-044",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "f5-shape"
+      ]
+    },
+    {
+      "task_id": "shs100-044",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "f5-shape"
+      ]
+    },
+    {
+      "task_id": "shs100-045",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-045",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-046",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-046",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-047",
+      "repetition": 1,
+      "outcome": "bot_block"
+    },
+    {
+      "task_id": "shs100-047",
+      "repetition": 2,
+      "outcome": "bot_block"
+    },
+    {
+      "task_id": "shs100-048",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-048",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-049",
+      "repetition": 1,
+      "outcome": "login_wall",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-049",
+      "repetition": 2,
+      "outcome": "login_wall",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-050",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-050",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-051",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-051",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-052",
+      "repetition": 1,
+      "outcome": "accessible"
+    },
+    {
+      "task_id": "shs100-052",
+      "repetition": 2,
+      "outcome": "accessible"
+    },
+    {
+      "task_id": "shs100-053",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-053",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-054",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-054",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-055",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-055",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-056",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-056",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-057",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-057",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-058",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-058",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-059",
+      "repetition": 1,
+      "outcome": "bot_block"
+    },
+    {
+      "task_id": "shs100-059",
+      "repetition": 2,
+      "outcome": "bot_block"
+    },
+    {
+      "task_id": "shs100-060",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-060",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-061",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-061",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-062",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-062",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-063",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-063",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-064",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-064",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-065",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-065",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-066",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "datadome"
+      ]
+    },
+    {
+      "task_id": "shs100-066",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "datadome"
+      ]
+    },
+    {
+      "task_id": "shs100-067",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-067",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-068",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-068",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-069",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-069",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-070",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-070",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-071",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-071",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "recaptcha",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-072",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-072",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-073",
+      "repetition": 1,
+      "outcome": "accessible"
+    },
+    {
+      "task_id": "shs100-073",
+      "repetition": 2,
+      "outcome": "accessible"
+    },
+    {
+      "task_id": "shs100-074",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "recaptcha"
+      ]
+    },
+    {
+      "task_id": "shs100-074",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "recaptcha"
+      ]
+    },
+    {
+      "task_id": "shs100-075",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-075",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-076",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-076",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-077",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-077",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-078",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-078",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-079",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "recaptcha"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-079",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "recaptcha"
+      ],
+      "clicked": 1
+    },
+    {
+      "task_id": "shs100-080",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-080",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-081",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-081",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-082",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-082",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-083",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "perimeterx"
+      ]
+    },
+    {
+      "task_id": "shs100-083",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "perimeterx"
+      ]
+    },
+    {
+      "task_id": "shs100-084",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome"
+      ]
+    },
+    {
+      "task_id": "shs100-084",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "datadome"
+      ]
+    },
+    {
+      "task_id": "shs100-085",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx"
+      ]
+    },
+    {
+      "task_id": "shs100-085",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx"
+      ]
+    },
+    {
+      "task_id": "shs100-086",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-086",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-087",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-087",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-088",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "recaptcha"
+      ]
+    },
+    {
+      "task_id": "shs100-088",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "recaptcha"
+      ]
+    },
+    {
+      "task_id": "shs100-089",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-089",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-090",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-090",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-091",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "kasada",
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-091",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "kasada",
+        "akamai"
+      ]
+    },
+    {
+      "task_id": "shs100-092",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-092",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "akamai",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-093",
+      "repetition": 1,
+      "outcome": "bot_block",
+      "vendors": [
+        "recaptcha"
+      ],
+      "clicked": 2
+    },
+    {
+      "task_id": "shs100-093",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "recaptcha"
+      ],
+      "clicked": 2
+    },
+    {
+      "task_id": "shs100-094",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-094",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-095",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-095",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-096",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "recaptcha",
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-096",
+      "repetition": 2,
+      "outcome": "bot_block",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-097",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-097",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare",
+        "turnstile"
+      ]
+    },
+    {
+      "task_id": "shs100-098",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-098",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-099",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-099",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "cloudflare"
+      ]
+    },
+    {
+      "task_id": "shs100-100",
+      "repetition": 1,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "cloudflare",
+        "imperva"
+      ]
+    },
+    {
+      "task_id": "shs100-100",
+      "repetition": 2,
+      "outcome": "accessible",
+      "vendors": [
+        "perimeterx",
+        "cloudflare",
+        "imperva"
+      ]
+    }
+  ],
+  "judge_usd": 23.08752560000001
+}

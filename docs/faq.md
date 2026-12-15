@@ -81,9 +81,9 @@ Detection is an arms race, so no tool can promise never to be flagged. Your IP a
 
 ### Can it solve captchas?
 
-It doesn't solve puzzles. When a page shows a captcha, your agent is told, and it can ask you to solve it in the browser window.
+It clicks a captcha's checkbox the way you would, but it doesn't solve puzzles. When a captcha shows one, your agent is told, and it can ask you to solve it in the browser window.
 
-If you set [`captchas`](settings.md#captchas) to `checkbox`, your agent can click a captcha's checkbox itself, the way you would: Cloudflare Turnstile, reCAPTCHA's "I'm not a robot" and hCaptcha's checkbox. With the optional [session feature](settings.md#features) on, it brings that tab to the front for you. browserfriend also waits longer between pages on that site afterwards.
+The checkboxes it clicks are Cloudflare Turnstile, reCAPTCHA's "I'm not a robot" and hCaptcha's. If you'd rather solve every captcha yourself, set [`captchas`](settings.md#captchas) to `person`. With the optional [session feature](settings.md#features) on, it brings that tab to the front for you. browserfriend also waits longer between pages on that site afterwards.
 
 ### How do I make it faster?
 

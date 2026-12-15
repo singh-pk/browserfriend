@@ -38,7 +38,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
   "passwords": "allow",                 // allow or refuse typing into password fields
-  "captchas": "person",                 // person, or checkbox to let the agent click captcha checkboxes
+  "captchas": "checkbox",               // checkbox lets the agent click captcha checkboxes; person leaves captchas to you
   "return_focus": true,                 // on macOS, give your focus back when a page's pop-up takes it
   "tabs": { "max": 5, "idle_minutes": 10 }, // the session's own tabs at once, and when an unused one closes
   "program": { "time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4 },
@@ -106,8 +106,8 @@ Set `"return_focus": false` to let pop-ups come to the front. This setting only 
 
 | `captchas` | What happens |
 |---|---|
-| `person` (default) | A captcha is yours. Snapshots leave its frame out, and your agent is told the page shows a captcha so it can ask you to solve it. |
-| `checkbox` | Your agent sees the checkbox of a captcha that asks for one and can click it like any control: Cloudflare Turnstile, reCAPTCHA's "I'm not a robot" and hCaptcha's checkbox. The click is a person's: a mouse path, a pause, a press. If the captcha then shows a picture puzzle, that stays yours: puzzle frames are never read. |
+| `person` | A captcha is yours. Snapshots leave its frame out, and your agent is told the page shows a captcha so it can ask you to solve it. |
+| `checkbox` (default) | Your agent sees the checkbox of a captcha that asks for one and can click it like any control: Cloudflare Turnstile, reCAPTCHA's "I'm not a robot" and hCaptcha's checkbox. The click is a person's: a mouse path, a pause, a press. If the captcha then shows a picture puzzle, that stays yours: puzzle frames are never read. |
 
 `captchas` is set only in `settings.json`, like `passwords`: whether your agent clicks captchas is your decision, not one a page can talk it into.
 
