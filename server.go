@@ -130,6 +130,15 @@ func (s *Session) Config(global string) mcptool.Config {
 	}
 }
 
+// IdleMinutes is tabs.idle_minutes as the session has it now: how long its tabs stay open unused, 0 for
+// always. A process that keeps the session between programs ends it after as long.
+func (s *Session) IdleMinutes() int {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	return s.sessionSettings.Tabs.IdleMinutes
+}
+
 // Function is one browserfriend function: what the model sees of it, whether it acts (changes a page,
 // the browser or the session's tabs) or only reads, and its handler, which takes the function's JSON
 // arguments. AddTo adds the session's functions to an mcptool.Tool; Functions gives them for a tool of

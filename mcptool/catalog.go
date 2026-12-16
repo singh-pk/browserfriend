@@ -127,3 +127,17 @@ func parameterNotes(schema Object) []string {
 
 	return notes
 }
+
+// Reference is the tool's description as the model sees it, then every function's full help: all of
+// it at once, for an agent that reads it ahead of time, such as from a skill.
+func (t *Tool) Reference() string {
+	var builder strings.Builder
+
+	builder.WriteString(t.describe())
+
+	for _, name := range t.names() {
+		builder.WriteString("\n\n" + t.help(t.functions[name]))
+	}
+
+	return builder.String()
+}

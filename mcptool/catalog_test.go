@@ -80,3 +80,20 @@ func TestParameterNotes(t *testing.T) {
 		t.Errorf("parameterNotes = %q", got)
 	}
 }
+
+// Reference is the description, then each function's full help.
+func TestReference(t *testing.T) {
+	t.Parallel()
+	fixture := newFixture(t)
+	reference := fixture.tool.Reference()
+
+	if !strings.HasPrefix(reference, fixture.tool.describe()+"\n\n") {
+		t.Errorf("doesn't start with the description:\n%s", reference)
+	}
+
+	for _, name := range fixture.tool.names() {
+		if help, _ := fixture.tool.Help(name); !strings.Contains(reference, "\n\n"+help) {
+			t.Errorf("leaves out %s's help:\n%s", name, reference)
+		}
+	}
+}

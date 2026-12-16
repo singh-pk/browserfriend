@@ -13,11 +13,14 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// runCommand runs one program as an agent's would, in a session of its own on home, and prints its
-// result to stdout: a returned string as its text, anything else as JSON or CSV, as the agent reads it.
-// What the session noticed along the way (a cut instruction, a captcha) goes to stderr. The program
-// comes from -e, from a file, or from stdin with -. A failed program prints why and exits 1.
-func runCommand(home string, project projectConfig, eval string, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+// runCommand runs one program as an agent's would and prints its result to stdout: a returned string
+// as its text, anything else as JSON or CSV, as the agent reads it. What the session noticed along the
+// way (a cut instruction, a captcha) goes to stderr. The program comes from -e, from a file, or from
+// stdin with -. A failed program prints why and exits 1.
+//
+// It runs in the background session (session.go), so the next program goes on in the same tabs; with
+// once, in a session of its own that ends with it, closing its tabs.
+func runCommand(home string, project projectConfig, config, eval string, once bool, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	code, err := programSource(eval, args, stdin)
 	if err != nil {
 		fmt.Fprintln(stderr, "browserfriend run:", err)
@@ -27,30 +30,57 @@ func runCommand(home string, project projectConfig, eval string, args []string, 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
-	session, tool, config, err := newTool(ctx, home, project)
-	if err != nil {
-		return err
-	}
-	defer session.Close() // closes the tabs the program opened, as when an agent's session ends
+	var response sessionResponse
 
-	result := tool.RunProgram(ctx, code)
-
-	if config.Events != nil {
-		if events := config.Events(); len(events) > 0 {
-			data, _ := json.Marshal(events)
-			fmt.Fprintln(stderr, "browserfriend: events:", string(data))
+	if once {
+		response, err = runOnce(ctx, home, project, code)
+	} else {
+		var info sessionInfo
+		if info, err = ensureSession(ctx, home, config); err == nil {
+			response, err = info.call(ctx, sessionRequest{Code: code})
 		}
 	}
 
-	text := mcpText(result)
-	if result.IsError {
-		fmt.Fprintln(stderr, "browserfriend run:", text)
+	if ctx.Err() != nil {
+		fmt.Fprintln(stderr, "browserfriend run: interrupted")
+		return exitCode(130) // as a shell reports a program ended by Ctrl-C
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if len(response.Events) > 0 {
+		fmt.Fprintln(stderr, "browserfriend: events:", string(response.Events))
+	}
+
+	if response.Error {
+		fmt.Fprintln(stderr, "browserfriend run:", response.Text)
 		return exitCode(1)
 	}
 
-	fmt.Fprintln(stdout, strings.TrimRight(text, "\n"))
+	fmt.Fprintln(stdout, strings.TrimRight(response.Text, "\n"))
 
 	return nil
+}
+
+// runOnce runs code in a session of its own on home, and ends the session: its tabs close, and the
+// browser it started, unless something is open for the person.
+func runOnce(ctx context.Context, home string, project projectConfig, code string) (sessionResponse, error) {
+	session, tool, config, err := newTool(ctx, home, project)
+	if err != nil {
+		return sessionResponse{}, err
+	}
+	defer session.Close()
+
+	result := tool.RunProgram(ctx, code)
+	response := sessionResponse{Text: mcpText(result), Error: result.IsError}
+
+	if events := config.Events(); len(events) > 0 {
+		response.Events, _ = json.Marshal(events)
+	}
+
+	return response, nil
 }
 
 // programSource is the program: eval, or the file named, or stdin when it is "-".

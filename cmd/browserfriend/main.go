@@ -49,18 +49,19 @@ func (c exitCode) Error() string { return "exit status " + strconv.Itoa(int(c)) 
 // commands are the subcommands; with none, browserfriend serves MCP.
 var commands = []struct{ name, args, summary string }{
 	{"start", "[url...]", "open the browser for you, such as to sign in; it stays open"},
-	{"stop", "", "close the browser browserfriend started"},
-	{"run", "[file | - | -e code]", "run a program as your agent would, and print its result"},
+	{"stop", "", "end run's background session, and close the browser browserfriend started"},
+	{"run", "[file | - | -e code]", "run a program as your agent would and print its result; the next run goes on in its tabs"},
 	{"doctor", "", "check the browser, settings and MCP clients, and say what to fix"},
 	{"setup", "[client...]", "add browserfriend to your MCP clients: those it finds, or those named"},
+	{"skill", "[install [client...]]", "print the guide for an agent using browserfriend from a shell; install adds the skill that points agents to it"},
 	{"version", "", "print the version"},
 	{"help", "", "print this"},
 }
 
 // options are the flags. home and config are taken before or after a subcommand.
 type options struct {
-	home, config, eval string
-	dryRun, version    bool
+	home, config, eval    string
+	dryRun, version, once bool
 }
 
 // flagSet is the flags for command ("" for serving): the shared ones, and the command's own.
@@ -75,7 +76,8 @@ func flagSet(command string, o *options, stderr io.Writer) *flag.FlagSet {
 		flags.BoolVar(&o.version, "version", false, "print the version")
 	case "run":
 		flags.StringVar(&o.eval, "e", "", "the program itself, instead of a file")
-	case "setup":
+		flags.BoolVar(&o.once, "once", false, "run in a session of its own that ends with the program, closing its tabs, instead of the background session the next run goes on in")
+	case "setup", "skill":
 		flags.BoolVar(&o.dryRun, "dry-run", false, "show what would change, and change nothing")
 	}
 
@@ -117,17 +119,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 			return nil
 		}
 
-		if !slices.ContainsFunc(commands, func(c struct{ name, args, summary string }) bool { return c.name == command }) {
+		if !slices.ContainsFunc(commands, func(c struct{ name, args, summary string }) bool { return c.name == command }) && command != sessionCommand {
 			fmt.Fprintf(stderr, "browserfriend: no command %q\n", command)
 			flags.Usage()
 
 			return exitCode(2)
 		}
 
-		// flags may follow the command too: browserfriend start --home /path https://site.example
+		// flags may follow the command too, and go among its words: browserfriend start --home /path
+		// https://site.example, browserfriend setup cursor --dry-run
 		flags = flagSet(command, &o, stderr)
-		err = flags.Parse(rest[1:])
-		rest = flags.Args()
+		rest, err = parseAmong(flags, rest[1:])
 	}
 
 	switch {
@@ -152,17 +154,39 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 
+	// The background session is a process of its own, started elsewhere: it gets absolute paths.
+	config := o.config
+	if config != "" {
+		if config, err = filepath.Abs(config); err != nil {
+			return err
+		}
+	}
+
+	if home, err = filepath.Abs(home); err != nil {
+		return err
+	}
+
 	switch command {
 	case "start":
 		return browserfriend.StartBrowser(home, rest)
 	case "stop":
+		if info, ok := readSessionInfo(home); ok {
+			if err := stopSession(context.Background(), home, info); err != nil {
+				return err
+			}
+		}
+
 		return browserfriend.CloseBrowser(home)
 	case "run":
-		return runCommand(home, project, o.eval, rest, stdin, stdout, stderr)
+		return runCommand(home, project, config, o.eval, o.once, rest, stdin, stdout, stderr)
+	case sessionCommand:
+		return serveSession(home, project, config)
 	case "doctor":
 		return doctor(home, o.home, stdout)
 	case "setup":
 		return setup(o.home, o.config, rest, o.dryRun, stdout)
+	case "skill":
+		return skill(home, project, o, rest, stdout, stderr)
 	}
 
 	// The plugin's launcher passes on SIGTERM and SIGHUP too: each ends the server so its tabs close.
@@ -259,4 +283,31 @@ func readConfig(file string, project *projectConfig) error {
 	}
 
 	return nil
+}
+
+// parseAmong parses flags wherever they are among args, and returns the other words in their order.
+// After --, every word is one of them.
+func parseAmong(flags *flag.FlagSet, args []string) ([]string, error) {
+	var words []string
+
+	for len(args) > 0 {
+		if err := flags.Parse(args); err != nil {
+			return nil, err
+		}
+
+		rest := flags.Args()
+
+		// Parse stops at the first word, or just after a --, which it drops.
+		if parsed := len(args) - len(rest); parsed > 0 && args[parsed-1] == "--" {
+			return append(words, rest...), nil
+		}
+
+		if len(rest) == 0 {
+			break
+		}
+
+		words, args = append(words, rest[0]), rest[1:]
+	}
+
+	return words, nil
 }

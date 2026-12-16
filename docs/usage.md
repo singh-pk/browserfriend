@@ -190,5 +190,14 @@ cat program.js | npx browserfriend run -  # or on standard input
 
 It uses the same browser, profile and settings as your agent, so your sign-ins and saved programs work too, as in `npx browserfriend run -e 'return bf.order_status({ order: "1042" })'`. Messages along the way, such as a page asking for you, go to standard error. If the program fails, the error goes there too and `run` exits with status 1, so a script can tell.
 
-The browser closes when `run` ends, unless it was open already, such as after `start`. `npx browserfriend stop` closes a browser left open. `npx browserfriend version` prints the version, and `npx browserfriend help` lists every command.
+Each `run` goes on where the last one stopped: in the same tabs, on the same current tab, with each site's pacing kept. So a script can open a page in one step and read or click in the next, the way your agent works through a task:
+
+```sh
+npx browserfriend run -e 'bf.open({ url: "news.ycombinator.com" })'
+npx browserfriend run -e 'return bf.snapshot()'   # the page the last run opened
+```
+
+The first `run` starts a small background process that keeps the session. It ends, closing its tabs, after `tabs.idle_minutes` with no `run` (10 by default), or when you run `npx browserfriend stop`, which closes the browser too. Pressing Ctrl-C ends the program that's running, and the next `run` can start straight away. To run one program in a session of its own that ends with it, add `--once`.
+
+For an agent that has only a shell, `npx browserfriend skill` prints a guide to all of this and every function, and `npx browserfriend skill install` adds a skill that points the agent to it ([install](install.md#as-a-skill-for-agents-with-only-a-shell)). `npx browserfriend version` prints the version, and `npx browserfriend help` lists every command.
 
