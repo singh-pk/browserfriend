@@ -1,6 +1,7 @@
 // Command snapshot renders candidate page snapshots for the token comparison (bench/README.md): it
 // opens each URL in a throwaway headless Chrome, takes the snapshot in both scopes, and writes every
-// shape and encoding to out/<page>/<variant>.txt. For the pages in records, it also writes the list a
+// shape and encoding to out/<page>/<variant>.txt, and the page's HTML (the DOM as rendered) to
+// out/<page>/full-html.txt. For the pages in records, it also writes the list a
 // program would pull from the page as JSON, CSV and TOON: out/<page>/records-<encoding>.txt.
 package main
 
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/singh-pk/browserfriend/bench/kit"
 	"github.com/singh-pk/browserfriend/browser"
 	"github.com/singh-pk/browserfriend/cdp"
 	"github.com/singh-pk/browserfriend/mcptool"
@@ -68,8 +70,15 @@ func load(webSocket, pageURL, out string) error {
 	session.Tab.Settle(ctx, 1500*time.Millisecond)
 	time.Sleep(2 * time.Second)
 
-	dir := filepath.Join(out, slug(pageURL))
+	dir := filepath.Join(out, kit.Slug(pageURL))
 	os.MkdirAll(dir, 0o755)
+
+	var html string
+	if err := session.Tab.Eval(ctx, "document.documentElement.outerHTML", &html); err != nil {
+		return err
+	}
+
+	os.WriteFile(filepath.Join(dir, "full-html.txt"), []byte(html), 0o644)
 
 	if script, ok := records[pageURL]; ok {
 		if err := writeRecords(ctx, session.Tab, script, dir); err != nil {
@@ -122,13 +131,6 @@ func writeRecords(ctx context.Context, tab *cdp.Tab, script, dir string) error {
 	}
 
 	return nil
-}
-
-func slug(pageURL string) string {
-	pageURL = strings.TrimPrefix(strings.TrimPrefix(pageURL, "https://"), "http://")
-	slug := strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(pageURL), "-"), "-")
-
-	return slug[:min(40, len(slug))]
 }
 
 // variants: A is the controls only; B the whole page with controls inline, Bh with link targets.

@@ -198,13 +198,35 @@ function setUpCodeCopyButtons() {
   }
 }
 
-// A table wider than its column scrolls, so it can take keyboard focus to be scrolled.
+// A table wider than its column scrolls, so it can take keyboard focus to be scrolled. Each one is a
+// region named for its section, numbered when a section has more than one, as regions need names of their own.
 function setUpScrollableTables() {
+  const names = new Set();
+
   for (const box of document.querySelectorAll(".table")) {
     if (box.scrollWidth > box.clientWidth) {
-      Object.assign(box, { tabIndex: 0, role: "region", ariaLabel: "Table, scrolls sideways" });
+      const section = headingBefore(box);
+      const name = (count) =>
+        `Table${count > 1 ? ` ${count}` : ""}${section ? ` in ${section}` : ""}, scrolls sideways`;
+      let count = 1;
+
+      while (names.has(name(count))) count++;
+
+      names.add(name(count));
+      Object.assign(box, { tabIndex: 0, role: "region", ariaLabel: name(count) });
     }
   }
+}
+
+// The text of the nearest heading before an element, or "" if there is none.
+function headingBefore(element) {
+  for (let at = element; at; at = at.parentElement) {
+    for (let before = at.previousElementSibling; before; before = before.previousElementSibling) {
+      if (/^H[1-6]$/.test(before.tagName)) return before.textContent.trim();
+    }
+  }
+
+  return "";
 }
 
 // The Markdown comes from the page's .md address.

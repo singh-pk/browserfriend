@@ -11,7 +11,9 @@ import (
 )
 
 // The test site: a shop, a signup form, a table, an article, docs, an endless feed. Every page is
-// plain HTML; the site records what agents submit, so a task's check can read it.
+// plain HTML; the site records what agents submit, so a task's check can read it. The feed's posts are
+// as tall as a real feed's, so its first ten overflow any window and more load only as a person
+// scrolls.
 
 type product struct {
 	ID              int
@@ -246,7 +248,7 @@ func (s *site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		page(w, "Feed", `<h1>Feed</h1><div id="posts"></div><p id="end">Loading…</p><script>
 let n = 0, busy = false;
 async function more() { if (busy || n >= 6) return; busy = true; const r = await fetch('/feed.json?page=' + n++); const items = await r.json();
-  for (const it of items) { const d = document.createElement('article'); d.innerHTML = '<b>@' + it.user + '</b> ' + it.text + ' · ' + it.likes + ' likes'; posts.append(d); }
+  for (const it of items) { const d = document.createElement('article'); d.style.cssText = 'min-height:90px;border-bottom:1px solid #ddd;padding:8px 0'; d.innerHTML = '<b>@' + it.user + '</b> ' + it.text + ' · ' + it.likes + ' likes'; posts.append(d); }
   end.textContent = n >= 6 ? 'No more posts' : 'Scroll for more'; busy = false; }
 more(); addEventListener('scroll', () => { if (innerHeight + scrollY > document.body.scrollHeight - 300) more(); });</script>`)
 	case path == "/feed.json":
