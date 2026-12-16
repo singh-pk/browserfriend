@@ -13,6 +13,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
 - [Pace](#pace)
 - [Per-site pacing](#per-site-pacing)
 - [Prompt-injection guard](#prompt-injection-guard)
+- [Sites](#sites)
 - [Program limits](#program-limits)
 - [Browser](#browser)
 - [Features](#features)
@@ -39,6 +40,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
   "guard": "cut",                       // cut, stop or off
   "passwords": "allow",                 // allow or refuse typing into password fields
   "captchas": "checkbox",               // checkbox lets the agent click captcha checkboxes; person leaves captchas to you
+  "sites": { "allow": [], "confirm": [] }, // the only sites the agent may visit, and sites where changes wait for your yes
   "return_focus": true,                 // on macOS, give your focus back when a page's pop-up takes it
   "tabs": { "max": 5, "idle_minutes": 10 }, // the session's own tabs at once, and when an unused one closes
   "program": { "time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4 },
@@ -111,6 +113,35 @@ Set `"return_focus": false` to let pop-ups come to the front. This setting only 
 
 `captchas` is set only in `settings.json`, like `passwords`: whether your agent clicks captchas is your decision, not one a page can talk it into.
 
+## Sites
+
+Two lists keep an agent working in your accounts to what you intend. Both are empty by default, which means no limits.
+
+| Setting | What happens |
+|---|---|
+| `sites.allow` | The only sites your agent's tabs load pages from. Opening a page elsewhere fails, and a link, a redirect or a form that leads elsewhere is stopped, leaving the page as it was. A window a page opens on another site is closed. |
+| `sites.confirm` | Sites where sending a change waits for your yes: a form sent, a payment, anything other than reading. Your AI app asks you the first time in a session; after a yes, the agent does the step again. After a no, changes on that site stay stopped for the session. |
+
+A site covers its subdomains: `bank.com` covers `www.bank.com` and `pay.bank.com`. Name sites without `https://` or a path:
+
+```json
+{ "sites": { "allow": ["shop.com", "bank.com"], "confirm": ["bank.com"] } }
+```
+
+With both lists, put a site in `confirm` into `allow` too, or its pages won't load at all.
+
+The browser itself stops the requests, so the rules hold whether a change comes from a click, a key, the page's own script or code your agent runs with `query`. A change sent from a payment form that another site embeds in the page is stopped too.
+
+Asking you needs an AI app that can show you a question from a tool. If yours can't, or you run programs with `browserfriend run`, a change on a `confirm` site stays stopped, and your agent is told to tell you. To let changes through, take the site off `confirm`.
+
+`sites` is set only in `settings.json`, like `passwords`, so a page that talks the agent round can't change it.
+
+What `sites` doesn't do:
+
+- It isn't a firewall. A page on an allowed site can still load images and scripts from other sites, and send them what it read. `allow` decides which pages your agent visits, not what those pages fetch.
+- A window a page opens is checked when the action that opened it ends, so it may have loaded one page before it's closed.
+- Reading a `confirm` site is never stopped, so a site that makes changes on a plain visit to a link isn't covered. Neither is a message sent over a connection the page keeps open (a WebSocket), nor a request from a service worker.
+
 ## Tabs
 
 Each `open` without a tab opens a new window, so an agent that never closes its tabs would leave windows piling up. browserfriend tidies them:
@@ -166,6 +197,7 @@ browserfriend checks the settings when it starts and on every change. It refuses
 - a `pace` below 0, an `input_ack_ms` or a typing speed of 0
 - a `guard` other than `cut`, `stop` or `off`
 - a `browser.kind` it doesn't know, or a `port` outside 1 to 65535
+- a site in `sites` that isn't a plain lowercase name such as `bank.com`
 - program limits of 0
 
 If `settings.json` has a mistake, browserfriend doesn't start and says what's wrong. A change your agent asks for that has a mistake changes nothing.

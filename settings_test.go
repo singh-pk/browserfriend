@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -49,7 +50,7 @@ func TestLayers(t *testing.T) {
 	want.Guard, want.Timing.Pace, want.Browser.Kind = "stop", 0.5, "edge"
 
 	want.Timing.KeyHold, want.SiteGap, want.Browser.Port = humanize.Range{10, 20}, humanize.Range{1000, 2000}, 9500
-	if settings != want {
+	if !reflect.DeepEqual(settings, want) {
 		t.Errorf("layered:\n got %+v\nwant %+v", settings, want)
 	}
 
@@ -84,6 +85,9 @@ func TestCheck(t *testing.T) {
 		`{"guard": "maybe"}`:                                 `guard is "cut", "stop" or "off"`,
 		`{"passwords": "sometimes"}`:                         `passwords is "allow" or "refuse"`,
 		`{"captchas": "solve"}`:                              `captchas is "person" or "checkbox"`,
+		`{"sites": {"allow": ["https://bank.com"]}}`:         "list sites by name",
+		`{"sites": {"confirm": ["Bank.com"]}}`:               "list sites by name",
+		`{"sites": {"confirm": ["bank.com/pay"]}}`:           "list sites by name",
 		`{"tabs": {"max": 0}}`:                               "tabs.max must be 1 or more",
 		`{"tabs": {"idle_minutes": -1}}`:                     "tabs.idle_minutes 0 (never) or more",
 		`{"browser": {"port": 0}}`:                           "browser.port must be 1 to 65535",
@@ -105,7 +109,7 @@ func TestCheck(t *testing.T) {
 // No settings file is the defaults; a file that is not settings, or cannot be read, fails.
 func TestLoad(t *testing.T) {
 	home := t.TempDir()
-	if settings, err := load(home); err != nil || settings != defaults() {
+	if settings, err := load(home); err != nil || !reflect.DeepEqual(settings, defaults()) {
 		t.Errorf("no file: %+v %v", settings, err)
 	}
 
@@ -182,7 +186,7 @@ func TestSettingsFunction(t *testing.T) {
 	server := newServer(t, t.TempDir())
 
 	ctx := t.Context()
-	if got, err := server.settings(ctx, json.RawMessage("{}")); err != nil || got != defaults() {
+	if got, err := server.settings(ctx, json.RawMessage("{}")); err != nil || !reflect.DeepEqual(got, defaults()) {
 		t.Errorf("settings({}): %+v %v", got, err)
 	}
 
@@ -205,6 +209,12 @@ func TestSettingsFunction(t *testing.T) {
 
 	if _, err := server.settings(ctx, json.RawMessage(`{"captchas": "person"}`)); err == nil || !strings.Contains(err.Error(), "captchas is set only in settings.json") {
 		t.Errorf("captchas changed for the session: %v", err)
+	}
+
+	for _, change := range []string{`{"sites": {"allow": ["shop.com"]}}`, `{"sites": {"confirm": ["bank.com"]}}`} {
+		if _, err := server.settings(ctx, json.RawMessage(change)); err == nil || !strings.Contains(err.Error(), "sites is set only in settings.json") {
+			t.Errorf("%s changed for the session: %v", change, err)
+		}
 	}
 
 	for _, change := range []string{`{"program": {"calls": 5}}`, `{"browser": {"kind": "edge"}}`} {

@@ -338,6 +338,13 @@ func findChrome() string {
 func headless(t *testing.T) *Browser {
 	t.Helper()
 
+	return headlessWith(t)
+}
+
+// headlessWith is headless with Chrome's command line flags added.
+func headlessWith(t *testing.T, flags ...string) *Browser {
+	t.Helper()
+
 	if os.Getenv("BF_CDP_TEST") != "1" {
 		t.Skip("set BF_CDP_TEST=1 to run against a throwaway headless Chrome")
 	}
@@ -350,7 +357,8 @@ func headless(t *testing.T) *Browser {
 	// Port 0: Chrome picks a free port and says which on stderr ("DevTools listening on ws://..."), so
 	// nothing polls.
 	profile := t.TempDir()
-	command := exec.Command(executable, "--headless=new", "--remote-debugging-port=0", "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "about:blank")
+	arguments := append([]string{"--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check"}, flags...)
+	command := exec.Command(executable, append(arguments, "about:blank")...)
 
 	stderr, err := command.StderrPipe()
 	if err != nil {

@@ -96,6 +96,8 @@ type Session struct {
 	consoleRead  int64                // where in the browser's console log console() reads from next
 	consoleNoted int64                // where the note of uncaught errors reads from next
 	imported     []*mcp.ClientSession // the project servers whose tools Import added
+	questions    []mcptool.Question   // for the person, asked after the program (sites.go)
+	siteAnswers  map[string]string    // the person's answer about changes on each guarded site, this session
 }
 
 // New reads the settings in options.Home and returns the server.
@@ -108,7 +110,7 @@ func New(options Options) (*Session, error) {
 	ctx, stop := context.WithCancel(context.Background())
 	session := &Session{
 		options: options, registry: &cdp.Tabs{Rewrite: options.Rewrite}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
-		used: map[string]time.Time{}, stopIdle: stop, sites: newSiteLoads(options.Home),
+		used: map[string]time.Time{}, stopIdle: stop, sites: newSiteLoads(options.Home), siteAnswers: map[string]string{},
 	}
 
 	go session.closeIdleTabs(ctx)
@@ -125,7 +127,7 @@ func (s *Session) Config(global string) mcptool.Config {
 	return mcptool.Config{
 		Global: global, Common: []string{"tab"}, Intro: strings.ReplaceAll(intro, "bf.", global+"."), Example: "return " + global + ".snapshot()",
 		Limits: codemode.Limits{Time: time.Duration(program.TimeMs) * time.Millisecond, Calls: program.Calls, Result: program.Result, Parallel: program.Parallel},
-		Worker: s.options.Worker, Events: s.events, Programs: s.savedPrograms,
+		Worker: s.options.Worker, Events: s.events, Programs: s.savedPrograms, Questions: s.pendingQuestions, Answer: s.answer,
 	}
 }
 
@@ -350,6 +352,7 @@ func (s *Session) connect(ctx context.Context, launch bool) (*cdp.Browser, error
 	defer s.mutex.Unlock()
 
 	connection.SetTiming(s.sessionSettings.Timing)
+	connection.Intercept(s.interception())
 
 	if s.sessionSettings.Features.Network {
 		connection.RecordRequests()
@@ -560,7 +563,10 @@ func (s *Session) adoptOpened(ctx context.Context, acted target.ID, before map[t
 		return nil // the action's own result says what went wrong
 	}
 
-	var opened [][2]string // the opener's id, and the note
+	var (
+		opened  [][2]string // the opener's id, and the note
+		windows []pageInfo  // the windows adopted
+	)
 
 	s.mutex.Lock()
 
@@ -580,6 +586,7 @@ func (s *Session) adoptOpened(ctx context.Context, acted target.ID, before map[t
 		connection.Adopt(page.TargetID)
 		names[page.TargetID] = s.name(string(page.TargetID))
 		opened = append(opened, [2]string{opener, fmt.Sprintf("%s opened a window: %s (%s)", opener, names[page.TargetID], page.URL)})
+		windows = append(windows, page)
 	}
 
 	s.mutex.Unlock()
@@ -592,6 +599,8 @@ func (s *Session) adoptOpened(ctx context.Context, acted target.ID, before map[t
 
 		s.note("%s", screened)
 	}
+
+	s.guardWindows(ctx, windows, names)
 
 	return nil
 }

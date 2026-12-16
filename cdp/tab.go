@@ -119,6 +119,11 @@ func (b *Browser) Attach(ctx context.Context, id target.ID) (*Tab, error) {
 		}
 	}
 
+	if err := tab.intercept(ctx, tab.session); err != nil {
+		tab.Detach(ctx)
+		return nil, err
+	}
+
 	// Tabs open without taking the person's focus, and Chrome holds keys, clicks and scrolls for a page
 	// that is not focused. This makes the page act focused, as it would with its window in front. It
 	// lasts only as long as this session, so every attach sets it.
@@ -238,6 +243,12 @@ func (t *Tab) dispatch() {
 			}()
 		case "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed":
 			t.record(received.Method, received.Params)
+		case "Fetch.requestPaused":
+			go t.paused(received.Session, received.Params)
+		case "Target.attachedToTarget":
+			go t.frameAttached(received.Params)
+		case "Target.detachedFromTarget":
+			t.frameDetached(received.Params)
 		case "Page.frameNavigated":
 			var navigation page.EventFrameNavigated
 			if jsonv2.Unmarshal(received.Params, &navigation, chromedp.DefaultUnmarshalOptions) == nil && navigation.Frame != nil && navigation.Frame.ParentID == "" {
@@ -269,6 +280,12 @@ func (t *Tab) Loading() bool {
 func (t *Tab) forget() {
 	t.browser.mutex.Lock()
 	delete(t.browser.tabs, t.session)
+
+	for session, tab := range t.browser.frames {
+		if tab == t {
+			delete(t.browser.frames, session)
+		}
+	}
 	t.browser.mutex.Unlock()
 	t.events.close()
 }

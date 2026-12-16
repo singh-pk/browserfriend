@@ -45,6 +45,11 @@ type Config struct {
 	// Common are the optional parameters every function takes (e.g. tab): the catalog leaves them out of
 	// each line, so the intro should name them once. Help still shows them.
 	Common []string
+	// Questions are the yes-or-no questions the functions left for the person since they were last
+	// asked for; the tool asks them in the person's AI app after each program, when the client can.
+	// Answer takes each answer: Yes, No or Unasked. Set both or neither.
+	Questions func() []Question
+	Answer    func(id, answer string)
 }
 
 // Program is a saved program: a function body a program calls as <Global>.<Name>(args), which gets
@@ -75,6 +80,7 @@ type function struct {
 type Tool struct {
 	config    Config
 	functions map[string]*function
+	waiting   waiting // results waiting for the person's answers (ask)
 }
 
 // New is a tool for config with no functions yet. Global (a function-like name), Example, Limits and
@@ -83,6 +89,10 @@ func New(config Config) *Tool {
 	limits := config.Limits
 	if !validName(config.Global) || config.Example == "" || limits.Time <= 0 || limits.Calls <= 0 || limits.Result <= 0 || limits.Parallel <= 0 || config.Worker.Start == nil {
 		panic("mcptool.New: Global, Example, Limits and Worker are required")
+	}
+
+	if (config.Questions == nil) != (config.Answer == nil) {
+		panic("mcptool.New: set Questions and Answer, or neither")
 	}
 
 	return &Tool{config: config, functions: map[string]*function{}}
