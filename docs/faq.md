@@ -55,7 +55,7 @@ Yes. browserfriend is open source under the Apache-2.0 license.
 
 Both give the agent one tool per action, and send back an outline of the whole page after each one. They drive the browser the way test automation does. browserfriend differs in three ways:
 
-- **Fewer tokens.** The agent sends one short program per step and gets back only the answer: 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP on the same tasks, with the same accuracy ([comparison](comparison.md)).
+- **Fewer tokens.** The agent sends one short program per step and gets back only the answer: 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP on the same tasks, with the same accuracy ([comparison](comparison.md)).
 - **Human input.** Clicks and typing come at a human pace with natural movement, not instantly.
 - **Fewer traces.** It never switches on the Chrome debugging feature pages can detect, and it guards against prompt injection.
 

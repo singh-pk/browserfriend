@@ -4,7 +4,7 @@
 
 # browserfriend
 
-**A browser MCP server that lets AI agents use a real Chrome like a person: at a human pace, hard to tell from a person, with 4.5× fewer tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP.**
+**A browser MCP server that lets AI agents use a real Chrome like a person: at a human pace, hard to tell from a person, with 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP.**
 
 Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline and any other MCP client.
 
@@ -21,7 +21,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 
 - 🧑 **Acts like a person.** Real clicks, typing and scrolling at a human pace, with curved mouse paths and a natural typing rhythm.
 - 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags or detectable DevTools features. All 9 bot-detection tests say human ([results](#bot-detection)).
-- 🪙 **Fewer tokens.** Short programs in, only the answer out: **6.7× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
+- 🪙 **Fewer tokens.** Short programs in, only the answer out: **8.4× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
 - 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
 - 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent ever reads it.
 - 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory.
@@ -95,8 +95,8 @@ The same 10 browser tasks, 3 runs each, by a Claude Sonnet agent ([full results]
 | | browserfriend | Playwright MCP | Chrome DevTools MCP |
 |---|:---:|:---:|:---:|
 | Tasks correct | 30/30 | 30/30 | 30/30 |
-| Input tokens per task | **10.9k** | 48.6k | 73.7k |
-| Cost per task | **$0.016** | $0.025 | $0.028 |
+| Input tokens per task | **8.8k** | 44.0k | 73.6k |
+| Cost per task | **$0.014** | $0.026 | $0.029 |
 | Human-paced input | ✅ | ❌ | ❌ |
 | `navigator.webdriver` is false | ✅ | ✅ | ❌ |
 | Prompt-injection guard | ✅ | ❌ | ❌ |

@@ -1,6 +1,8 @@
 // Command count counts the tokens of each file given, as Claude reads them: one `claude -p` run per file
-// (Haiku, no tools, no settings), minus the same run on an empty prompt. It prints CSV: file,tokens, then
-// a table of the totals of the files that share a name across folders (bench/README.md's stage A table).
+// (Haiku, no tools, no settings), minus the same run on an empty prompt. A file too big for one run (a
+// page's HTML) is counted in parts of at most chunk bytes, cut at line ends, and the parts are added up.
+// It prints CSV: file,tokens, then a table of the totals of the files that share a name across folders
+// (bench/README.md's stage A table).
 package main
 
 import (
@@ -14,6 +16,15 @@ import (
 	"slices"
 	"strings"
 	"sync"
+)
+
+// chunk is the most bytes counted in one run: about 100k tokens of HTML, half of Haiku's window.
+const chunk = 300_000
+
+// spent is what the runs cost, in dollars, as claude -p reports it.
+var (
+	spent      float64
+	spentMutex sync.Mutex
 )
 
 func main() {
@@ -35,7 +46,9 @@ func main() {
 				log.Fatal(err)
 			}
 
-			counts[i] = total(string(data)) - base
+			for _, part := range parts(string(data)) {
+				counts[i] += total(part) - base
+			}
 		})
 	}
 
@@ -53,6 +66,25 @@ func main() {
 	for _, name := range slices.Sorted(maps.Keys(totals)) {
 		fmt.Printf("| %s | %d |\n", name, totals[name])
 	}
+
+	log.Printf("spent $%.2f", spent)
+}
+
+// parts cuts text into pieces of at most chunk bytes, at line ends where there are any.
+func parts(text string) []string {
+	var pieces []string
+
+	for len(text) > chunk {
+		cut := strings.LastIndexByte(text[:chunk], '\n') + 1
+		if cut == 0 {
+			cut = chunk
+		}
+
+		pieces = append(pieces, text[:cut])
+		text = text[cut:]
+	}
+
+	return append(pieces, text)
 }
 
 // total is the input tokens of one run on prompt, cached or not.
@@ -68,6 +100,7 @@ func total(prompt string) int {
 	}
 
 	var result struct {
+		Cost  float64 `json:"total_cost_usd"`
 		Usage struct {
 			Input       int `json:"input_tokens"`
 			CacheCreate int `json:"cache_creation_input_tokens"`
@@ -77,6 +110,10 @@ func total(prompt string) int {
 	if err := json.Unmarshal(out, &result); err != nil {
 		log.Fatal(err)
 	}
+
+	spentMutex.Lock()
+	spent += result.Cost
+	spentMutex.Unlock()
 
 	return result.Usage.Input + result.Usage.CacheCreate + result.Usage.CacheRead
 }

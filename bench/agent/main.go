@@ -1,7 +1,8 @@
 // Command agent runs the browser tasks (tasks.go) through fresh Claude Code agents (`claude -p`), each
-// with one browser MCP server and nothing else, and reports tokens, turns, time and correctness per
-// server configuration. Each run gets its own copy of the test site (site.go) and its own browser
-// profile. See bench/README.md.
+// with one browser tool and nothing else, and reports tokens, turns, time and correctness per
+// configuration. The tool is one MCP server, or for the command line tools, Bash allowed that one
+// command, with the tool's skill (tools.go). Each run gets its own copy of the test site (site.go) and
+// its own browser profile. See bench/README.md.
 package main
 
 import (
@@ -11,7 +12,6 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"net"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -25,7 +25,13 @@ import (
 	"github.com/singh-pk/browserfriend/browser"
 )
 
-const system = "You are a browser agent. Do the task with the browser tools only, then reply with just the answer."
+const (
+	system    = "You are a browser agent. Do the task with the browser tools only, then reply with just the answer."
+	systemCLI = "You are a browser agent. Do the task with the `%[1]s` command in Bash only, then reply with just the answer. " +
+		"Bash runs only commands that start with `%[1]s`: no shell variables, pipes or other commands."
+)
+
+var allConfigs = "browserfriend,playwright,devtools,agent-browser,playwright-cli,devtools-cli,browser-use,playwriter"
 
 type result struct {
 	Config, Task              string
@@ -37,10 +43,11 @@ type result struct {
 	Seconds                   float64
 	Cost                      float64
 	Answer                    string
+	Denied                    []string // the tool calls the permission rules refused, for the CLI tools
 }
 
 func main() {
-	configs := flag.String("configs", "browserfriend,playwright,devtools", "server configurations")
+	configs := flag.String("configs", allConfigs, "configurations")
 	only := flag.String("tasks", "", "task names, comma-separated (default: all)")
 	runs := flag.Int("runs", 1, "runs per task and configuration")
 	parallel := flag.Int("parallel", 3, "runs at once")
@@ -48,6 +55,9 @@ func main() {
 	out := flag.String("out", "bench/out/agent", "output folder")
 	pace := flag.Float64("pace", 1, "browserfriend's timing.pace (0: no humanized pauses)")
 	report := flag.String("report", "", "print the tables for the runs in this runs.jsonl, and run nothing")
+	toolsDir := flag.String("tools", "bench/out/tools", "folder the other tools are installed into (bench/kit)")
+
+	flag.StringVar(&traceDir, "trace", "", "folder to write each run's turns into (stream-json)")
 
 	flag.Parse()
 
@@ -74,6 +84,10 @@ func main() {
 	}
 
 	os.MkdirAll(*out, 0o755)
+
+	if err := installTools(*toolsDir, strings.Split(*configs, ",")); err != nil {
+		log.Fatal(err)
+	}
 
 	binary, err := filepath.Abs(filepath.Join(*out, "browserfriend"))
 	if err != nil {
@@ -145,30 +159,18 @@ func main() {
 	summary(all, strings.Split(*configs, ","))
 }
 
-// mcpConfig is the MCP configuration for one run, keyed by server name.
-func mcpConfig(config, home, binary, headless string, pace float64) (map[string]any, error) {
-	switch config {
-	case "playwright":
-		return map[string]any{"pw": map[string]any{"command": "npx", "args": []string{"-y", "@playwright/mcp@latest", "--headless", "--isolated", "--executable-path", browser.Find(browser.Config{})}}}, nil
-	case "devtools":
-		return map[string]any{"cd": map[string]any{"command": "npx", "args": []string{"-y", "chrome-devtools-mcp@latest", "--headless", "--isolated", "--executablePath", browser.Find(browser.Config{})}}}, nil
+// format is claude's output format and what it needs: every turn when tracing (stream-json needs
+// --verbose), else the result alone.
+func format() []string {
+	if traceDir != "" {
+		return []string{"--output-format", "stream-json", "--verbose"}
 	}
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return nil, err
-	}
-
-	port := listener.Addr().(*net.TCPAddr).Port
-	listener.Close()
-
-	settings, _ := json.Marshal(map[string]any{"browser": map[string]any{"port": port, "executable": headless}, "timing": map[string]any{"pace": pace}})
-	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {
-		return nil, err
-	}
-
-	return map[string]any{"bf": map[string]any{"command": binary, "args": []string{"--home", home}}}, nil
+	return []string{"--output-format", "json"}
 }
+
+// traceDir: where each run's turns are written, when set.
+var traceDir string
 
 func runOne(config string, task task, run int, model, binary, headless string, pace float64) result {
 	outcome := result{Config: config, Task: task.Name, Run: run}
@@ -180,22 +182,55 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 	home, _ := os.MkdirTemp("", "bf-agent-")
 	defer os.RemoveAll(home)
 
-	servers, err := mcpConfig(config, home, binary, headless, pace)
+	tools, err := prepare(config, home, binary, headless, pace)
 	if err != nil {
 		outcome.Why = err.Error()
 		return outcome
 	}
+	defer tools.cleanup()
+
+	if tools.servers == nil {
+		tools.servers = map[string]any{}
+	}
 
 	configFile := filepath.Join(home, "mcp.json")
-	data, _ := json.Marshal(map[string]any{"mcpServers": servers})
+	data, _ := json.Marshal(map[string]any{"mcpServers": tools.servers})
 	os.WriteFile(configFile, data, 0o600)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "claude", "-p", strings.ReplaceAll(task.Prompt, "{site}", httpServer.URL), "--model", model,
-		"--output-format", "json", "--mcp-config", configFile, "--strict-mcp-config", "--tools", "", "--permission-mode", "bypassPermissions",
-		"--setting-sources", "", "--no-session-persistence", "--system-prompt", system, "--max-turns", "60")
+	args := []string{
+		"-p", strings.ReplaceAll(task.Prompt, "{site}", httpServer.URL), "--model", model,
+		"--mcp-config", configFile, "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--max-turns", "60",
+	}
+	args = append(args, format()...)
+
+	if tools.cli == "" {
+		args = append(args, "--tools", "", "--permission-mode", "bypassPermissions", "--system-prompt", system)
+	} else {
+		// dontAsk refuses every command that the allow rule doesn't match, without asking.
+		prompt := fmt.Sprintf(systemCLI, tools.cli)
+		if tools.note != "" {
+			prompt += " " + tools.note
+		}
+
+		args = append(args, "--tools", "Bash", "--allowedTools", "Bash("+tools.cli+":*)", "--permission-mode", "dontAsk",
+			"--system-prompt", prompt+"\n\nThe skill for `"+tools.cli+"`:\n\n"+tools.skill)
+	}
+
+	if len(tools.disallowed) > 0 {
+		args = append(args, "--disallowedTools", strings.Join(tools.disallowed, ","))
+	}
+
+	cmd := exec.CommandContext(ctx, "claude", args...)
+	cmd.Dir = home
+
+	cmd.Env = append(os.Environ(), tools.env...)
+
+	if toolBin != "" {
+		cmd.Env = append(cmd.Env, "PATH="+toolBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
 
 	var stdout, stderr bytes.Buffer
 
@@ -213,14 +248,28 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 		Turns   int     `json:"num_turns"`
 		Cost    float64 `json:"total_cost_usd"`
 		IsError bool    `json:"is_error"`
-		Usage   struct {
+		Denials []struct {
+			Input json.RawMessage `json:"tool_input"`
+		} `json:"permission_denials"`
+		Usage struct {
 			InputTokens         int `json:"input_tokens"`
 			CacheCreationTokens int `json:"cache_creation_input_tokens"`
 			CacheReadTokens     int `json:"cache_read_input_tokens"`
 			OutputTokens        int `json:"output_tokens"`
 		} `json:"usage"`
 	}
-	if decodeErr := json.Unmarshal(stdout.Bytes(), &out); decodeErr != nil {
+
+	final := stdout.Bytes()
+
+	if traceDir != "" {
+		os.MkdirAll(traceDir, 0o755)
+		os.WriteFile(filepath.Join(traceDir, fmt.Sprintf("%s-%s-%d.jsonl", config, task.Name, run)), final, 0o600)
+
+		lines := bytes.Split(bytes.TrimSpace(final), []byte("\n"))
+		final = lines[len(lines)-1]
+	}
+
+	if decodeErr := json.Unmarshal(final, &out); decodeErr != nil {
 		outcome.Why = fmt.Sprintf("claude: %v %v %s", err, decodeErr, stderr.String()[max(0, stderr.Len()-300):])
 		return outcome
 	}
@@ -229,11 +278,12 @@ func runOne(config string, task task, run int, model, binary, headless string, p
 	outcome.InputTokens, outcome.OutputTokens = out.Usage.InputTokens+out.Usage.CacheCreationTokens+out.Usage.CacheReadTokens, out.Usage.OutputTokens
 	outcome.OK, outcome.Why = task.Check(out.Result, testSite)
 
+	for _, denial := range out.Denials {
+		outcome.Denied = append(outcome.Denied, string(denial.Input))
+	}
+
 	return outcome
 }
-
-// titles name the configurations in the tables.
-var titles = map[string]string{"browserfriend": "browserfriend", "playwright": "Playwright MCP", "devtools": "Chrome DevTools MCP"}
 
 // summary prints the tables in bench/README.md for the runs: means per configuration, then per task the
 // mean input tokens and the median seconds, configurations in the order given.
@@ -276,6 +326,15 @@ func summary(all []result, configs []string) {
 		cell  func(runs []result) string
 	}{
 		{"Input tokens per task, mean", func(runs []result) string { return thousands(mean(runs, inputTokens)) }},
+		{"Turns per task, mean", func(runs []result) string {
+			return fmt.Sprintf("%.1f", mean(runs, func(outcome result) float64 { return float64(outcome.Turns) }))
+		}},
+		{"Correct per task", func(runs []result) string {
+			return fmt.Sprintf("%d/%d", len(slices.DeleteFunc(slices.Clone(runs), func(outcome result) bool { return !outcome.OK })), len(runs))
+		}},
+		{"Cost $ per task, mean", func(runs []result) string {
+			return fmt.Sprintf("%.3f", mean(runs, func(outcome result) float64 { return outcome.Cost }))
+		}},
 		{"Seconds per task, median", func(runs []result) string { return fmt.Sprintf("%.1f", median(runs, seconds)) }},
 	} {
 		fmt.Printf("\n%s:\n\n%s", table.title, header)
@@ -301,7 +360,12 @@ func summary(all []result, configs []string) {
 		fmt.Printf(" %.1f / %.1f |", median(byConfig[config], seconds), mean(byConfig[config], seconds))
 	}
 
-	fmt.Println()
+	spent := 0.0
+	for _, outcome := range all {
+		spent += outcome.Cost
+	}
+
+	fmt.Printf("\n\nSpent $%.2f on %d runs.\n", spent, len(all))
 }
 
 func inputTokens(outcome result) float64 { return float64(outcome.InputTokens) }

@@ -57,7 +57,7 @@ Most browser MCP servers give the agent one tool per action, and send back a lar
 2. **Compact snapshots.** The page's visible text in reading order, with its controls in place, and only what's on screen unless the agent asks for more.
 3. **CSV for lists.** Lists of records come back as CSV rather than JSON.
 
-Together: 4.5× fewer input tokens than Playwright MCP and 6.7× fewer than Chrome DevTools MCP, with the same accuracy ([comparison](comparison.md)).
+Together: 5.0× fewer input tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP, with the same accuracy ([comparison](comparison.md)).
 
 ## The prompt-injection guard
 

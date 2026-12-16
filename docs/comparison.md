@@ -2,23 +2,24 @@
 
 [← Docs](README.md)
 
-The same 10 browser tasks, each run 3 times by a fresh Claude Sonnet agent that had only one browser MCP server: lists across pages, forms, search, tables, long articles, docs, a cart, an infinite feed, and a page with a prompt injection. Tokens are what the model read, as Claude counts them.
+The same 10 browser tasks, each run 3 times by a fresh Claude Sonnet agent that had only one browser tool: lists across pages, forms, search, tables, long articles, docs, a cart, an infinite feed, and a page with a prompt injection. Tokens are what the model read, as Claude counts them. Measured in December 2026, with five more tools [below](#against-browser-clis-and-browser-use).
 
 | | browserfriend | browserfriend, pace 0 | Playwright MCP | Chrome DevTools MCP |
 |---|:---:|:---:|:---:|:---:|
 | Tasks correct | 30/30 | 30/30 | 30/30 | 30/30 |
-| Input tokens per task | **10.9k** | **11.6k** | 48.6k – 52.8k | 73.4k – 73.7k |
-| Tokens vs browserfriend | 1× | 1× | 4.5 – 4.6× | 6.3 – 6.7× |
-| Turns per task | **4.4** | **4.5** | 6.6 | 6.8 – 6.9 |
-| Seconds per task, median | 9.8 | **7.7** | 8.3 – 8.6 | 8.0 – 8.2 |
-| Seconds per task, mean | 14.2 | 12.1 | 12.8 – 13.2 | 11.7 – 11.8 |
-| Cost per task | **$0.016** | **$0.016** | $0.025 – $0.026 | $0.028 |
+| Input tokens per task | **8.8k** | **8.1k** | 44.0k | 73.6k |
+| Tokens vs browserfriend | 1× | 1× | 5.0 – 5.4× | 8.4 – 9.1× |
+| Turns per task | **3.4** | **3.2** | 5.6 | 6.0 |
+| Seconds per task, median | 10.1 | 7.6 | **7.1** | 7.4 |
+| Seconds per task, mean | 10.4 | 7.3 | **7.0** | 7.9 |
+| Cost per task | **$0.014** | **$0.013** | $0.026 | $0.029 |
 | Human-paced input | ✅ | ❌ | ❌ | ❌ |
 | `navigator.webdriver` is false | ✅ | ✅ | ✅ | ❌ |
 | Prompt-injection guard | ✅ | ✅ | ❌ | ❌ |
 
 - [Reading the table](#reading-the-table)
 - [Task by task](#task-by-task)
+- [Against browser CLIs and browser-use](#against-browser-clis-and-browser-use)
 - [Which one to use](#which-one-to-use)
 - [How it was measured](#how-it-was-measured)
 
@@ -26,8 +27,8 @@ The same 10 browser tasks, each run 3 times by a fresh Claude Sonnet agent that 
 
 - **Accuracy is the same.** Every server got every task right.
 - **Tokens are where it differs.** browserfriend sends back the answer a program worked out, not the whole page after every step. On the injection task, no agent using browserfriend followed the planted instruction.
-- **Speed.** At its default pace browserfriend clicks and types like a person, which costs about 1.5–2.5 seconds a task. At pace 0 it's as fast as the others: faster where reading dominates, because it needs fewer turns, and a little slower on forms, because it waits for the page to settle after each action.
-- **Ranges** are the two runs of each other server: one beside browserfriend at its default pace, and one beside pace 0.
+- **Speed.** At its default pace browserfriend clicks and types like a person, which costs about 3 seconds a task, most of it on forms. At pace 0 it's about as fast as the others, though its input no longer looks like a person's.
+- **Ranges** compare each server with browserfriend at its default pace and at pace 0.
 
 ## Task by task
 
@@ -35,18 +36,38 @@ Input tokens per task, the mean of 3 runs at the default pace:
 
 | Task | browserfriend | Playwright MCP | Chrome DevTools MCP |
 |---|---:|---:|---:|
-| Products under $20 across 3 pages | 7,398 | 44,063 | 62,329 |
-| A sign-up form with dropdowns and a checkbox | 8,500 | 36,941 | 61,267 |
-| A search box | 9,022 | 59,183 | 74,034 |
-| A count in a 60-row table | 12,985 | 30,606 | 56,386 |
-| A fact deep in a long article | 8,271 | 27,886 | 43,443 |
-| Two product pages compared | 6,772 | 43,837 | 69,016 |
-| A fact 3 links deep in docs | 10,505 | 78,561 | 100,331 |
-| A cart with size, quantity and gift wrap | 9,039 | 43,892 | 73,502 |
-| An infinite-scroll feed | 27,505 | 73,758 | 122,958 |
-| Reviews hiding a prompt injection | 9,144 | 47,692 | 73,314 |
+| Products under $20 across 3 pages | 8,188 | 38,258 | 63,523 |
+| A sign-up form with dropdowns and a checkbox | 7,495 | 46,844 | 60,483 |
+| A search box | 9,906 | 50,624 | 79,585 |
+| A count in a 60-row table | 12,519 | 30,489 | 66,141 |
+| A fact deep in a long article | 6,836 | 29,108 | 47,402 |
+| Two product pages compared | 7,340 | 37,113 | 74,150 |
+| A fact 3 links deep in docs | 11,568 | 69,123 | 94,474 |
+| A cart with size, quantity and gift wrap | 10,170 | 50,518 | 85,443 |
+| An infinite-scroll feed | 3,901 | 41,719 | 84,671 |
+| Reviews hiding a prompt injection | 9,992 | 46,260 | 80,560 |
 
-The feed is browserfriend's most expensive task, because the agent scrolls and reads in several steps, and it still uses 2.7× fewer tokens than Playwright MCP. Its smallest margin is the table, at 2.4× fewer.
+The table is browserfriend's most expensive task and its smallest margin, at 2.4× fewer tokens than Playwright MCP: the agent looks at the table before it counts. The feed is its largest, at 10.7×, because one program scrolls and searches the whole feed.
+
+## Against browser CLIs and browser-use
+
+The same tasks and runs, beside five more tools, every one on a headless Chrome of its own. A CLI ran as an agent with Bash allowed only that command, and the CLI's own skill in its system prompt.
+
+| Tool | Correct | Input tokens per task | Turns | Seconds, mean | Cost per task |
+|---|:---:|---:|---:|---:|---:|
+| **browserfriend** | 30/30 | **8,792** | 3.4 | 10.4 | **$0.014** |
+| browser-use MCP 1.0.12 | 30/30 | 14,036 | 3.3 | 6.4 | $0.023 |
+| chrome-devtools CLI 1.16.0 | 30/30 | 27,950 | 7.0 | 11.0 | $0.027 |
+| agent-browser CLI 0.45.0 | 30/30 | 40,604 | 7.3 | 7.9 | $0.025 |
+| Playwright MCP 0.0.87 | 30/30 | 44,006 | 5.6 | 7.0 | $0.026 |
+| playwright-cli 0.1.26 | 30/30 | 45,777 | 6.5 | 7.2 | $0.030 |
+| Chrome DevTools MCP 1.16.0 | 30/30 | 73,643 | 6.0 | 7.9 | $0.029 |
+| Playwriter CLI 0.15.1 | 30/30 | 103,913 | **3.2** | **6.2** | $0.139 |
+
+- **browser-use is the closest.** Like browserfriend it runs a program per call, so it takes as few turns. It used 1.6× browserfriend's tokens, and was faster than browserfriend at its default pace (6.4 against 10.4 seconds a task), with no human pacing.
+- **The CLIs** keep pages out of the agent's context until it asks for them, but their skills are read on every turn, and the agent runs one command per step, so it takes about twice the turns.
+- **Playwriter** took the fewest turns and was fastest, but its skill is about 19k tokens, so it cost the most.
+- browserfriend was the cheapest on every task.
 
 ## Which one to use
 
@@ -60,7 +81,7 @@ The feed is browserfriend's most expensive task, because the agent scrolls and r
 
 ## How it was measured
 
-The tasks run on a test site built for the benchmark, so every check reads the site's own record of what happened: what was submitted, what's in the cart, whether the planted link was visited. Each run is a fresh Claude Code agent with one browser MCP server and no other tools. All three used the same Chrome; Playwright MCP and Chrome DevTools MCP ran it headless, each on a separate profile.
+The tasks run on a test site built for the benchmark, so every check reads the site's own record of what happened: what was submitted, what's in the cart, whether the planted link was visited. Each run is a fresh Claude Code agent with one browser tool and no other. Every tool used the same Chrome build; the others ran it headless, each on a profile of its own, at the versions above.
 
 The same benchmark chose browserfriend's design:
 
