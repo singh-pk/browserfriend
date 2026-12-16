@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -72,6 +73,10 @@ func doctor(home, homeFlag string, stdout io.Writer) error {
 		}
 
 		note("profile, with your sign-ins: %s", config.ProfileDir)
+
+		if info, ok := readSessionInfo(home); ok && info.answers(context.Background()) {
+			note("run's background session is running (process %d), keeping its tabs between programs: %s stop ends it", info.PID, again)
+		}
 	}
 
 	if node, err := exec.LookPath("node"); err == nil {

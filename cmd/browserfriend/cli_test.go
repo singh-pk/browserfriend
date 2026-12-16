@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -104,7 +105,7 @@ func TestProgramSource(t *testing.T) {
 // run runs a program in a session of its own and prints the result as the agent reads it; a program
 // that fails prints why and exits 1. Neither needs a browser.
 func TestRunCommand(t *testing.T) {
-	home := t.TempDir()
+	home := sessionHome(t)
 
 	var stdout, stderr bytes.Buffer
 	if err := run([]string{"run", "--home", home, "-e", "return [{a: 1, b: 'x'}, {a: 2, b: 'y'}]"}, strings.NewReader(""), &stdout, &stderr); err != nil || stdout.String() != "a,b\n1,x\n2,y\n" {
@@ -375,5 +376,26 @@ exit 0
 	err := setup("", "", []string{"claude-code"}, false, &stdout)
 	if err == nil || err.Error() != "not set up: Claude Code" || !strings.Contains(stdout.String(), "no network") {
 		t.Errorf("failed install: %v\n%s", err, stdout.String())
+	}
+}
+
+// Flags go anywhere among a command's words; after --, everything is a word.
+func TestParseAmong(t *testing.T) {
+	for _, c := range []struct {
+		args, words []string
+		dryRun      bool
+	}{
+		{[]string{"cursor", "--dry-run", "vscode"}, []string{"cursor", "vscode"}, true},
+		{[]string{"--dry-run", "cursor"}, []string{"cursor"}, true},
+		{[]string{"cursor", "--", "--dry-run"}, []string{"cursor", "--dry-run"}, false},
+		{[]string{"-"}, []string{"-"}, false},
+		{nil, nil, false},
+	} {
+		var o options
+
+		words, err := parseAmong(flagSet("setup", &o, io.Discard), c.args)
+		if err != nil || !slices.Equal(words, c.words) || o.dryRun != c.dryRun {
+			t.Errorf("%q: %q dry-run %v, %v", c.args, words, o.dryRun, err)
+		}
 	}
 }

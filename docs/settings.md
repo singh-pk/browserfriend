@@ -118,7 +118,7 @@ Each `open` without a tab opens a new window, so an agent that never closes its 
 | Setting | Default | What happens |
 |---|---|---|
 | `tabs.max` | `5` | The most tabs the session keeps open of its own. An `open` beyond that closes the one used longest ago. |
-| `tabs.idle_minutes` | `10` | A session tab unused this long is closed; `0` never closes one. When the session has none of its own left, the browser browserfriend started closes too, unless something is open for you. The next `open` starts it again. |
+| `tabs.idle_minutes` | `10` | A session tab unused this long is closed; `0` never closes one. When the session has none of its own left, the browser browserfriend started closes too, unless something is open for you. The next `open` starts it again. `browserfriend run`'s background session ends after as long without a program. |
 
 Each closing is noted in the agent's next result, such as "closed t2: unused for 10 minutes". A tab counts as used when a function works on it. A tab handed to you, with `park` or by the program that embeds browserfriend, never counts and is never closed.
 

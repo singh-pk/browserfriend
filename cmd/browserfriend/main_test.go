@@ -12,16 +12,22 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/codemode"
 )
 
-// The test binary is the worker too, as the real one is: run starts os.Executable for programs. With
-// BF_TEST_MAIN set it is the whole command.
+// The test binary is the worker and run's background session too, as the real one is: each starts
+// os.Executable. With BF_TEST_MAIN set it is the whole command. BF_TEST_IDLE_UNIT shortens the
+// background session's minute.
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand || os.Getenv("BF_TEST_MAIN") != "" {
+	if unit, err := time.ParseDuration(os.Getenv("BF_TEST_IDLE_UNIT")); err == nil {
+		idleUnit = unit
+	}
+
+	if len(os.Args) > 1 && (os.Args[1] == codemode.WorkerCommand || os.Args[1] == sessionCommand) || os.Getenv("BF_TEST_MAIN") != "" {
 		main()
 		os.Exit(0)
 	}
