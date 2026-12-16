@@ -61,8 +61,132 @@ done
 jq -n --arg v "v$v" --arg url "https://github.com/singh-pk/browserfriend/releases/download/v$v/" --rawfile sums dist/SHA256SUMS '
   {version: $v, url: $url, sha256: ($sums | split("\n") | map(select(. != "") | split("  ")
     | {key: (.[1] | sub("^browserfriend-"; "") | sub("\\.exe$"; "")), value: .[0]}) | from_entries)}' > plugin/release.json
-jq --arg v "$v" '.version = $v' package.json > package.json.new && mv package.json.new package.json
+# npm installs the binary for its platform from these packages, at exactly this version.
+jq --arg v "$v" --slurpfile r plugin/release.json '.version = $v
+  | .optionalDependencies = ($r[0].sha256 | keys | map({key: "browserfriend-\(.)", value: $v}) | from_entries)' package.json > package.json.new
+mv package.json.new package.json
 mise run manifests
+mise run npm-packages
+'''
+
+[tasks.npm-packages]
+description = "make an npm package of each binary in dist/ (dist/npm/browserfriend-<os>-<arch>), at package.json's version, for npm to install with browserfriend"
+usage = 'arg "[dir]" default="dist" help="the folder of binaries, if not dist"'
+shell = "bash -c"
+run = '''
+set -eu
+d=${usage_dir:-dist}
+v=$(jq -r .version package.json)
+rm -rf "$d/npm"
+for f in "$d"/browserfriend-*; do
+  [ -f "$f" ] && [ "${f%.tmp}" = "$f" ] || continue
+  name=$(basename "$f" .exe); platform=${name#browserfriend-}; os=${platform%-*}; arch=${platform#*-}
+  file=$(basename "$f" | sed "s/-$platform//")
+  mkdir -p "$d/npm/$name"
+  cp "$f" "$d/npm/$name/$file"
+  # npm's names for the platform, and a plain one for people
+  case $os in windows) npmos=win32 ;; *) npmos=$os ;; esac
+  case $arch in amd64) npmcpu=x64 ;; *) npmcpu=$arch ;; esac
+  case $platform in
+    darwin-arm64) human="macOS on Apple silicon" ;; darwin-amd64) human="macOS on Intel" ;;
+    linux-amd64) human="Linux on x64" ;; linux-arm64) human="Linux on ARM64" ;;
+    windows-amd64) human="Windows on x64" ;; windows-arm64) human="Windows on ARM64" ;; *) human=$platform ;;
+  esac
+  jq -n --slurpfile p package.json --arg name "$name" --arg v "$v" --arg os "$npmos" --arg cpu "$npmcpu" \
+    --arg file "$file" --arg human "$human" '$p[0] as $p | {
+      name: $name, version: $v,
+      description: "browserfriend for \($human): npm installs it with the browserfriend package. Install browserfriend, not this.",
+      homepage: $p.homepage, bugs: $p.bugs, repository: $p.repository, license: $p.license,
+      os: [$os], cpu: [$cpu], files: [$file], preferUnplugged: true
+    }' > "$d/npm/$name/package.json"
+done
+ls "$d/npm"
+'''
+
+[tasks.npm-check]
+description = "pack the npm packages for this computer, install them in an empty project, check browserfriend runs from its platform package with no download, and report the binary's size and start time"
+shell = "bash -c"
+run = '''
+set -eu
+v=$(jq -r .version package.json)
+p=$(go env GOOS)-$(go env GOARCH)
+ext=; [ "$(go env GOOS)" != windows ] || ext=.exe
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=v$v" -o "$work/dist/browserfriend-$p$ext" ./cmd/browserfriend
+mise run npm-packages "$work/dist" >/dev/null
+npm pack --silent --pack-destination "$work" >/dev/null
+(cd "$work/dist/npm/browserfriend-$p" && npm pack --silent --pack-destination "$work" >/dev/null)
+mkdir "$work/project" "$work/home"
+cd "$work/project"
+echo '{ "private": true }' > package.json
+# The other platforms' packages don't fit this computer, or aren't on npm yet: npm goes on without them.
+npm install --silent --no-audit --no-fund "../browserfriend-$p-$v.tgz" "../browserfriend-$v.tgz"
+# An empty home: a download would go there, and the launcher would say so on stderr.
+export HOME="$work/home" USERPROFILE="$work/home" npm_config_update_notifier=false
+said=$(npx --no-install browserfriend version 2>"$work/stderr")
+[ "$said" = "browserfriend v$v" ] && [ ! -s "$work/stderr" ] || { echo "npx browserfriend version said: $said $(cat "$work/stderr")"; exit 1; }
+[ ! -e "$work/home/.browserfriend" ] || { echo "the launcher downloaded the binary instead of using browserfriend-$p"; exit 1; }
+BINARY="node_modules/browserfriend-$p/browserfriend$ext" PLATFORM=$p node - <<'EOF'
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+// The median of 11 starts, in milliseconds.
+const time = (start) => {
+  const times = [];
+  for (let i = 0; i < 11; i++) {
+    const begun = process.hrtime.bigint();
+    const run = start();
+    if (run.status !== 0) throw new Error(`${run.spawnargs.join(' ')} exited ${run.status}`);
+    times.push(Number(process.hrtime.bigint() - begun) / 1e6);
+  }
+  return times.sort((a, b) => a - b)[5];
+};
+const size = fs.statSync(process.env.BINARY).size / 1e6;
+const quiet = { stdio: 'ignore' };
+const direct = time(() => spawnSync(process.env.BINARY, ['version'], quiet));
+const launcher = time(() => spawnSync(process.execPath, ['node_modules/browserfriend/plugin/launch.js', 'version'], quiet));
+// npx is npx.cmd on Windows, which only a shell runs.
+const npx = time(() => spawnSync('npx --no-install browserfriend version', { ...quiet, shell: true }));
+const table = [
+  '| platform | binary | binary starts | launcher starts | npx starts |',
+  '| --- | --- | --- | --- | --- |',
+  `| ${process.env.PLATFORM} | ${size.toFixed(1)} MB | ${direct.toFixed(0)} ms | ${launcher.toFixed(0)} ms | ${npx.toFixed(0)} ms |`,
+  '',
+].join('\n');
+process.stdout.write(table);
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, table);
+// Generous limits, so only a real change fails: a binary that grew by half, or a start that went slow.
+const over = [];
+if (size > 30) over.push(`the binary is ${size.toFixed(1)} MB, over 30 MB`);
+if (direct > 250) over.push(`the binary takes ${direct.toFixed(0)} ms to start, over 250 ms`);
+if (launcher > 600) over.push(`the launcher takes ${launcher.toFixed(0)} ms to start, over 600 ms`);
+if (over.length) {
+  process.stderr.write(`${over.join('\n')}\n`);
+  process.exit(1);
+}
+EOF
+'''
+
+[tasks.npm-bootstrap]
+description = "once, before the first release with platform packages: publish a placeholder of each browserfriend-<os>-<arch> and let the release workflow publish it (needs npm login as the owner, with 2FA)"
+run = '''
+set -eu
+# npm can't let a workflow publish a package that doesn't exist yet: each one is created here, by hand,
+# as an empty 0.0.0 that installs nowhere, and trusts the release workflow from then on.
+repo=$(jq -r '.repository.url | sub("^git\\+https://github.com/"; "") | sub("\\.git$"; "")' package.json)
+work=$(mktemp -d)
+for platform in $(jq -r '.sha256 | keys[]' plugin/release.json); do
+  name=browserfriend-$platform
+  if npm view "$name" version >/dev/null 2>&1; then echo "$name: on npm already"; else
+    mkdir -p "$work/$name"
+    jq -n --slurpfile p package.json --arg name "$name" '$p[0] as $p | {name: $name, version: "0.0.0",
+      description: "Reserved for browserfriend'"'"'s binary: install browserfriend, not this.",
+      repository: $p.repository, license: $p.license, os: ["none"]}' > "$work/$name/package.json"
+    (cd "$work/$name" && npm publish --access public)
+  fi
+  npm trust github "$name" --file release.yml --repository "$repo" --allow-publish --yes
+done
+rm -rf "$work"
 '''
 
 [tasks.manifests]
@@ -108,7 +232,7 @@ done
 '''
 
 [tasks.installs]
-description = "count installs: each release binary's downloads (the plugins and npx download it once per version per computer) and npm's downloads"
+description = "count installs: each release binary's downloads (the plugins download it once per version per computer) and npm's downloads"
 usage = 'flag "--record <file>" help="also append the counts to this CSV file, dated today"'
 run = '''
 set -eu

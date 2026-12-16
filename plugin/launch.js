@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Starts browserfriend over stdio: the plugin's MCP command and the npm package's bin. The binary is
-// BF_BIN if set; otherwise the release pinned in release.json (its URL and each platform's SHA-256),
-// downloaded once into ~/.browserfriend/bin/<version>/ and checked against the pinned hash before it
-// ever runs. Once a new version is in place, older ones are removed (one still running is left for the
-// next update). Arguments are passed on; stdout belongs to MCP, so every message goes to stderr.
+// BF_BIN if set; otherwise the one npm installed with the package, in its platform's package
+// (browserfriend-darwin-arm64 and so on, optional dependencies at the same version); otherwise the
+// release pinned in release.json (its URL and each platform's SHA-256), downloaded once into
+// ~/.browserfriend/bin/<version>/ and checked against the pinned hash before it ever runs. The plugins
+// have no node_modules, so they download. Once a new version is in place, older ones are removed (one
+// still running is left for the next update). Arguments are passed on; stdout belongs to MCP, so every
+// message goes to stderr.
 'use strict';
 
 const { spawn } = require('node:child_process');
@@ -25,6 +28,9 @@ async function binary() {
   const platform = `${windows ? 'windows' : process.platform}-${{ x64: 'amd64', arm64: 'arm64' }[process.arch]}`;
   const sum = release.sha256[platform];
   if (!sum) fail(`no release for ${platform}; install with: go install github.com/singh-pk/browserfriend/cmd/browserfriend@latest, then set BF_BIN`);
+
+  const installed = fromPackage(platform, windows, release.version);
+  if (installed) return installed;
 
   const executable = path.join(os.homedir(), '.browserfriend', 'bin', release.version, windows ? 'browserfriend.exe' : 'browserfriend');
   if (fs.existsSync(executable)) return executable;
@@ -52,6 +58,19 @@ async function binary() {
   }
 
   return executable;
+}
+
+// fromPackage is the binary in the platform's package npm installed next to this one, when it is the
+// pinned version; npm checked it against the registry's hash as it installed it.
+function fromPackage(platform, windows, version) {
+  try {
+    const manifest = require.resolve(`browserfriend-${platform}/package.json`);
+    if (`v${JSON.parse(fs.readFileSync(manifest, 'utf8')).version}` !== version) return null;
+    const executable = path.join(path.dirname(manifest), windows ? 'browserfriend.exe' : 'browserfriend');
+    return fs.existsSync(executable) ? executable : null;
+  } catch {
+    return null; // not installed: optional dependencies turned off, another platform, or a plugin
+  }
 }
 
 binary().then(

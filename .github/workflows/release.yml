@@ -3,7 +3,8 @@ name: release
 # which builds every binary and pins its SHA-256 in plugin/release.json, and merges that through a pull
 # request. This workflow rebuilds with the same task; the build is reproducible, so any difference from
 # what was merged stops the release. Then it tags, publishes the binaries as the GitHub release, and
-# publishes the npm package (npm trusts this workflow, so no token is stored). It never pushes to main.
+# publishes each binary's npm package (browserfriend-<os>-<arch>) and then the browserfriend package that
+# depends on them (npm trusts this workflow, so no token is stored). It never pushes to main.
 on: workflow_dispatch
 permissions:
   contents: write
@@ -26,10 +27,15 @@ jobs:
           mise run release-files "$V"
           git diff --exit-code || { echo "the build differs from what main pins: run mise run release-files $V again and merge it"; exit 1; }
           echo "V=$V" >> "$GITHUB_ENV"
-      - run: gh release create "v$V" dist/* --target "$GITHUB_SHA" --generate-notes --title "v$V"
+      - run: gh release create "v$V" dist/browserfriend-* dist/SHA256SUMS --target "$GITHUB_SHA" --generate-notes --title "v$V"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # npm itself, not bun publish: only npm signs in with npm's trusted publishing (OIDC).
+      # The platform packages go first, so the browserfriend package never points at one that isn't there.
       - name: publish to npm
-        run: npm install -g npm@11 && npm publish
+        run: |
+          set -eu
+          npm install -g npm@11
+          for package in dist/npm/*/; do (cd "$package" && npm publish --access public); done
+          npm publish
