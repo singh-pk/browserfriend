@@ -26,7 +26,7 @@ quiet() { out=$("$@") || exit 1; [ -z "$out" ] || { echo "$1:"; echo "$out"; exi
 quiet go mod tidy -diff
 # package.json's copies (mise run manifests) must already say what it says.
 mise run manifests --check
-quiet $bin/gofumpt -l $(git ls-files '*.go')
+quiet $bin/gofumpt -l $(git ls-files --cached --others --exclude-standard '*.go')
 for os in darwin linux windows; do
   GOOS=$os quiet $bin/deadcode -test ./...
   GOOS=$os $bin/wsl ./...

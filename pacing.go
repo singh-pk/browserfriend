@@ -26,7 +26,7 @@ type siteLoads struct {
 
 // siteRecord is what sessions know about one site.
 type siteRecord struct {
-	Next    time.Time `json:"next"`              // the earliest next page load
+	Next    time.Time `json:"next"`             // the earliest next page load
 	Captcha time.Time `json:"captcha,omitzero"` // when it last showed a captcha
 }
 
