@@ -545,6 +545,12 @@ date,source,version,file,count
 2026-12-15,github,v0.1.0,browserfriend-windows-amd64.exe,2
 2026-12-15,github,v0.1.0,browserfriend-windows-arm64.exe,1
 2026-12-15,npm,,2026-12-14,0
+2026-12-16,github,v0.2.13,browserfriend-darwin-amd64,2
+2026-12-16,github,v0.2.13,browserfriend-darwin-arm64,1
+2026-12-16,github,v0.2.13,browserfriend-linux-amd64,1
+2026-12-16,github,v0.2.13,browserfriend-linux-arm64,1
+2026-12-16,github,v0.2.13,browserfriend-windows-amd64.exe,2
+2026-12-16,github,v0.2.13,browserfriend-windows-arm64.exe,1
 2026-12-16,github,v0.2.12,browserfriend-darwin-amd64,2
 2026-12-16,github,v0.2.12,browserfriend-darwin-arm64,4
 2026-12-16,github,v0.2.12,browserfriend-linux-amd64,8
@@ -552,7 +558,7 @@ date,source,version,file,count
 2026-12-16,github,v0.2.12,browserfriend-windows-amd64.exe,3
 2026-12-16,github,v0.2.12,browserfriend-windows-arm64.exe,1
 2026-12-16,github,v0.2.11,browserfriend-darwin-amd64,2
-2026-12-16,github,v0.2.11,browserfriend-darwin-arm64,3
+2026-12-16,github,v0.2.11,browserfriend-darwin-arm64,4
 2026-12-16,github,v0.2.11,browserfriend-linux-amd64,6
 2026-12-16,github,v0.2.11,browserfriend-linux-arm64,1
 2026-12-16,github,v0.2.11,browserfriend-windows-amd64.exe,2
@@ -635,4 +641,4 @@ date,source,version,file,count
 2026-12-16,github,v0.1.0,browserfriend-linux-arm64,1
 2026-12-16,github,v0.1.0,browserfriend-windows-amd64.exe,2
 2026-12-16,github,v0.1.0,browserfriend-windows-arm64.exe,1
-2026-12-16,npm,,2026-12-15,0
+2026-12-16,npm,,2026-12-15,133
