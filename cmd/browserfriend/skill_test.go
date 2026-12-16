@@ -24,7 +24,7 @@ func TestSkillGuide(t *testing.T) {
 	}
 
 	guide := stdout.String()
-	for _, want := range []string{"# browserfriend from a shell (dev)", "`npx -y browserfriend@latest --home " + home + " run`", "\nbf.open({url", "bf.click({ref", "Parameters:"} {
+	for _, want := range []string{"# browserfriend from a shell (dev)", "`" + shellJoin([]string{"npx", "-y", "browserfriend@latest", "--home", home}) + " run`", "\nbf.open({url", "bf.click({ref", "Parameters:"} {
 		if !strings.Contains(guide, want) {
 			t.Errorf("the guide leaves out %q:\n%s", want, guide)
 		}
