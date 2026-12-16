@@ -172,7 +172,9 @@ description = "once, before the first release with platform packages: publish a 
 run = '''
 set -eu
 # npm can't let a workflow publish a package that doesn't exist yet: each one is created here, by hand,
-# as an empty 0.0.0 that installs nowhere, and trusts the release workflow from then on.
+# as an empty 0.0.0 that installs nowhere, and trusts the release workflow from then on. In December 2026
+# npm trust also made a 0.0.0-stage placeholder for a package that wasn't there, so the publish may no
+# longer be needed; try npm trust alone with the next new platform.
 repo=$(jq -r '.repository.url | sub("^git\\+https://github.com/"; "") | sub("\\.git$"; "")' package.json)
 work=$(mktemp -d)
 for platform in $(jq -r '.sha256 | keys[]' plugin/release.json); do

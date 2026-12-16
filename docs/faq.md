@@ -16,6 +16,7 @@
 
 **Detection and speed**
 - [Will websites detect it as a bot?](#will-websites-detect-it-as-a-bot)
+- [A site blocks me. Can it use a VPN or proxy?](#a-site-blocks-me-can-it-use-a-vpn-or-proxy)
 - [Can it solve captchas?](#can-it-solve-captchas)
 - [How do I make it faster?](#how-do-i-make-it-faster)
 - [Can it run headless, on a server or in CI?](#can-it-run-headless-on-a-server-or-in-ci)
@@ -77,7 +78,13 @@ Yes, from any language. Your agent then gets one tool under your project's name,
 
 It's built not to look like one. It runs a normal, visible Chrome without automation flags, never switches on the debugging feature pages can detect, and sends real, human-paced input. All 9 public bot-detection sites it's tested on, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
 
-Detection is an arms race, so no tool can promise never to be flagged. Your IP address and network are not hidden.
+Detection is an arms race, so no tool can promise never to be flagged. Your IP address and network are not hidden: see [the next question](#a-site-blocks-me-can-it-use-a-vpn-or-proxy).
+
+### A site blocks me. Can it use a VPN or proxy?
+
+Yes, through your computer's own settings. Some sites block by network address rather than by browser: addresses from cloud servers, some VPNs and busy office networks. To check, open the site in your everyday Chrome on the same network. If that's blocked too, the address is the reason, and no browser setting changes it.
+
+browserfriend's Chrome follows your computer's proxy settings, and a VPN that routes all your traffic covers it as well. So connect a VPN, or set a proxy in your system's network settings, and it goes through that. If the proxy asks for a password, sign in once in browserfriend's window. Set your computer's time zone and language to match the VPN's country, because a browser in one country on an address in another is itself a sign of a bot.
 
 ### Can it solve captchas?
 
