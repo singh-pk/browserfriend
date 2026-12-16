@@ -40,5 +40,13 @@
   ],
   "engines": {
     "node": ">=18"
+  },
+  "optionalDependencies": {
+    "browserfriend-darwin-amd64": "0.2.12",
+    "browserfriend-darwin-arm64": "0.2.12",
+    "browserfriend-linux-amd64": "0.2.12",
+    "browserfriend-linux-arm64": "0.2.12",
+    "browserfriend-windows-amd64": "0.2.12",
+    "browserfriend-windows-arm64": "0.2.12"
   }
 }

@@ -28,3 +28,15 @@ jobs:
       - run: go test -race ./...
       - if: runner.os == 'Linux'
         run: BF_CDP_TEST=1 go test -count=1 ./...
+  # npm installs the binary from its platform's package: check that it does, and track the binary's size and
+  # start time in each run's summary.
+  npm:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: mise run npm-check

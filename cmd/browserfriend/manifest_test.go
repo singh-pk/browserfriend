@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image/png"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -42,10 +43,11 @@ func readJSON(t *testing.T, path string, into any) {
 
 // npmPackage is the part of package.json that decides what the npm package ships.
 type npmPackage struct {
-	Name    string
-	Version string
-	Bin     map[string]string
-	Files   []string
+	Name                 string
+	Version              string
+	Bin                  map[string]string
+	Files                []string
+	OptionalDependencies map[string]string
 }
 
 // headline is the claim of how many times fewer tokens browserfriend uses than the other two servers.
@@ -125,12 +127,26 @@ func TestDownloadsLeaveSiteOut(t *testing.T) {
 		t.Errorf("package.json files are %q, want only %q", npm.Files, want)
 	}
 
-	var release struct{ Version string }
+	var release struct {
+		Version string
+		SHA256  map[string]string
+	}
 
 	readJSON(t, "plugin/release.json", &release)
 
 	if release.Version != "v"+npm.Version {
 		t.Errorf("plugin/release.json pins %s, package.json is %s (mise run release-files)", release.Version, npm.Version)
+	}
+
+	// npm installs the binary from the platform's package: one for each binary the release pins, at
+	// exactly this version.
+	want := map[string]string{}
+	for platform := range release.SHA256 {
+		want["browserfriend-"+platform] = npm.Version
+	}
+
+	if !maps.Equal(npm.OptionalDependencies, want) {
+		t.Errorf("package.json optionalDependencies are %v, want %v (mise run release-files)", npm.OptionalDependencies, want)
 	}
 
 	pluginFiles := []string{

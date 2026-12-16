@@ -40,7 +40,8 @@ mise install
 | `mise run site` | The website at http://localhost:4321, rebuilt as you edit |
 | `mise run site-check` | Build the website and check it, as CI does |
 | `mise run manifests` | Copy `package.json`'s version, description and addresses into the plugins and GitHub settings |
-| `mise run installs` | Install counts: each release binary's downloads (the plugins and npx download it once per version per computer) and npm's. The installs workflow records them daily in `installs.csv` on the `stats` branch |
+| `mise run npm-check` | Pack the npm packages for your computer, install them in an empty project, check the binary comes from its platform's package, and print its size and start time, as CI does |
+| `mise run installs` | Install counts: each release binary's downloads (the plugins download it once per version per computer) and npm's. The installs workflow records them daily in `installs.csv` on the `stats` branch |
 
 **Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
 
@@ -109,11 +110,13 @@ The site stays out of what users download: the Go module skips `site/` (it has i
 
 Every change, a release included, lands on `main` through a pull request.
 
-1. On a branch, pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, and sets the version in `package.json` and its copies.
+1. On a branch, pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, sets the version in `package.json` and its copies, and makes each binary's npm package in `dist/npm`.
 2. Open a pull request with those files and merge it.
-3. Publish: `gh workflow run release.yml`. It rebuilds the binaries; builds are reproducible, so if any hash differs from what was merged, it stops. Then it tags the release, publishes it on GitHub, and publishes to npm through trusted publishing, so no token is stored.
+3. Publish: `gh workflow run release.yml`. It rebuilds the binaries; builds are reproducible, so if any hash differs from what was merged, it stops. Then it tags the release, publishes it on GitHub, and publishes to npm through trusted publishing, so no token is stored: first each binary's package (`browserfriend-darwin-arm64` and the others), then `browserfriend`, which depends on them.
 
 Plugin users get the new version on their next update, and npx users on their next start.
+
+npm lets a workflow publish only a package that already exists, so a new platform package is first published by hand, once: sign in with `npm login` as the package's owner, then run `mise run npm-bootstrap`. It publishes an empty 0.0.0 of each platform package that isn't on npm yet and lets the release workflow publish it from then on.
 
 ## Repository settings
 

@@ -18,7 +18,8 @@ import (
 
 // A client starts the plugin's launch.js (../../plugin): it downloads the pinned binary once, checks its hash, and the server
 // answers over stdio. An update downloads the new version and removes the old one. A binary whose
-// hash differs is never run or kept.
+// hash differs is never run or kept. Started from npm, it runs the binary npm installed in the platform's
+// package, if that is the pinned version.
 func TestLaunch(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -53,8 +54,9 @@ func TestLaunch(t *testing.T) {
 	}))
 	defer site.Close()
 
-	launch := func(version, from string) (*mcp.ClientSession, error) {
-		pluginDir := t.TempDir()
+	launch := func(version, from, pluginDir string) (*mcp.ClientSession, error) {
+		os.MkdirAll(pluginDir, 0o755)
+
 		launcher, _ := os.ReadFile("../../plugin/launch.js")
 		os.WriteFile(filepath.Join(pluginDir, "launch.js"), launcher, 0o644)
 
@@ -70,7 +72,7 @@ func TestLaunch(t *testing.T) {
 	}
 
 	for i := range 2 { // the second start uses the kept binary
-		client, err := launch("v9.9.9", "good")
+		client, err := launch("v9.9.9", "good", t.TempDir())
 		if err != nil {
 			t.Fatalf("start %d: %v", i, err)
 		}
@@ -87,7 +89,7 @@ func TestLaunch(t *testing.T) {
 		t.Errorf("downloads: %d, want 1", downloads)
 	}
 
-	client, err := launch("v9.10.0", "good") // an update
+	client, err := launch("v9.10.0", "good", t.TempDir()) // an update
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,11 +100,36 @@ func TestLaunch(t *testing.T) {
 		t.Errorf("after the update: %v, %d downloads", bins, gets.Load())
 	}
 
-	if _, err := launch("v9.9.8", "tampered"); err == nil || gets.Load() != 3 {
+	if _, err := launch("v9.9.8", "tampered", t.TempDir()); err == nil || gets.Load() != 3 {
 		t.Fatalf("a tampered binary ran (or was never fetched): %v", err)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, "home", ".browserfriend", "bin", "v9.9.8")); !os.IsNotExist(err) {
 		t.Errorf("a tampered binary was kept: %v", err)
+	}
+
+	// The npm package, with the platform's package npm installed beside it (node_modules/browserfriend-<platform>).
+	for _, test := range []struct {
+		installed string
+		downloads int32
+	}{{"9.11.0", 0}, {"9.10.9", 1}} { // the same version as the launcher's, then another one
+		modules := filepath.Join(t.TempDir(), "node_modules")
+		installed := filepath.Join(modules, "browserfriend-"+platform)
+		os.MkdirAll(installed, 0o755)
+		os.WriteFile(filepath.Join(installed, "package.json"), []byte(`{ "version": "`+test.installed+`" }`), 0o644)
+		os.WriteFile(filepath.Join(installed, "browserfriend"+extension), bin, 0o755)
+
+		before := gets.Load()
+
+		client, err := launch("v9.11.0", "good", filepath.Join(modules, "browserfriend", "plugin"))
+		if err != nil {
+			t.Fatalf("from browserfriend-%s %s: %v", platform, test.installed, err)
+		}
+
+		client.Close()
+
+		if downloads := gets.Load() - before; downloads != test.downloads {
+			t.Errorf("from browserfriend-%s %s: %d downloads, want %d", platform, test.installed, downloads, test.downloads)
+		}
 	}
 }

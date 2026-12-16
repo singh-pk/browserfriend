@@ -88,8 +88,8 @@ Restart your client after updating. Your sign-ins and settings stay as they are.
 
 ## Where it keeps its files
 
-Everything lives in `~/.browserfriend`: the browser profile with your sign-ins, your [settings](settings.md), and the program itself. To keep the profile and settings somewhere else, start browserfriend with `--home` and a folder, as in `"args": ["-y", "browserfriend@latest", "--home", "/path/to/folder"]`. The downloaded program stays in `~/.browserfriend/bin` either way.
+Everything lives in `~/.browserfriend`: the browser profile with your sign-ins, your [settings](settings.md), and the program itself. To keep the profile and settings somewhere else, start browserfriend with `--home` and a folder, as in `"args": ["-y", "browserfriend@latest", "--home", "/path/to/folder"]`. A program the plugins downloaded stays in `~/.browserfriend/bin` either way.
 
-The plugins and the npm package download the program for your platform the first time they start. Each download is checked against a SHA-256 hash that ships with the plugin or package, and a file that doesn't match is never saved or run.
+npm installs the program for your platform along with the package, from a package of its own (`browserfriend-darwin-arm64`, `browserfriend-linux-amd64` and so on), and checks it against the hash the registry keeps for it. The plugins have no npm, so they download the program the first time they start; so does the npm package if npm left the platform's package out, as it does with optional dependencies turned off. Each download is checked against a SHA-256 hash that ships with the plugin or package, and a file that doesn't match is never saved or run.
 
 To have the plugins or the npm package run a program of your own instead, such as one you built with Go, set the `BF_BIN` environment variable to its path. Nothing is downloaded then.
