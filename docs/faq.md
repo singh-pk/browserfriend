@@ -117,5 +117,6 @@ browserfriend reduces the main risks:
 - **Prompt injection:** page text aimed at AI agents is cut before the agent reads it.
 - **Isolation:** the browser profile is separate from yours, and the agent's programs run in a sandbox with no file or network access.
 - **Limits:** each program has limits on time, calls and result size.
+- **Your accounts:** you can keep the agent to the sites you name, and have changes on a site, such as a payment, wait for your yes ([settings](settings.md#sites)).
 
 The injection guard is a filter, not a guarantee. Treat what an agent read on the web the way you would treat anything a stranger wrote. See [Security](../SECURITY.md).

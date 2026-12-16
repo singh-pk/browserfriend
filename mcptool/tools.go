@@ -22,8 +22,12 @@ func (t *Tool) Register(server *mcp.Server) {
 		"code": Object{"type": "string", "minLength": 1, "description": "JavaScript: a function body that returns the result, e.g. " + t.config.Example},
 	}}
 	mcp.AddTool(server, &mcp.Tool{Name: t.config.Global, Description: t.describe(), InputSchema: schema},
-		func(ctx context.Context, _ *mcp.CallToolRequest, in codeInput) (*mcp.CallToolResult, any, error) {
-			return t.withEvents(t.RunProgram(ctx, in.Code)), nil, nil
+		func(ctx context.Context, request *mcp.CallToolRequest, in codeInput) (*mcp.CallToolResult, any, error) {
+			if state := request.Params.RequestState; state != "" { // the person's answers to the program's questions
+				return t.answered(state, request.Params.InputResponses), nil, nil
+			}
+
+			return t.ask(request, t.RunProgram(ctx, in.Code)), nil, nil
 		})
 }
 

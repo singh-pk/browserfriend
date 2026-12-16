@@ -40,13 +40,15 @@ type Browser struct {
 	mutex      sync.Mutex
 	pending    map[int64]chan *cdproto.Message
 	tabs       map[target.SessionID]*Tab
+	frames     map[target.SessionID]*Tab // sessions of frames interception attached, to their tab
 	closed     chan struct{}
 	err        error
 	opened     *Tabs  // the tabs this connection opens are recorded in
 	address    string // the browser's debugging address: the tabs it opens are recorded under it
 
-	timing    atomic.Pointer[Timing]
-	recording atomic.Bool // tabs attached record their requests (RecordRequests)
+	timing       atomic.Pointer[Timing]
+	recording    atomic.Bool                  // tabs attached record their requests (RecordRequests)
+	interception atomic.Pointer[Interception] // what tabs attached stop (Intercept)
 }
 
 // Connect dials the browser's debugging websocket (webSocketDebuggerUrl from /json/version). The tabs
@@ -69,7 +71,7 @@ func Connect(ctx context.Context, wsURL string, tabs *Tabs) (*Browser, error) {
 		})
 	}
 
-	browser := &Browser{connection: connection, pending: map[int64]chan *cdproto.Message{}, tabs: map[target.SessionID]*Tab{}, closed: make(chan struct{}), opened: tabs, address: wsURL}
+	browser := &Browser{connection: connection, pending: map[int64]chan *cdproto.Message{}, tabs: map[target.SessionID]*Tab{}, frames: map[target.SessionID]*Tab{}, closed: make(chan struct{}), opened: tabs, address: wsURL}
 
 	browser.SetTiming(DefaultTiming)
 	go browser.read()
@@ -148,11 +150,15 @@ func (b *Browser) read() {
 		}
 
 		b.mutex.Lock()
+
 		tab := b.tabs[message.SessionID]
+		if tab == nil {
+			tab = b.frames[message.SessionID] // a frame's session: its events go to its tab
+		}
 		b.mutex.Unlock()
 
 		if tab != nil {
-			tab.events.push(event{Method: string(message.Method), Params: message.Params})
+			tab.events.push(event{Method: string(message.Method), Params: message.Params, Session: message.SessionID})
 		}
 	}
 }
@@ -235,8 +241,9 @@ func (b *Browser) Call(ctx context.Context, method string, params, result any) e
 }
 
 type event struct {
-	Method string
-	Params jsonv2.Value
+	Method  string
+	Params  jsonv2.Value
+	Session target.SessionID // the tab's own, or one of a frame in it
 }
 
 // queue is an unbounded event queue, so the reader never blocks on a slow handler.

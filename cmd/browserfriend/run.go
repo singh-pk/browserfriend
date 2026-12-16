@@ -76,6 +76,8 @@ func runOnce(ctx context.Context, home string, project projectConfig, code strin
 	result := tool.RunProgram(ctx, code)
 	response := sessionResponse{Text: mcpText(result), Error: result.IsError}
 
+	tool.Unasked() // no AI app here to ask the person through
+
 	if events := config.Events(); len(events) > 0 {
 		response.Events, _ = json.Marshal(events)
 	}

@@ -340,6 +340,8 @@ func serveSession(home string, project projectConfig, config string) error {
 			result := tool.RunProgram(programCtx, request.Code)
 			response := sessionResponse{Text: mcpText(result), Error: result.IsError}
 
+			tool.Unasked() // no AI app here to ask the person through
+
 			if events := toolConfig.Events(); len(events) > 0 {
 				response.Events, _ = json.Marshal(events)
 			}

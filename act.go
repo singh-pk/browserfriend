@@ -126,6 +126,14 @@ func (s *Session) open(ctx context.Context, arguments args) (any, error) {
 		return nil, errors.New("open takes an http or https address")
 	}
 
+	s.mutex.Lock()
+	allow := s.sessionSettings.Sites.Allow
+	s.mutex.Unlock()
+
+	if parsed, _ := url.Parse(address); !allowedSite(parsed.Hostname(), allow) {
+		return nil, errors.New("open: the person keeps the agent to " + strings.Join(allow, ", ") + " (sites.allow): ask them before going elsewhere")
+	}
+
 	var (
 		tab *cdp.Tab
 		id  string

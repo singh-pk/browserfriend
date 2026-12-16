@@ -43,6 +43,15 @@ To keep an agent from typing a password into a page, set `passwords` to `refuse`
 
 > The guard is a filter, not a guarantee: new phrasings can get past it. Treat what an agent read on the web the way you would treat anything a stranger wrote.
 
+## Your accounts
+
+An agent signed in to your accounts can do what you can do there. Two [settings](docs/settings.md#sites) keep it to what you intend:
+
+- `sites.allow` keeps your agent's tabs to the sites you name.
+- `sites.confirm` stops any change sent to the sites you name, such as a form or a payment, until you say yes in your AI app.
+
+The browser itself stops the requests, so code the agent runs can't get round them, and a page can't talk the agent into changing them: they're set only in `settings.json`. They don't stop a page on an allowed site from sending what it reads to other sites. The settings page lists what else they don't cover.
+
 ## What browserfriend does not hide
 
 - **The debugging port.** browserfriend controls its Chrome through a port that only your own computer can reach (9230 by default, the `browser.port` setting). Websites can't reach it. Any program on your computer can, while that Chrome is open, and that gives it the same control over the browser profile that browserfriend has. Don't run browserfriend on a computer you share with people or software you don't trust.

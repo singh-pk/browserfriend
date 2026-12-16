@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -32,6 +33,11 @@ type Settings struct {
 	Guard      string         `json:"guard"`          // text aimed at AI agents: cut it, stop, or off
 	Passwords  string         `json:"passwords"`      // type into a field that takes a password: allow or refuse
 	Captchas   string         `json:"captchas"`       // person: captchas are the person's; checkbox: the agent sees and clicks their checkboxes
+	// Sites keep the agent to the sites the person names. Like passwords, only settings.json sets them.
+	Sites struct {
+		Allow   []string `json:"allow"`   // the only sites the session's tabs load pages from (a site covers its subdomains); empty: any
+		Confirm []string `json:"confirm"` // sites where sending a change (a request other than reading) waits for the person's yes
+	} `json:"sites"`
 	// ReturnFocus gives the person's focus back when an action brings the browser to the front (macOS).
 	ReturnFocus bool `json:"return_focus"`
 	Tabs        struct {
@@ -119,6 +125,8 @@ func (s Settings) check() error {
 		return errors.New(`settings: passwords is "allow" or "refuse"`)
 	case s.Captchas != "person" && s.Captchas != "checkbox":
 		return errors.New(`settings: captchas is "person" or "checkbox"`)
+	case !validSites(s.Sites.Allow) || !validSites(s.Sites.Confirm):
+		return errors.New(`settings: sites.allow and sites.confirm list sites by name, such as "bank.com", without https:// or a path`)
 	case !slices.Contains(browser.Kinds, s.Browser.Kind):
 		return fmt.Errorf("settings: browser.kind is one of %s", strings.Join(browser.Kinds, ", "))
 	case s.Browser.Port < 1 || s.Browser.Port > 65535:
@@ -130,6 +138,19 @@ func (s Settings) check() error {
 	}
 
 	return nil
+}
+
+// siteName is a site as sites lists it: a host name, lowercase, such as bank.com or localhost.
+var siteName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
+
+func validSites(sites []string) bool {
+	for _, site := range sites {
+		if !siteName.MatchString(site) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // load is the defaults with the settings file over them; no file is no change.
@@ -177,7 +198,7 @@ func (s *Session) settingsFunctions() []Function {
 			Name: "settings", Summary: "read or change the settings", Minor: true,
 			Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 				"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
-				"Program limits, the browser, features, passwords and captchas are set only in settings.json.",
+				"Program limits, the browser, features, passwords, captchas and sites are set only in settings.json.",
 			Schema: mcptool.Object{"type": "object", "additionalProperties": true},
 		}, s.settings),
 	}
@@ -199,6 +220,8 @@ func (s *Session) settings(_ context.Context, change json.RawMessage) (any, erro
 		return nil, errors.New("settings: passwords is set only in settings.json")
 	case changed.Captchas != s.sessionSettings.Captchas: // the person decides whether the agent clicks captchas
 		return nil, errors.New("settings: captchas is set only in settings.json")
+	case !slices.Equal(changed.Sites.Allow, s.sessionSettings.Sites.Allow) || !slices.Equal(changed.Sites.Confirm, s.sessionSettings.Sites.Confirm):
+		return nil, errors.New("settings: sites is set only in settings.json")
 	case changed.Program != s.sessionSettings.Program || changed.Browser != s.sessionSettings.Browser:
 		return nil, errors.New("settings: program limits and the browser take effect the next time browserfriend starts: set them in settings.json")
 	}
