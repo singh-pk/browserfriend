@@ -66,8 +66,8 @@ The other `timing` settings shape the movement itself, such as how far the mouse
 
 | Setting | Default | What it does |
 |---|---|---|
-| `site_gap_ms` | `[0, 0]` | Wait between page loads on the same site. Set it to something like `[2000, 6000]` for sites that limit how often you can load pages. |
-| `captcha_gap_ms` | `[30000, 90000]` | Once a site has shown a captcha, wait this long between its page loads instead. |
+| `site_gap_ms` | `[0, 0]` | Wait between page loads on the same site. Set it to something like `[2000, 6000]` for sites that limit how often you can load pages. Agents running at once share the wait, so two of them on one site load its pages no faster than one would. |
+| `captcha_gap_ms` | `[30000, 90000]` | Once a site has shown a captcha, wait this long between its page loads instead, for the next hour. A captcha one agent meets slows every agent on that site. |
 
 Clicks wait for the gap too when they'd load a page, such as a link or a form's submit button, and so does `next`. Any page that loads after a click counts toward the gap on its site.
 
