@@ -91,8 +91,7 @@ type Session struct {
 	}
 	stopIdle     context.CancelFunc   // ends closeIdleTabs
 	currentTab   string               // the tab used when a call names none
-	nextLoad     map[string]time.Time // per site, the earliest next page load
-	captchaSites map[string]bool      // sites that showed a captcha
+	sites        *siteLoads           // page loads per site, paced with every session on the home
 	notes        []any                // notes for the next result
 	consoleRead  int64                // where in the browser's console log console() reads from next
 	consoleNoted int64                // where the note of uncaught errors reads from next
@@ -109,7 +108,7 @@ func New(options Options) (*Session, error) {
 	ctx, stop := context.WithCancel(context.Background())
 	session := &Session{
 		options: options, registry: &cdp.Tabs{Rewrite: options.Rewrite}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
-		used: map[string]time.Time{}, stopIdle: stop, nextLoad: map[string]time.Time{}, captchaSites: map[string]bool{},
+		used: map[string]time.Time{}, stopIdle: stop, sites: newSiteLoads(options.Home),
 	}
 
 	go session.closeIdleTabs(ctx)
@@ -597,55 +596,34 @@ func (s *Session) adoptOpened(ctx context.Context, acted target.ID, before map[t
 	return nil
 }
 
-// pace waits until a page load on address's site is due, then sets when the next one is.
+// pace waits until a page load on address's site is due, then sets when the next one is. The site's
+// loads are paced with every session on the home (siteLoads).
 func (s *Session) pace(ctx context.Context, address string) error {
-	host := siteOf(address)
-
-	s.mutex.Lock()
-	wait := time.Until(s.nextLoad[host])
-
-	gap := s.sessionSettings.SiteGap
-	if s.captchaSites[host] {
-		gap = s.sessionSettings.CaptchaGap
+	if wait := time.Until(s.sites.reserve(siteOf(address), s.siteGap)); wait > 0 {
+		return clock.Sleep(ctx, wait)
 	}
-	s.mutex.Unlock()
-
-	if wait > 0 {
-		if err := clock.Sleep(ctx, wait); err != nil {
-			return err
-		}
-	}
-
-	s.mutex.Lock()
-	s.nextLoad[host] = time.Now().Add(humanize.Span(humanize.Global(), gap))
-	s.mutex.Unlock()
 
 	return nil
 }
 
 // loaded notes a page load on address's site that pace did not see, such as one a click started: the
 // next load there waits the site's gap from now.
-func (s *Session) loaded(address string) {
-	host := siteOf(address)
+func (s *Session) loaded(address string) { s.sites.loaded(siteOf(address), s.siteGap) }
 
+// sawCaptcha makes page loads on address's site wait the captcha gap, for every session on the home.
+func (s *Session) sawCaptcha(address string) { s.sites.sawCaptcha(siteOf(address)) }
+
+// siteGap is a wait between page loads on one site: site_gap_ms, or captcha_gap_ms once it has shown a
+// captcha.
+func (s *Session) siteGap(captcha bool) time.Duration {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	gap := s.sessionSettings.SiteGap
-	if s.captchaSites[host] {
-		gap = s.sessionSettings.CaptchaGap
+	if captcha {
+		return humanize.Span(humanize.Global(), s.sessionSettings.CaptchaGap)
 	}
 
-	if next := time.Now().Add(humanize.Span(humanize.Global(), gap)); next.After(s.nextLoad[host]) {
-		s.nextLoad[host] = next
-	}
-}
-
-// sawCaptcha makes page loads on address's site wait the captcha gap from now on.
-func (s *Session) sawCaptcha(address string) {
-	s.mutex.Lock()
-	s.captchaSites[siteOf(address)] = true
-	s.mutex.Unlock()
+	return humanize.Span(humanize.Global(), s.sessionSettings.SiteGap)
 }
 
 func siteOf(address string) string {
