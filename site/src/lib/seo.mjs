@@ -21,7 +21,7 @@ const META = {
   },
   "/docs/install": { title: "Install browserfriend in Claude Code, Codex, Cursor or VS Code" },
   "/docs/usage": { title: "Usage: the bf tool, functions and snapshots · browserfriend" },
-  "/docs/settings": { title: "Settings: pace, prompt-injection guard, limits · browserfriend" },
+  "/docs/settings": { title: "Settings: pace, guard, sites and sign-ins · browserfriend" },
   "/docs/how-it-works": {
     title: "How browserfriend works: human input and fewer tokens",
     description:
@@ -33,9 +33,9 @@ const META = {
   },
   "/docs/comparison": { title: "browserfriend vs Playwright MCP and Chrome DevTools MCP" },
   "/docs/security": {
-    title: "Security: prompt injection and reporting · browserfriend",
+    title: "Security: prompt injection, your accounts · browserfriend",
     description:
-      "How browserfriend guards your agent against prompt injection in web pages, what it does not hide, and how to report a vulnerability.",
+      "How browserfriend guards your agent against prompt injection, keeps it to what you intend in your accounts, and how to report a vulnerability.",
   },
   "/docs/embedding": {
     title: "Embedding: browserfriend's browser in your own agent tool",

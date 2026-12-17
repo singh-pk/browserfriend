@@ -29,6 +29,8 @@ const REASONS = {
     '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/><path d="M6 6.8h.01M8.5 6.8h.01"/>',
   "Blocks prompt injection":
     '<circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8 19.5 19M8.2 16 19.5 5"/>',
+  "You stay in charge":
+    '<path d="M12 3.5 5 6.4v5.1c0 4.1 2.9 7.5 7 9 4.1-1.5 7-4.9 7-9V6.4z"/><path d="M9 12.2l2.1 2.1 4-4.2"/>',
   "Sandboxed programs":
     '<path d="M12 3.2l7.8 4.4v8.8L12 20.8l-7.8-4.4V7.6z"/><path d="M4.4 7.7 12 12l7.6-4.3M12 12v8.6"/>',
   "Build on it": DOCS.Embedding,

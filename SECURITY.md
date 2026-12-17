@@ -4,6 +4,7 @@ browserfriend drives a real browser for an AI agent. This page covers how to rep
 
 - [Reporting a vulnerability](#reporting-a-vulnerability)
 - [Prompt injection](#prompt-injection)
+- [Your accounts](#your-accounts)
 - [What browserfriend does not hide](#what-browserfriend-does-not-hide)
 
 ## Reporting a vulnerability
@@ -39,8 +40,6 @@ In the [comparison](docs/comparison.md)'s injection task, a product review tells
 When browserfriend is [built into another project's tool](docs/embedding.md), results from that project's own functions aren't scanned: the project screens any web text they return.
 
 > [!NOTE]
-To let an agent sign in without seeing your password, save it with `browserfriend password add` ([sign-ins](docs/usage.md#signing-in)), and set `passwords` to `saved` so it types no other. To keep it from typing passwords at all, set `passwords` to `refuse` ([settings](docs/settings.md#passwords)).
-
 > The guard is a filter, not a guarantee: new phrasings can get past it. Treat what an agent read on the web the way you would treat anything a stranger wrote.
 
 ## Your accounts
@@ -48,10 +47,11 @@ To let an agent sign in without seeing your password, save it with `browserfrien
 An agent signed in to your accounts can do what you can do there. Two [settings](docs/settings.md#sites) keep it to what you intend:
 
 - `sites.allow` keeps your agent's tabs to the sites you name.
-- Saved sign-ins let it sign in without seeing your password, which is typed only on the site it's for.
 - `sites.confirm` stops any change sent to the sites you name, such as a form or a payment, until you say yes in your AI app.
 
 The browser itself stops the requests, so code the agent runs can't get round them, and a page can't talk the agent into changing them: they're set only in `settings.json`. They don't stop a page on an allowed site from sending what it reads to other sites. The settings page lists what else they don't cover.
+
+To let an agent sign in without seeing your password, save it with `browserfriend password add` ([sign-ins](docs/usage.md#signing-in)). It's typed only on the site it's for. Set `passwords` to `saved` so the agent types no other password, or to `refuse` to keep it from typing passwords at all ([settings](docs/settings.md#passwords)).
 
 ## What browserfriend does not hide
 

@@ -75,6 +75,11 @@
   font-size: 0.875rem;
   color: var(--ink2);
 }
+.install .all {
+  padding: 4px 24px 14px;
+  font-size: 0.875rem;
+  color: var(--ink2);
+}
 .install .ask {
   display: flex;
   flex-wrap: wrap;

@@ -5,10 +5,11 @@
 //   humanVerdicts  how many say human
 //   lastRun        the date of the latest run
 //   mascot         the mascot's drawing (src/art/pip.svg)
+//   realSites      Stealth Bench V2: { sites, network, date, bars: [{ name, pct, us? }] }
 import "../../styles/home/bot-detection.css";
 import Section from "./Section.astro";
 
-const { intro, results, humanVerdicts, lastRun, mascot } = Astro.props;
+const { intro, results, humanVerdicts, lastRun, mascot, realSites } = Astro.props;
 ---
 
 <Section id="bot-detection" headingId="bot-h">
@@ -57,4 +58,27 @@ const { intro, results, humanVerdicts, lastRun, mascot } = Astro.props;
       ))}
     </ul>
   </div>
+  <figure class="card real" aria-labelledby="real-cap" data-reveal>
+    <figcaption id="real-cap">
+      <b>And on real sites.</b> {realSites.sites} hard sites behind bot protection, from Stealth Bench V2: how
+      often each browser got in.
+      <small>
+        {realSites.date} · a {realSites.network} network
+      </small>
+      <a class="go" href="/docs/bot-detection#real-sites">
+        Every site, and how it's judged
+      </a>
+    </figcaption>
+    <div class="meters">
+      {realSites.bars.map((bar) => (
+        <div class:list={["meter", { us: bar.us }]}>
+          <span class="name">{bar.name}</span>
+          <span class="val">{bar.pct}%</span>
+          <span class="track">
+            <span class="fill" style={`--w:${bar.pct}%`} />
+          </span>
+        </div>
+      ))}
+    </div>
+  </figure>
 </Section>

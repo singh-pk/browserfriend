@@ -3,11 +3,12 @@
 //   requirements  the README's note above the commands
 //   clients       each app's { name, language, code }
 //   firstAsk      the first request to try, as HTML
+//   setupAll      the README's line on setting up every client at once, as Markdown
 import "../../styles/home/install.css";
-import { escapeHTML } from "../../lib/markdown.mjs";
+import { escapeHTML, inlineMarkdown } from "../../lib/markdown.mjs";
 import Section from "./Section.astro";
 
-const { requirements, clients, firstAsk } = Astro.props;
+const { requirements, clients, firstAsk, setupAll } = Astro.props;
 
 // A shell word's role, for its colour: the command, a flag, a value (a path or a name with @), or the rest.
 function wordRole(word, i) {
@@ -78,6 +79,7 @@ const tabs = clients.map((client) => ({
         <pre><code set:html={tab.html} /></pre>
       </div>
     ))}
+    <p class="all" set:html={`${inlineMarkdown(setupAll)}, then restart them.`} />
     <div class="ask">
       <p>
         Then ask your agent: <Fragment set:html={firstAsk} />
