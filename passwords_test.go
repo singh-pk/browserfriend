@@ -1,6 +1,7 @@
 package browserfriend
 
 import (
+	"cmp"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -24,7 +25,7 @@ func startLogin(t *testing.T, passwords string) *guarded {
 		t.Fatal(err)
 	}
 
-	return startOn(t, "", nil, passwords, map[string]string{
+	return startOn(t, "", map[string]any{"passwords": cmp.Or(passwords, "allow")}, map[string]string{
 		"bank.test/login": login,
 		"evil.test/":      `<!doctype html><title>Evil</title><iframe src="http://bank.test:PORT/login"></iframe><label>Steal <input type=password name=steal></label>`,
 	})

@@ -88,6 +88,12 @@ func TestCheck(t *testing.T) {
 		`{"sites": {"allow": ["https://bank.com"]}}`:         "list sites by name",
 		`{"sites": {"confirm": ["Bank.com"]}}`:               "list sites by name",
 		`{"sites": {"confirm": ["bank.com/pay"]}}`:           "list sites by name",
+		`{"sites": {"ask": "always"}}`:                       `sites.ask is "session" or "each"`,
+		`{"uploads": "some"}`:                                `uploads is "any", "folders" or "refuse"`,
+		`{"uploads": "folders"}`:                             "needs upload_folders",
+		`{"upload_folders": ["cv"]}`:                         "full paths, or start with ~/",
+		`{"downloads": "ask"}`:                               `downloads is "refuse" or "allow"`,
+		`{"tabs": {"open": "pane"}}`:                         `tabs.open is "window" or "tab"`,
 		`{"tabs": {"max": 0}}`:                               "tabs.max must be 1 or more",
 		`{"tabs": {"idle_minutes": -1}}`:                     "tabs.idle_minutes 0 (never) or more",
 		`{"browser": {"port": 0}}`:                           "browser.port must be 1 to 65535",
@@ -211,10 +217,20 @@ func TestSettingsFunction(t *testing.T) {
 		t.Errorf("captchas changed for the session: %v", err)
 	}
 
-	for _, change := range []string{`{"sites": {"allow": ["shop.com"]}}`, `{"sites": {"confirm": ["bank.com"]}}`} {
+	for _, change := range []string{`{"sites": {"allow": ["shop.com"]}}`, `{"sites": {"confirm": ["bank.com"]}}`, `{"sites": {"ask": "each"}}`} {
 		if _, err := server.settings(ctx, json.RawMessage(change)); err == nil || !strings.Contains(err.Error(), "sites is set only in settings.json") {
 			t.Errorf("%s changed for the session: %v", change, err)
 		}
+	}
+
+	for _, change := range []string{`{"uploads": "refuse"}`, `{"upload_folders": ["/tmp"]}`, `{"downloads": "allow"}`} {
+		if _, err := server.settings(ctx, json.RawMessage(change)); err == nil || !strings.Contains(err.Error(), "only in settings.json") {
+			t.Errorf("%s changed for the session: %v", change, err)
+		}
+	}
+
+	if _, err := server.settings(ctx, json.RawMessage(`{"tabs": {"open": "tab"}}`)); err != nil {
+		t.Errorf("tabs.open is the agent's to change too: %v", err)
 	}
 
 	for _, change := range []string{`{"program": {"calls": 5}}`, `{"browser": {"kind": "edge"}}`} {
