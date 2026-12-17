@@ -38,7 +38,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
   "site_gap_ms": [0, 0],                // wait between page loads on one site
   "captcha_gap_ms": [30000, 90000],     // the wait once a site has shown a captcha
   "guard": "cut",                       // cut, stop or off
-  "passwords": "allow",                 // allow or refuse typing into password fields
+  "passwords": "allow",                 // allow, saved (only sign-ins you saved) or refuse typing into password fields
   "captchas": "checkbox",               // checkbox lets the agent click captcha checkboxes; person leaves captchas to you
   "sites": { "allow": [], "confirm": [] }, // the only sites the agent may visit, and sites where changes wait for your yes
   "return_focus": true,                 // on macOS, give your focus back when a page's pop-up takes it
@@ -98,7 +98,12 @@ Set `"return_focus": false` to let pop-ups come to the front. This setting only 
 | `passwords` | What happens |
 |---|---|
 | `allow` (default) | `type` types into any field, so an agent can sign in with details you gave it. |
-| `refuse` | `type` refuses a field that takes a password, and the agent is told to ask you to type it. That means a password input, or a field that asks for a current or new password. |
+| `saved` | `type` types only passwords you [saved](usage.md#signing-in) with `browserfriend password add`, which the agent never sees. A password the agent knows is refused. |
+| `refuse` | `type` refuses a field that takes a password, saved passwords too, and the agent is told to ask you to type it. |
+
+A field that takes a password is a password input, or a field that asks for a current or new password.
+
+A saved password is typed only into a field that takes one, on a page of the site it was saved for, in a document of that site too: never into a page that frames the site. After it's typed, it's cut from everything browserfriend returns, such as code with `query` that reads the form. Code could still read it in another form, so for the strongest guard, combine it with [`sites.allow`](#sites).
 
 `passwords` is set only in `settings.json`. The agent can't change it through `settings`, so a page that talks the agent round can't turn a refusal off. A program that embeds browserfriend can set it for its users.
 
@@ -195,7 +200,7 @@ browserfriend checks the settings when it starts and on every change. It refuses
 - a key it doesn't know, such as a misspelled one, and naming it
 - a range whose low is below 0 or above its high, or that starts at 0 without being `[0, 0]`
 - a `pace` below 0, an `input_ack_ms` or a typing speed of 0
-- a `guard` other than `cut`, `stop` or `off`
+- a `guard` other than `cut`, `stop` or `off`, or a `passwords` other than `allow`, `saved` or `refuse`
 - a `browser.kind` it doesn't know, or a `port` outside 1 to 65535
 - a site in `sites` that isn't a plain lowercase name such as `bank.com`
 - program limits of 0

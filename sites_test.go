@@ -1,6 +1,7 @@
 package browserfriend
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -29,11 +30,26 @@ type guarded struct {
 	port   string
 	mutex  sync.Mutex
 	seen   []string // host method path of each request the server got
+	forms  []string // the form each request sent, encoded
 	asked  []string // the questions the person was asked
 	answer string
 }
 
 func startGuarded(t *testing.T, answer string) *guarded {
+	t.Helper()
+
+	return startOn(t, answer, map[string]any{"allow": []string{"shop.test", "bank.test"}, "confirm": []string{"bank.test"}}, "", map[string]string{
+		"shop.test/": `<!doctype html><title>Shop</title><form method=post action="http://bank.test:PORT/pay"><button>Pay</button></form>
+			<button onclick="window.open('http://evil.test:PORT/', '_blank', 'popup')">Pop up</button><p><a href="http://evil.test:PORT/away">Away</a></p>`,
+		"bank.test/pay": `<!doctype html><title>Bank</title><p>Paid</p>`,
+	})
+}
+
+// startOn starts a session on a headless Chrome that sends every *.test site to a local server, which
+// serves pages by host and path (PORT in them is its port; any other page is a blank "Elsewhere"), with
+// the sites and passwords settings given ("" for the default), and a client that answers the person's
+// questions with answer ("" for a client that cannot ask).
+func startOn(t *testing.T, answer string, sites map[string]any, passwords string, pages map[string]string) *guarded {
 	t.Helper()
 	browsertest.Require(t)
 
@@ -41,20 +57,19 @@ func startGuarded(t *testing.T, answer string) *guarded {
 
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.Host)
+		r.ParseForm()
 
 		test.mutex.Lock()
 		test.seen = append(test.seen, host+" "+r.Method+" "+r.URL.Path)
+		test.forms = append(test.forms, r.PostForm.Encode())
 		test.mutex.Unlock()
 
-		switch host + r.URL.Path {
-		case "shop.test/":
-			fmt.Fprintf(w, `<!doctype html><title>Shop</title><form method=post action="http://bank.test:%s/pay"><button>Pay</button></form>
-				<button onclick="window.open('http://evil.test:%[1]s/', '_blank', 'popup')">Pop up</button><p><a href="http://evil.test:%[1]s/away">Away</a></p>`, test.port)
-		case "bank.test/pay":
-			fmt.Fprint(w, `<!doctype html><title>Bank</title><p>Paid</p>`)
-		default:
-			fmt.Fprint(w, `<!doctype html><title>Elsewhere</title>`)
+		page, ok := pages[host+r.URL.Path]
+		if !ok {
+			page = `<!doctype html><title>Elsewhere</title>`
 		}
+
+		fmt.Fprint(w, strings.ReplaceAll(page, "PORT", test.port))
 	}))
 	t.Cleanup(site.Close)
 
@@ -70,9 +85,10 @@ func startGuarded(t *testing.T, answer string) *guarded {
 
 	home := t.TempDir()
 	settings, _ := json.Marshal(map[string]any{
-		"browser": map[string]any{"port": port, "executable": browsertest.FakeBrowser(t, "--host-resolver-rules=MAP *.test 127.0.0.1")},
-		"timing":  map[string]any{"pace": 0},
-		"sites":   map[string]any{"allow": []string{"shop.test", "bank.test"}, "confirm": []string{"bank.test"}},
+		"browser":   map[string]any{"port": port, "executable": browsertest.FakeBrowser(t, "--host-resolver-rules=MAP *.test 127.0.0.1")},
+		"timing":    map[string]any{"pace": 0},
+		"sites":     sites,
+		"passwords": cmp.Or(passwords, "allow"),
 	})
 
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {

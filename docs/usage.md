@@ -40,6 +40,14 @@ npx browserfriend start https://site.example/login
 
 Use `browserfriend start` instead if you installed with Go. Options such as `--home` can go before or after `start`. The window stays open after your agent's session ends. You can also just let your agent open the site, and sign in when it asks you to.
 
+For a site that signs you out often, save the sign-in instead, and your agent signs in itself without ever seeing the password:
+
+```sh
+npx browserfriend password add bank.com
+```
+
+It asks for the username and password, and keeps them in your computer's keychain: the macOS Keychain, the Windows Credential Manager, or the keyring on Linux. Your agent types them with `type({ ref, saved: "password" })`. browserfriend types a saved password only into a password field on that site's own pages, so a look-alike site gets nothing, and cuts it from anything the agent reads back. `password list` shows the sites saved, and `password remove bank.com` removes one. To pipe them from your password manager, give the username and password a line each on standard input.
+
 ## When it needs you
 
 When a captcha asks you to tick "Verify you are human" or "I'm not a robot", your agent clicks the box itself, the way you would. Picture puzzles are always left to you: your agent is told, and it can ask you to solve one in the browser window. browserfriend then waits longer between page loads on that site. If you'd rather solve every captcha yourself, set [`captchas`](settings.md#captchas) to `person`.
@@ -95,7 +103,7 @@ Programs run in a sandbox with no access to your files or the network, only to t
 | `snapshot({ full?, links?, tab? })` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
 | `query({ js, frame?, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result. Inside it, `ref(el)` gives an element's reference for `click` and `type`, `deep(css)` finds matches inside shadow roots too (closed ones included), and `shadow(el)` gives an element's shadow root. Give `frame`, a frame's reference from a snapshot, to run it inside that frame, even one from another site |
 | `click({ ref, tab? })` | Scroll a control into view and click it with the mouse. Like a person, it first gives what the page last showed a moment's look ([`timing.look_ms`](settings.md#pace)), and a link or a form's submit button waits out the [site's gap](settings.md#per-site-pacing) |
-| `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after |
+| `type({ ref, text, clear?, submit?, tab? })` | Click a field and type key by key. `submit` presses Enter after. `saved: "username"` or `"password"` in place of `text` types a [saved sign-in](#signing-in) |
 | `select({ ref, option, tab? })` | Pick a dropdown option by its text, or the start of it |
 | `press({ key, tab? })` | Press Enter, Tab, Backspace, Escape, Space, an arrow key, Home or End |
 | `find({ text?, regex?, around?, scroll?, max?, links?, tab? })` | The lines of the page that hold `text` (in any case) or match `regex`, with their references: far smaller than a snapshot. With `scroll`, it scrolls down a screen at a time, as you'd read, until a line matches or the page ends, so one call works through an endless feed. `around` adds lines before and after each match, `max` caps the screens (30). A line longer than 400 characters comes back as the words around each match, with … where text was left out |

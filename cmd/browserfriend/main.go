@@ -51,6 +51,7 @@ var commands = []struct{ name, args, summary string }{
 	{"start", "[url...]", "open the browser for you, such as to sign in; it stays open"},
 	{"stop", "", "end run's background session, and close the browser browserfriend started"},
 	{"run", "[file | - | -e code]", "run a program as your agent would and print its result; the next run goes on in its tabs"},
+	{"password", "add <site>", "save a sign-in in the system keychain for your agent to type unseen; also list, remove <site>"},
 	{"doctor", "", "check the browser, settings and MCP clients, and say what to fix"},
 	{"setup", "[client...]", "add browserfriend to your MCP clients: those it finds, or those named"},
 	{"skill", "[install [client...]]", "print the guide for an agent using browserfriend from a shell; install adds the skill that points agents to it"},
@@ -183,6 +184,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return serveSession(home, project, config)
 	case "doctor":
 		return doctor(home, o.home, stdout)
+	case "password":
+		return password(rest, stdin, stdout)
 	case "setup":
 		return setup(o.home, o.config, rest, o.dryRun, stdout)
 	case "skill":
