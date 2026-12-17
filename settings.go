@@ -27,22 +27,27 @@ type Settings struct {
 		Kind       string `json:"kind"`       // chrome, edge, brave or chromium
 		Executable string `json:"executable"` // a browser program to run instead
 	} `json:"browser"`
-	Timing     cdp.Timing     `json:"timing"`
-	SiteGap    humanize.Range `json:"site_gap_ms"`    // between page loads on one site
-	CaptchaGap humanize.Range `json:"captcha_gap_ms"` // instead, once the site has shown a captcha
-	Guard      string         `json:"guard"`          // text aimed at AI agents: cut it, stop, or off
-	Passwords  string         `json:"passwords"`      // type into a field that takes a password: allow, saved (only saved sign-ins) or refuse
-	Captchas   string         `json:"captchas"`       // person: captchas are the person's; checkbox: the agent sees and clicks their checkboxes
+	Timing        cdp.Timing     `json:"timing"`
+	SiteGap       humanize.Range `json:"site_gap_ms"`    // between page loads on one site
+	CaptchaGap    humanize.Range `json:"captcha_gap_ms"` // instead, once the site has shown a captcha
+	Guard         string         `json:"guard"`          // text aimed at AI agents: cut it, stop, or off
+	Passwords     string         `json:"passwords"`      // type into a field that takes a password: allow, saved (only saved sign-ins) or refuse
+	Captchas      string         `json:"captchas"`       // person: captchas are the person's; checkbox: the agent sees and clicks their checkboxes
+	Uploads       string         `json:"uploads"`        // files upload may put on a page: any, folders (only from upload_folders) or refuse
+	UploadFolders []string       `json:"upload_folders"` // the folders uploads may come from, with uploads "folders"
+	Downloads     string         `json:"downloads"`      // a file a page sends to save: refuse, or allow into the downloads folder in the home
 	// Sites keep the agent to the sites the person names. Like passwords, only settings.json sets them.
 	Sites struct {
 		Allow   []string `json:"allow"`   // the only sites the session's tabs load pages from (a site covers its subdomains); empty: any
 		Confirm []string `json:"confirm"` // sites where sending a change (a request other than reading) waits for the person's yes
+		Ask     string   `json:"ask"`     // session: a yes holds for the session; each: for the next program only
 	} `json:"sites"`
 	// ReturnFocus gives the person's focus back when an action brings the browser to the front (macOS).
 	ReturnFocus bool `json:"return_focus"`
 	Tabs        struct {
-		Max         int `json:"max"`          // the session's own tabs open at once: open closes the one used longest ago
-		IdleMinutes int `json:"idle_minutes"` // a session tab unused this long is closed; 0 never
+		Max         int    `json:"max"`          // the session's own tabs open at once: open closes the one used longest ago
+		IdleMinutes int    `json:"idle_minutes"` // a session tab unused this long is closed; 0 never
+		Open        string `json:"open"`         // where open puts a new tab: window (one of its own) or tab (in the browser's window)
 	} `json:"tabs"`
 	Program struct {
 		TimeMs   int `json:"time_ms"`  // a whole program, its calls included
@@ -70,6 +75,9 @@ func defaults() Settings {
 	settings.Guard = "cut"
 	settings.Passwords = "allow"
 	settings.Captchas = "checkbox"
+	settings.Uploads, settings.Downloads = "any", "refuse"
+	settings.Sites.Ask = "session"
+	settings.Tabs.Open = "window"
 	settings.ReturnFocus = true
 	settings.Tabs.Max, settings.Tabs.IdleMinutes = 5, 10
 	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4
@@ -125,6 +133,18 @@ func (s Settings) check() error {
 		return errors.New(`settings: passwords is "allow", "saved" or "refuse"`)
 	case s.Captchas != "person" && s.Captchas != "checkbox":
 		return errors.New(`settings: captchas is "person" or "checkbox"`)
+	case s.Uploads != "any" && s.Uploads != "folders" && s.Uploads != "refuse":
+		return errors.New(`settings: uploads is "any", "folders" or "refuse"`)
+	case s.Uploads == "folders" && len(s.UploadFolders) == 0:
+		return errors.New(`settings: uploads "folders" needs upload_folders: the folders files may come from`)
+	case slices.ContainsFunc(s.UploadFolders, func(folder string) bool { return !filepath.IsAbs(folder) && !strings.HasPrefix(folder, "~/") }):
+		return errors.New("settings: upload_folders are full paths, or start with ~/")
+	case s.Downloads != "refuse" && s.Downloads != "allow":
+		return errors.New(`settings: downloads is "refuse" or "allow"`)
+	case s.Sites.Ask != "session" && s.Sites.Ask != "each":
+		return errors.New(`settings: sites.ask is "session" or "each"`)
+	case s.Tabs.Open != "window" && s.Tabs.Open != "tab":
+		return errors.New(`settings: tabs.open is "window" or "tab"`)
 	case !validSites(s.Sites.Allow) || !validSites(s.Sites.Confirm):
 		return errors.New(`settings: sites.allow and sites.confirm list sites by name, such as "bank.com", without https:// or a path`)
 	case !slices.Contains(browser.Kinds, s.Browser.Kind):
@@ -198,7 +218,7 @@ func (s *Session) settingsFunctions() []Function {
 			Name: "settings", Summary: "read or change the settings", Minor: true,
 			Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 				"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
-				"Program limits, the browser, features, passwords, captchas and sites are set only in settings.json.",
+				"Program limits, the browser, features, passwords, captchas, sites, uploads and downloads are set only in settings.json.",
 			Schema: mcptool.Object{"type": "object", "additionalProperties": true},
 		}, s.settings),
 	}
@@ -220,8 +240,13 @@ func (s *Session) settings(_ context.Context, change json.RawMessage) (any, erro
 		return nil, errors.New("settings: passwords is set only in settings.json")
 	case changed.Captchas != s.sessionSettings.Captchas: // the person decides whether the agent clicks captchas
 		return nil, errors.New("settings: captchas is set only in settings.json")
-	case !slices.Equal(changed.Sites.Allow, s.sessionSettings.Sites.Allow) || !slices.Equal(changed.Sites.Confirm, s.sessionSettings.Sites.Confirm):
+	case !slices.Equal(changed.Sites.Allow, s.sessionSettings.Sites.Allow) || !slices.Equal(changed.Sites.Confirm, s.sessionSettings.Sites.Confirm) ||
+		changed.Sites.Ask != s.sessionSettings.Sites.Ask:
 		return nil, errors.New("settings: sites is set only in settings.json")
+	case changed.Uploads != s.sessionSettings.Uploads || !slices.Equal(changed.UploadFolders, s.sessionSettings.UploadFolders):
+		return nil, errors.New("settings: uploads and upload_folders are set only in settings.json")
+	case changed.Downloads != s.sessionSettings.Downloads:
+		return nil, errors.New("settings: downloads is set only in settings.json")
 	case changed.Program != s.sessionSettings.Program || changed.Browser != s.sessionSettings.Browser:
 		return nil, errors.New("settings: program limits and the browser take effect the next time browserfriend starts: set them in settings.json")
 	}

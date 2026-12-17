@@ -16,6 +16,13 @@ import (
 // browser stops the requests themselves (cdp.Interception), so a click, a key, a form the page sends on
 // its own and a script the agent runs are all stopped alike.
 
+// With sites.ask "each", a yes is for the next program: nextProgram until a change goes through, inUse
+// until that program ends.
+const (
+	nextProgram = "next"
+	inUse       = "in use"
+)
+
 // confirmPrefix starts the id of the question about a guarded site: the site follows.
 const confirmPrefix = "site:"
 
@@ -48,7 +55,11 @@ func (s *Session) decide(tab *cdp.Tab, request cdp.Paused) bool {
 	}
 
 	switch s.siteAnswers[site] {
-	case mcptool.Yes:
+	case mcptool.Yes, inUse:
+		return true
+	case nextProgram:
+		s.siteAnswers[site] = inUse
+
 		return true
 	case mcptool.No:
 		s.notes = append(s.notes, name+": stopped a change sent to "+site+" ("+request.Method+" "+request.URL+"): the person said no to changes there this session")
@@ -61,7 +72,7 @@ func (s *Session) decide(tab *cdp.Tab, request cdp.Paused) bool {
 	if !slices.ContainsFunc(s.questions, func(question mcptool.Question) bool { return question.ID == id }) {
 		s.questions = append(s.questions, mcptool.Question{
 			ID:      id,
-			Message: "Your AI agent is sending a change to " + site + ", such as a form or a payment. Allow changes on " + site + " for the rest of this session?",
+			Message: "Your AI agent is sending a change to " + site + ", such as a form or a payment. Allow changes on " + site + " " + s.askFor() + "?",
 		})
 	}
 
@@ -92,6 +103,15 @@ func (s *Session) guardWindows(ctx context.Context, windows []pageInfo, names ma
 	}
 }
 
+// askFor is how long a yes holds, in the person's question (s.mutex held).
+func (s *Session) askFor() string {
+	if s.sessionSettings.Sites.Ask == "each" {
+		return "this once"
+	}
+
+	return "for the rest of this session"
+}
+
 // pendingQuestions are the questions left for the person since the last call, for the tool to ask.
 func (s *Session) pendingQuestions() []mcptool.Question {
 	s.mutex.Lock()
@@ -99,6 +119,12 @@ func (s *Session) pendingQuestions() []mcptool.Question {
 
 	questions := s.questions
 	s.questions = nil
+
+	for site, answer := range s.siteAnswers { // the program a yes was for has ended (sites.ask "each")
+		if answer == inUse {
+			delete(s.siteAnswers, site)
+		}
+	}
 
 	return questions
 }
@@ -115,6 +141,13 @@ func (s *Session) answer(id, answer string) {
 
 	switch answer {
 	case mcptool.Yes:
+		if s.sessionSettings.Sites.Ask == "each" {
+			s.siteAnswers[site] = nextProgram
+			s.notes = append(s.notes, "the person allowed changes on "+site+" for the next program only: do the step again")
+
+			break
+		}
+
 		s.siteAnswers[site] = answer
 		s.notes = append(s.notes, "the person allowed changes on "+site+" for this session: do the step again")
 	case mcptool.No:

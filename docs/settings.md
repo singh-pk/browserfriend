@@ -14,6 +14,7 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
 - [Per-site pacing](#per-site-pacing)
 - [Prompt-injection guard](#prompt-injection-guard)
 - [Sites](#sites)
+- [Uploads and downloads](#uploads-and-downloads)
 - [Program limits](#program-limits)
 - [Browser](#browser)
 - [Features](#features)
@@ -40,9 +41,11 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
   "guard": "cut",                       // cut, stop or off
   "passwords": "allow",                 // allow, saved (only sign-ins you saved) or refuse typing into password fields
   "captchas": "checkbox",               // checkbox lets the agent click captcha checkboxes; person leaves captchas to you
-  "sites": { "allow": [], "confirm": [] }, // the only sites the agent may visit, and sites where changes wait for your yes
+  "sites": { "allow": [], "confirm": [], "ask": "session" }, // the only sites the agent may visit, sites where changes wait for your yes, and how long a yes lasts
+  "uploads": "any", "upload_folders": [], // any, folders (only from upload_folders) or refuse
+  "downloads": "refuse",                // refuse, or allow into the downloads folder in the home
   "return_focus": true,                 // on macOS, give your focus back when a page's pop-up takes it
-  "tabs": { "max": 5, "idle_minutes": 10 }, // the session's own tabs at once, and when an unused one closes
+  "tabs": { "max": 5, "idle_minutes": 10, "open": "window" }, // the session's own tabs at once, when an unused one closes, and where a new one opens
   "program": { "time_ms": 120000, "calls": 100, "result": 100000, "parallel": 4 },
   "features": { "session": false, "network": false, "console": false } // off unless you turn them on
 }
@@ -126,6 +129,7 @@ Two lists keep an agent working in your accounts to what you intend. Both are em
 |---|---|
 | `sites.allow` | The only sites your agent's tabs load pages from. Opening a page elsewhere fails, and a link, a redirect or a form that leads elsewhere is stopped, leaving the page as it was. A window a page opens on another site is closed. |
 | `sites.confirm` | Sites where sending a change waits for your yes: a form sent, a payment, anything other than reading. Your AI app asks you the first time in a session; after a yes, the agent does the step again. After a no, changes on that site stay stopped for the session. |
+| `sites.ask` | How long a yes lasts: `session` (default) for the rest of the session, or `each` for the next program only, so every change asks you again. |
 
 A site covers its subdomains: `bank.com` covers `www.bank.com` and `pay.bank.com`. Name sites without `https://` or a path:
 
@@ -147,6 +151,18 @@ What `sites` doesn't do:
 - A window a page opens is checked when the action that opened it ends, so it may have loaded one page before it's closed.
 - Reading a `confirm` site is never stopped, so a site that makes changes on a plain visit to a link isn't covered. Neither is a message sent over a connection the page keeps open (a WebSocket), nor a request from a service worker.
 
+## Uploads and downloads
+
+| Setting | What happens |
+|---|---|
+| `uploads` | Which files `upload` may put on a page: `any` file you can read (default), only files inside `upload_folders`, or none (`refuse`), when the agent is told to ask you to pick the file yourself. |
+| `upload_folders` | With `uploads` set to `folders`, the folders files may come from, as full paths or starting with `~/`, such as `["~/Documents/job"]`. A link inside them that points elsewhere doesn't count. |
+| `downloads` | A file a page sends to be saved: `refuse` (default) stops it, and the agent is told to ask you. `allow` saves it in the `downloads` folder in the home, `~/.browserfriend/downloads`, and tells the agent where. |
+
+`downloads` applies to the whole browserfriend browser while your agent's session is connected, so it covers files you download in its window yourself then too.
+
+All three are set only in `settings.json`: which of your files leave your computer, and what lands on it, is your decision.
+
 ## Tabs
 
 Each `open` without a tab opens a new window, so an agent that never closes its tabs would leave windows piling up. browserfriend tidies them:
@@ -155,6 +171,7 @@ Each `open` without a tab opens a new window, so an agent that never closes its 
 |---|---|---|
 | `tabs.max` | `5` | The most tabs the session keeps open of its own. An `open` beyond that closes the one used longest ago. |
 | `tabs.idle_minutes` | `10` | A session tab unused this long is closed; `0` never closes one. When the session has none of its own left, the browser browserfriend started closes too, unless something is open for you. The next `open` starts it again. `browserfriend run`'s background session ends after as long without a program. |
+| `tabs.open` | `window` | Where `open` puts a new tab: a window of its own (`window`), or a tab in the browser's window (`tab`). A window of its own keeps working when other windows cover it. With `tab`, an action on a tab behind another brings it to the front first. |
 
 Each closing is noted in the agent's next result, such as "closed t2: unused for 10 minutes". A tab counts as used when a function works on it. A tab handed to you, with `park` or by the program that embeds browserfriend, never counts and is never closed.
 
@@ -203,6 +220,7 @@ browserfriend checks the settings when it starts and on every change. It refuses
 - a `guard` other than `cut`, `stop` or `off`, or a `passwords` other than `allow`, `saved` or `refuse`
 - a `browser.kind` it doesn't know, or a `port` outside 1 to 65535
 - a site in `sites` that isn't a plain lowercase name such as `bank.com`
+- an `uploads`, `downloads`, `sites.ask` or `tabs.open` value it doesn't know, `uploads` set to `folders` with no `upload_folders`, or a folder that isn't a full path
 - program limits of 0
 
 If `settings.json` has a mistake, browserfriend doesn't start and says what's wrong. A change your agent asks for that has a mistake changes nothing.

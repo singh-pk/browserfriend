@@ -41,6 +41,7 @@ mise install
 | `mise run site-check` | Build the website and check it, as CI does |
 | `mise run manifests` | Copy `package.json`'s version, description and addresses into the plugins and GitHub settings |
 | `mise run npm-check` | Pack the npm packages for your computer, install them in an empty project, check the binary comes from its platform's package, and print its size and start time, as CI does |
+| `mise run access -- -network home` | Opens bot-protected sites in a visible Chrome and records how many it gets through, judged by `claude -p`; add `-set stealthbench -mode agent` for Stealth Bench's 100 sites. Results go to `detect/results/access`, raw evidence to the git-ignored `detect/out` |
 | `mise run installs` | Install counts: each release binary's downloads (the plugins download it once per version per computer) and npm's. The installs workflow records them daily in `installs.csv` on the `stats` branch |
 
 **Try your build** in an MCP client: run `go build ./cmd/browserfriend` and point the client at the binary. With the plugin or npm package installed, set `BF_BIN` to your binary instead. `BF_CDP_LOG=1` prints the DevTools protocol traffic to stderr.
@@ -110,9 +111,10 @@ The site stays out of what users download: the Go module skips `site/` (it has i
 
 Every change, a release included, lands on `main` through a pull request.
 
-1. On a branch, pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, sets the version in `package.json` and its copies, and makes each binary's npm package in `dist/npm`.
-2. Open a pull request with those files and merge it.
-3. Publish: `gh workflow run release.yml`. It rebuilds the binaries; builds are reproducible, so if any hash differs from what was merged, it stops. Then it tags the release, publishes it on GitHub, and publishes to npm through trusted publishing, so no token is stored: first each binary's package (`browserfriend-darwin-arm64` and the others), then `browserfriend`, which depends on them.
+1. On a branch, check that sites still let browserfriend in: `mise run access -- -network home -set stealthbench -reps 2 -mode agent`, from a computer on the network you name. It takes a while and needs `claude` signed in. Compare its pass rate with the last line for that set and mode in `detect/results/access/history.jsonl`; if it dropped, find out why before releasing. Commit the new results, and update the table in [docs/bot-detection.md](docs/bot-detection.md) if the numbers moved.
+2. Pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, sets the version in `package.json` and its copies, and makes each binary's npm package in `dist/npm`.
+3. Open a pull request with those files and merge it.
+4. Publish: `gh workflow run release.yml`. It rebuilds the binaries; builds are reproducible, so if any hash differs from what was merged, it stops. Then it tags the release, publishes it on GitHub, and publishes to npm through trusted publishing, so no token is stored: first each binary's package (`browserfriend-darwin-arm64` and the others), then `browserfriend`, which depends on them.
 
 Plugin users get the new version on their next update, and npx users on their next start.
 

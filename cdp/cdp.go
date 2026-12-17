@@ -49,6 +49,10 @@ type Browser struct {
 	timing       atomic.Pointer[Timing]
 	recording    atomic.Bool                  // tabs attached record their requests (RecordRequests)
 	interception atomic.Pointer[Interception] // what tabs attached stop (Intercept)
+
+	downloads      func(Download)      // hears of each download that ends (Downloads)
+	downloading    map[string]Download // downloads under way, by id
+	downloadFolder string              // where downloads are saved; "" refuses them
 }
 
 // Connect dials the browser's debugging websocket (webSocketDebuggerUrl from /json/version). The tabs
@@ -146,6 +150,11 @@ func (b *Browser) read() {
 				replies <- message
 			}
 
+			continue
+		}
+
+		if message.SessionID == "" && strings.HasPrefix(string(message.Method), "Browser.download") {
+			b.downloadEvent(string(message.Method), message.Params)
 			continue
 		}
 

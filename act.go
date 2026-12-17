@@ -191,7 +191,16 @@ func (s *Session) newTab(ctx context.Context) (*cdp.Tab, string, error) {
 		s.note("closed %s to keep to %d tabs: it was used longest ago", oldest[0], limit)
 	}
 
-	tab, err := connection.NewWindow(ctx)
+	s.mutex.Lock()
+	inWindow := s.sessionSettings.Tabs.Open == "tab"
+	s.mutex.Unlock()
+
+	newTab := connection.NewWindow
+	if inWindow {
+		newTab = func(ctx context.Context) (*cdp.Tab, error) { return connection.NewTab(ctx, false) }
+	}
+
+	tab, err := newTab(ctx)
 	if err != nil {
 		return nil, "", err
 	}
@@ -735,6 +744,10 @@ func (s *Session) upload(ctx context.Context, arguments args) (any, error) {
 		return nil, err
 	}
 
+	if err := s.mayUpload(arguments.Files); err != nil {
+		return nil, err
+	}
+
 	if err := page.Upload(ctx, tab, arguments.Ref, arguments.Files); err != nil {
 		return nil, err
 	}
@@ -884,4 +897,37 @@ func (s *Session) noOption(id, option string, options []string) error {
 	}
 
 	return err
+}
+
+// toFront brings the tab an action is about to work on (its tab argument, or the current one) to the
+// front of its window when another tab hides it, with tabs.open "tab": the session's tabs share a window,
+// and a hidden tab takes no input. With windows of their own they are never hidden by the session.
+func (s *Session) toFront(ctx context.Context, arguments json.RawMessage) {
+	s.mutex.Lock()
+	inWindow, connection, id := s.sessionSettings.Tabs.Open == "tab", s.connection, s.currentTab
+	s.mutex.Unlock()
+
+	if !inWindow || connection == nil {
+		return
+	}
+
+	var named struct {
+		Tab string `json:"tab"`
+	}
+	if json.Unmarshal(arguments, &named) == nil && named.Tab != "" {
+		id = named.Tab
+	}
+
+	s.mutex.Lock()
+	tab := s.attached[id]
+	s.mutex.Unlock()
+
+	var state string
+	if tab == nil || tab.Eval(ctx, "document.visibilityState", &state) != nil || state != "hidden" {
+		return
+	}
+
+	defer s.keepFocus(ctx)()
+
+	connection.Call(ctx, "Target.activateTarget", map[string]any{"targetId": tab.TargetID}, nil)
 }
