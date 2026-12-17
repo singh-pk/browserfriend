@@ -223,7 +223,7 @@ func TestSettingsFunction(t *testing.T) {
 		}
 	}
 
-	for _, change := range []string{`{"uploads": "refuse"}`, `{"upload_folders": ["/tmp"]}`, `{"downloads": "allow"}`} {
+	for _, change := range []string{`{"uploads": "refuse"}`, `{"upload_folders": ["~/cv"]}`, `{"downloads": "allow"}`} {
 		if _, err := server.settings(ctx, json.RawMessage(change)); err == nil || !strings.Contains(err.Error(), "only in settings.json") {
 			t.Errorf("%s changed for the session: %v", change, err)
 		}
