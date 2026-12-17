@@ -1,10 +1,10 @@
 package browserfriend
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -35,10 +35,10 @@ type guarded struct {
 	answer string
 }
 
-func startGuarded(t *testing.T, answer string) *guarded {
+func startGuarded(t *testing.T, answer, ask string) *guarded {
 	t.Helper()
 
-	return startOn(t, answer, map[string]any{"allow": []string{"shop.test", "bank.test"}, "confirm": []string{"bank.test"}}, "", map[string]string{
+	return startOn(t, answer, map[string]any{"sites": map[string]any{"allow": []string{"shop.test", "bank.test"}, "confirm": []string{"bank.test"}, "ask": ask}}, map[string]string{
 		"shop.test/": `<!doctype html><title>Shop</title><form method=post action="http://bank.test:PORT/pay"><button>Pay</button></form>
 			<button onclick="window.open('http://evil.test:PORT/', '_blank', 'popup')">Pop up</button><p><a href="http://evil.test:PORT/away">Away</a></p>`,
 		"bank.test/pay": `<!doctype html><title>Bank</title><p>Paid</p>`,
@@ -47,9 +47,9 @@ func startGuarded(t *testing.T, answer string) *guarded {
 
 // startOn starts a session on a headless Chrome that sends every *.test site to a local server, which
 // serves pages by host and path (PORT in them is its port; any other page is a blank "Elsewhere"), with
-// the sites and passwords settings given ("" for the default), and a client that answers the person's
+// the settings in extra over the test's own, and a client that answers the person's
 // questions with answer ("" for a client that cannot ask).
-func startOn(t *testing.T, answer string, sites map[string]any, passwords string, pages map[string]string) *guarded {
+func startOn(t *testing.T, answer string, extra map[string]any, pages map[string]string) *guarded {
 	t.Helper()
 	browsertest.Require(t)
 
@@ -84,12 +84,13 @@ func startOn(t *testing.T, answer string, sites map[string]any, passwords string
 	listener.Close()
 
 	home := t.TempDir()
-	settings, _ := json.Marshal(map[string]any{
-		"browser":   map[string]any{"port": port, "executable": browsertest.FakeBrowser(t, "--host-resolver-rules=MAP *.test 127.0.0.1")},
-		"timing":    map[string]any{"pace": 0},
-		"sites":     sites,
-		"passwords": cmp.Or(passwords, "allow"),
-	})
+	fields := map[string]any{
+		"browser": map[string]any{"port": port, "executable": browsertest.FakeBrowser(t, "--host-resolver-rules=MAP *.test 127.0.0.1")},
+		"timing":  map[string]any{"pace": 0},
+	}
+	maps.Copy(fields, extra)
+
+	settings, _ := json.Marshal(fields)
 
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), settings, 0o600); err != nil {
 		t.Fatal(err)
@@ -162,7 +163,7 @@ func (g *guarded) pay() string {
 // TestSitesAllow: the agent cannot open a page from a site sites.allow leaves out, nor follow a link to
 // one, which the server never sees; a window a page opens on one is closed once the action ends.
 func TestSitesAllow(t *testing.T) {
-	test := startGuarded(t, "accept")
+	test := startGuarded(t, "accept", "session")
 
 	has(t, "open elsewhere", test.code(`return bf.open({url: "http://evil.test:`+test.port+`/"})`, true), "sites.allow")
 
@@ -186,7 +187,7 @@ func TestSitesAllow(t *testing.T) {
 // gets it stopped and the agent told why.
 func TestSitesConfirm(t *testing.T) {
 	t.Run("yes", func(t *testing.T) {
-		test := startGuarded(t, "accept")
+		test := startGuarded(t, "accept", "session")
 
 		has(t, "first pay", test.pay(), `"title":"Shop"`, "stopped a change sent to bank.test", "allowed changes on bank.test")
 
@@ -202,7 +203,7 @@ func TestSitesConfirm(t *testing.T) {
 	})
 
 	t.Run("no", func(t *testing.T) {
-		test := startGuarded(t, "decline")
+		test := startGuarded(t, "decline", "session")
 
 		has(t, "first pay", test.pay(), "said no to changes on bank.test")
 		has(t, "second pay", test.pay(), "the person said no to changes there")
@@ -213,7 +214,7 @@ func TestSitesConfirm(t *testing.T) {
 	})
 
 	t.Run("cannot ask", func(t *testing.T) {
-		test := startGuarded(t, "")
+		test := startGuarded(t, "", "session")
 
 		has(t, "pay", test.pay(), "stopped a change sent to bank.test", "cannot ask the person", "sites.confirm in settings.json")
 

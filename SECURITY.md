@@ -56,5 +56,5 @@ The browser itself stops the requests, so code the agent runs can't get round th
 ## What browserfriend does not hide
 
 - **The debugging port.** browserfriend controls its Chrome through a port that only your own computer can reach (9230 by default, the `browser.port` setting). Websites can't reach it. Any program on your computer can, while that Chrome is open, and that gives it the same control over the browser profile that browserfriend has. Don't run browserfriend on a computer you share with people or software you don't trust.
-- **Your files, to sites.** A program's `upload` can put any file you can read on a page's file input, and the page can send it. Your agent chooses the file, so keep an eye on uploads to sites you don't know.
+- **Your files, to sites.** By default a program's `upload` can put any file you can read on a page's file input, and the page can send it. Set `uploads` to `folders` to keep it to folders you name, or to `refuse` ([settings](docs/settings.md#uploads-and-downloads)). Downloads are refused unless you allow them.
 - **Your IP address and network.** browserfriend changes nothing about them, so sites see your connection as it is.

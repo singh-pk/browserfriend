@@ -131,8 +131,10 @@ func lockFile(file string) (unlock func()) {
 			return func() { os.Remove(file) }
 		}
 
-		if !errors.Is(err, os.ErrExist) {
-			return func() {} // no lock to wait for, such as no home folder yet
+		// No home folder yet: no lock to wait for. Any other error is the lock held, or on Windows
+		// being removed (access is denied until it is gone), so it is waited for.
+		if errors.Is(err, os.ErrNotExist) {
+			return func() {}
 		}
 
 		if info, statErr := os.Stat(file); statErr == nil && time.Since(info.ModTime()) > staleLock {

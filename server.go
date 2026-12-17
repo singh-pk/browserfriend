@@ -183,9 +183,14 @@ func (s *Session) Functions() []Function {
 	}
 
 	for i, function := range functions {
-		run := function.Run
+		run, act := function.Run, function.Act
 		functions[i].Run = func(ctx context.Context, arguments json.RawMessage) (any, error) {
+			if act {
+				s.toFront(ctx, arguments)
+			}
+
 			result, err := run(ctx, arguments)
+
 			return s.cutSecrets(result), s.cutSecretsError(err)
 		}
 	}
@@ -363,6 +368,11 @@ func (s *Session) connect(ctx context.Context, launch bool) (*cdp.Browser, error
 
 	connection.SetTiming(s.sessionSettings.Timing)
 	connection.Intercept(s.interception())
+
+	if err := s.setDownloads(ctx, connection); err != nil {
+		connection.Close()
+		return nil, err
+	}
 
 	if s.sessionSettings.Features.Network {
 		connection.RecordRequests()
