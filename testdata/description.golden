@@ -15,7 +15,7 @@ requests() — the tab's network requests
 scroll({dy?: number}) — scroll the page
 select({ref, option}) — pick an option in a dropdown
 snapshot({full?: bool, links?: bool}) — what the page shows, with refs
-type({ref, text, clear?: bool, submit?: bool}) — type into a field
+type({ref, clear?: bool, saved?: username|password, submit?: bool, text?}) — type into a field
 wait({ms?: int, text?}) — wait for text or time
 Also: check(), close({tab}), save({name, code, description?}), settings(), tabs(), upload({ref, files: [string]})
 
@@ -51,11 +51,12 @@ Parameters:
 - ref: A control's ref from the snapshot, e.g. e12.
 - tab: The tab (t1...); the last one used when left out.
 
-bf.type({ref, text, clear?: bool, submit?: bool, tab?})
-Clicks the field and types text key by key at a person's pace. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read).
+bf.type({ref, clear?: bool, saved?: username|password, submit?: bool, tab?, text?})
+Clicks the field and types text key by key at a person's pace. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read). To sign in, pass saved instead of text: the username or password the person saved for the page's site, which you never see.
 Parameters:
 - clear: Empty the field first.
 - ref: A control's ref from the snapshot, e.g. e12.
+- saved: Type the person's saved username or password for this site instead of text.
 - submit: Press Enter after.
 - tab: The tab (t1...); the last one used when left out.
 - text: What to type; a newline is Shift+Enter.

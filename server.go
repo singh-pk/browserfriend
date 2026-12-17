@@ -56,6 +56,7 @@ type args struct {
 	URL          string   `json:"url"`
 	Script       string   `json:"js"`
 	Text         string   `json:"text"`
+	Saved        string   `json:"saved"`
 	Option       string   `json:"option"`
 	Key          string   `json:"key"`
 	Files        []string `json:"files"`
@@ -98,6 +99,7 @@ type Session struct {
 	imported     []*mcp.ClientSession // the project servers whose tools Import added
 	questions    []mcptool.Question   // for the person, asked after the program (sites.go)
 	siteAnswers  map[string]string    // the person's answer about changes on each guarded site, this session
+	secrets      []string             // saved passwords typed this session: cut from what it returns
 }
 
 // New reads the settings in options.Home and returns the server.
@@ -178,6 +180,14 @@ func (s *Session) Functions() []Function {
 
 	if s.sessionSettings.Features.Console {
 		functions = append(functions, s.consoleFunctions()...)
+	}
+
+	for i, function := range functions {
+		run := function.Run
+		functions[i].Run = func(ctx context.Context, arguments json.RawMessage) (any, error) {
+			result, err := run(ctx, arguments)
+			return s.cutSecrets(result), s.cutSecretsError(err)
+		}
 	}
 
 	return functions
@@ -451,6 +461,10 @@ func (s *Session) events() []any {
 
 	notes := s.notes
 	s.notes = nil
+
+	for i, note := range notes {
+		notes[i] = cutSecrets(note, s.secrets)
+	}
 
 	return notes
 }

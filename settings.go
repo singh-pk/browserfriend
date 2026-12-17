@@ -31,7 +31,7 @@ type Settings struct {
 	SiteGap    humanize.Range `json:"site_gap_ms"`    // between page loads on one site
 	CaptchaGap humanize.Range `json:"captcha_gap_ms"` // instead, once the site has shown a captcha
 	Guard      string         `json:"guard"`          // text aimed at AI agents: cut it, stop, or off
-	Passwords  string         `json:"passwords"`      // type into a field that takes a password: allow or refuse
+	Passwords  string         `json:"passwords"`      // type into a field that takes a password: allow, saved (only saved sign-ins) or refuse
 	Captchas   string         `json:"captchas"`       // person: captchas are the person's; checkbox: the agent sees and clicks their checkboxes
 	// Sites keep the agent to the sites the person names. Like passwords, only settings.json sets them.
 	Sites struct {
@@ -121,8 +121,8 @@ func (s Settings) check() error {
 		return errors.New("settings: typing.wpm must be above 0")
 	case s.Guard != "cut" && s.Guard != "stop" && s.Guard != "off":
 		return errors.New(`settings: guard is "cut", "stop" or "off"`)
-	case s.Passwords != "allow" && s.Passwords != "refuse":
-		return errors.New(`settings: passwords is "allow" or "refuse"`)
+	case s.Passwords != "allow" && s.Passwords != "saved" && s.Passwords != "refuse":
+		return errors.New(`settings: passwords is "allow", "saved" or "refuse"`)
 	case s.Captchas != "person" && s.Captchas != "checkbox":
 		return errors.New(`settings: captchas is "person" or "checkbox"`)
 	case !validSites(s.Sites.Allow) || !validSites(s.Sites.Confirm):

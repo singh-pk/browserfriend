@@ -41,9 +41,11 @@ func (s *Session) actFunctions() []Function {
 
 		function(true, mcptool.Func{
 			Name: "type", Summary: "type into a field",
-			Description: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read).",
-			Schema: objectSchema([]string{"ref", "text"}, mcptool.Object{
+			Description: "Clicks the field and types text key by key at a person's pace. Returns {tab, url, title, changed}: changed is the lines it added to the page (often all you need to read). " +
+				"To sign in, pass saved instead of text: the username or password the person saved for the page's site, which you never see.",
+			Schema: objectSchema([]string{"ref"}, mcptool.Object{
 				"ref": refArg, "text": stringSchema("What to type; a newline is Shift+Enter."),
+				"saved":  mcptool.Object{"type": "string", "enum": []string{"username", "password"}, "description": "Type the person's saved username or password for this site instead of text."},
 				"clear":  mcptool.Object{"type": "boolean", "description": "Empty the field first."},
 				"submit": mcptool.Object{"type": "boolean", "description": "Press Enter after."},
 			}),
@@ -259,8 +261,24 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 
 	before, seen := s.openPages(ctx), s.pageLines(ctx, tab)
 
-	if err := s.refusePassword(ctx, tab, arguments.Ref); err != nil {
+	field, err := s.field(ctx, tab, arguments.Ref)
+	if err != nil {
 		return nil, err
+	}
+
+	text := arguments.Text
+
+	switch {
+	case text != "" && arguments.Saved != "":
+		return nil, errors.New("type takes text or saved, not both")
+	case arguments.Saved != "":
+		if text, err = s.savedText(ctx, tab, arguments.Ref, arguments.Saved, field); err != nil {
+			return nil, err
+		}
+	case field.Password && s.passwords() == "refuse":
+		return nil, errors.New(arguments.Ref + " takes a password, and the settings refuse to type passwords: ask the person to type it")
+	case field.Password && s.passwords() == "saved":
+		return nil, errors.New(arguments.Ref + " takes a password, and the settings allow only saved ones: type it with saved: \"password\"")
 	}
 
 	if err := page.ClickRef(ctx, tab, arguments.Ref); err != nil {
@@ -277,7 +295,7 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 		}
 	}
 
-	if err := tab.Type(ctx, arguments.Text); err != nil {
+	if err := tab.Type(ctx, text); err != nil {
 		return nil, err
 	}
 
@@ -290,33 +308,80 @@ func (s *Session) typeText(ctx context.Context, arguments args) (any, error) {
 	return s.settleChanged(ctx, tab, id, before, seen)
 }
 
-// refusePassword fails when the settings refuse passwords and ref is a field that takes one: a password
-// input, or a field that asks for a current or new password.
-func (s *Session) refusePassword(ctx context.Context, tab *cdp.Tab, ref string) error {
-	s.mutex.Lock()
-	refuse := s.sessionSettings.Passwords == "refuse"
-	s.mutex.Unlock()
+// fieldInfo is what type needs to know of a field: whether it takes a password (a password input, or a
+// field that asks for a current or new password) and the host of the document it is in.
+type fieldInfo struct {
+	Password bool   `json:"password"`
+	Host     string `json:"host"`
+}
 
-	if !refuse {
-		return nil
-	}
+func (s *Session) field(ctx context.Context, tab *cdp.Tab, ref string) (fieldInfo, error) {
+	var field fieldInfo
 
 	target, local, err := page.Resolve(ctx, tab, ref)
 	if err != nil {
-		return err
+		return field, err
 	}
 
 	raw, err := page.Query(ctx, target, `const element = pageTools.element(`+cdp.QuoteJS(local)+`);
-return !!element && (element.type === 'password' || /\b(current|new)-password\b/.test(element.getAttribute('autocomplete') || ''))`)
+return {password: !!element && (element.type === 'password' || /\b(current|new)-password\b/.test(element.getAttribute('autocomplete') || '')), host: location.hostname}`)
 	if err != nil {
-		return err
+		return field, err
 	}
 
-	if string(raw) == "true" {
-		return errors.New(ref + " takes a password, and the settings refuse to type passwords: ask the person to type it")
+	return field, json.Unmarshal(raw, &field)
+}
+
+// passwords is the passwords setting: allow, saved or refuse.
+func (s *Session) passwords() string {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	return s.sessionSettings.Passwords
+}
+
+// savedText is the person's saved username or password (which) for the site of the field ref, which
+// field describes. Both the page and the field's own document must be on the site, so a page cannot
+// take the password with a frame of the site, nor the site's page with a frame of another; a password
+// goes only into a field that takes one, where the page does not show it, and is remembered to be cut
+// from what the session returns.
+func (s *Session) savedText(ctx context.Context, tab *cdp.Tab, ref, which string, field fieldInfo) (string, error) {
+	if which == "password" && s.passwords() == "refuse" {
+		return "", errors.New("the settings refuse to type passwords, saved ones too: ask the person to type it")
 	}
 
-	return nil
+	if which == "password" && !field.Password {
+		return "", errors.New(ref + " does not take a password: a saved password goes only into a password field")
+	}
+
+	var pageHost string
+	if err := tab.Eval(ctx, "location.hostname", &pageHost); err != nil {
+		return "", err
+	}
+
+	site, signIn, err := savedSignIn(field.Host)
+	if err != nil {
+		return "", err
+	}
+
+	switch {
+	case site == "":
+		return "", fmt.Errorf("the person has saved no sign-in for %s: ask them to sign in themselves, or to save one with: browserfriend password add %s", field.Host, field.Host)
+	case guardedSite(pageHost, []string{site}) == "":
+		return "", fmt.Errorf("%s is in a frame of %s, another site: the sign-in saved for %s is typed only on its own pages", ref, pageHost, site)
+	case which == "username" && signIn.Username == "":
+		return "", fmt.Errorf("the sign-in saved for %s has no username", site)
+	case which == "username":
+		return signIn.Username, nil
+	}
+
+	s.mutex.Lock()
+	if !slices.Contains(s.secrets, signIn.Password) {
+		s.secrets = append(s.secrets, signIn.Password)
+	}
+	s.mutex.Unlock()
+
+	return signIn.Password, nil
 }
 
 // selectOption is the select function (select is a Go keyword). It focuses the dropdown without a

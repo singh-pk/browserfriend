@@ -83,7 +83,7 @@ func TestCheck(t *testing.T) {
 		`{"guard": "cut"} {"guard": "off"}`:                  "settings: more than one JSON value",
 		`{"timing": {"pace": -0.1}}`:                         "timing.pace must be 0 or more",
 		`{"guard": "maybe"}`:                                 `guard is "cut", "stop" or "off"`,
-		`{"passwords": "sometimes"}`:                         `passwords is "allow" or "refuse"`,
+		`{"passwords": "sometimes"}`:                         `passwords is "allow", "saved" or "refuse"`,
 		`{"captchas": "solve"}`:                              `captchas is "person" or "checkbox"`,
 		`{"sites": {"allow": ["https://bank.com"]}}`:         "list sites by name",
 		`{"sites": {"confirm": ["Bank.com"]}}`:               "list sites by name",
