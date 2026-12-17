@@ -13,8 +13,12 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
 - [Pace](#pace)
 - [Per-site pacing](#per-site-pacing)
 - [Prompt-injection guard](#prompt-injection-guard)
+- [Focus](#focus)
+- [Passwords](#passwords)
+- [Captchas](#captchas)
 - [Sites](#sites)
 - [Uploads and downloads](#uploads-and-downloads)
+- [Tabs](#tabs)
 - [Program limits](#program-limits)
 - [Browser](#browser)
 - [Features](#features)
@@ -217,10 +221,10 @@ browserfriend checks the settings when it starts and on every change. It refuses
 - a key it doesn't know, such as a misspelled one, and naming it
 - a range whose low is below 0 or above its high, or that starts at 0 without being `[0, 0]`
 - a `pace` below 0, an `input_ack_ms` or a typing speed of 0
-- a `guard` other than `cut`, `stop` or `off`, or a `passwords` other than `allow`, `saved` or `refuse`
+- a `guard` other than `cut`, `stop` or `off`, a `passwords` other than `allow`, `saved` or `refuse`, or a `captchas` other than `checkbox` or `person`
 - a `browser.kind` it doesn't know, or a `port` outside 1 to 65535
 - a site in `sites` that isn't a plain lowercase name such as `bank.com`
 - an `uploads`, `downloads`, `sites.ask` or `tabs.open` value it doesn't know, `uploads` set to `folders` with no `upload_folders`, or a folder that isn't a full path
-- program limits of 0
+- a `tabs.max` of 0, a negative `tabs.idle_minutes`, or program limits of 0
 
 If `settings.json` has a mistake, browserfriend doesn't start and says what's wrong. A change your agent asks for that has a mistake changes nothing.

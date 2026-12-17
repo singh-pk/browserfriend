@@ -57,6 +57,11 @@ export const clients = [...install.matchAll(/^\*\*(.+?)\*\*\n\n```(\w+)\n([\s\S]
 
 if (clients.length < 3) fail("Install has fewer than 3 apps");
 
+// The one-line way to set up every client at once, from the paragraph under the commands.
+export const setupAll =
+  install.match(/(Or let it add itself to every client it finds: `[^`]+`)\./)?.[1] ??
+  fail("Install does not show the command that sets up every client");
+
 export const firstAsk = inlineMarkdown(install.match(/^Then ask your agent: (.+)$/m)?.[1] ?? "");
 
 // "How it compares": its first line, and the table as rows of cells (the first row names the servers).
@@ -124,3 +129,31 @@ export const lastRun = detectResults
   .at(-1);
 
 export const release = JSON.parse(read("plugin/release.json")).version;
+
+// Stealth Bench V2 on real sites: browserfriend only looking, a plain Chrome on the same network at the same
+// moment, and browserfriend clicking a captcha's checkbox as the agent does by default.
+function access(file) {
+  const result = JSON.parse(read(`detect/results/access/${file}`));
+  const missing = ["set", "attempts", "pass_pct", "when", "network"].find((key) => !(key in result));
+
+  if (missing) throw new Error(`detect/results/access/${file} has no ${missing}`);
+
+  return result;
+}
+
+const watching = access("stealthbench.json");
+const clicking = access("stealthbench-agent.json");
+
+if (!watching.plain)
+  throw new Error("detect/results/access/stealthbench.json has no plain Chrome comparison");
+
+export const realSites = {
+  sites: watching.attempts / watching.repetitions,
+  network: watching.network,
+  date: [watching.when, clicking.when].toSorted().at(-1).slice(0, 10),
+  bars: [
+    { name: "browserfriend, clicking a captcha's checkbox", pct: clicking.pass_pct, us: true },
+    { name: "browserfriend, only looking", pct: watching.pass_pct },
+    { name: "A plain Chrome, same network", pct: watching.plain.pass_pct },
+  ],
+};

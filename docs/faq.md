@@ -108,7 +108,9 @@ No. It uses a separate profile in `~/.browserfriend`, so your own browser, tabs 
 
 ### Does it send my data anywhere?
 
-No. browserfriend has no telemetry. It runs on your computer and talks only to its own Chrome, through a port only your own computer can reach. The plugin and npm package go online once, to download the program from GitHub, and check it against a hash they ship with before running it.
+No. browserfriend has no telemetry. It runs on your computer and talks only to its own Chrome, through a port only your own computer can reach.
+
+Installing it is the only other time it goes online: npm installs the program from the npm registry, and the plugins download it once from GitHub. Each is checked against a hash before it runs ([install](install.md#where-it-keeps-its-files)).
 
 ### Is it safe to let an AI agent browse the web?
 
@@ -117,6 +119,7 @@ browserfriend reduces the main risks:
 - **Prompt injection:** page text aimed at AI agents is cut before the agent reads it.
 - **Isolation:** the browser profile is separate from yours, and the agent's programs run in a sandbox with no file or network access.
 - **Limits:** each program has limits on time, calls and result size.
-- **Your accounts:** you can keep the agent to the sites you name, and have changes on a site, such as a payment, wait for your yes ([settings](settings.md#sites)).
+- **Your accounts:** you can keep the agent to the sites you name, and have changes on a site, such as a payment, wait for your yes ([settings](settings.md#sites)). A [saved sign-in](usage.md#signing-in) lets it sign in without ever seeing your password.
+- **Your files:** you can keep uploads to folders you name, and downloads are refused unless you allow them ([settings](settings.md#uploads-and-downloads)).
 
 The injection guard is a filter, not a guarantee. Treat what an agent read on the web the way you would treat anything a stranger wrote. See [Security](../SECURITY.md).

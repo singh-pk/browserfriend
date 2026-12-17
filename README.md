@@ -22,8 +22,9 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 - 🧑 **Acts like a person.** Real clicks, typing and scrolling at a human pace, with curved mouse paths and a natural typing rhythm.
 - 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags or detectable DevTools features. All 9 bot-detection tests say human ([results](#bot-detection)).
 - 🪙 **Fewer tokens.** Short programs in, only the answer out: **8.4× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
-- 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in.
+- 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in. On macOS, when a page's pop-up jumps to the front, it hands your screen straight back.
 - 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent ever reads it.
+- 🙋 **You stay in charge.** Your agent signs in with passwords saved in your keychain, and never sees them. Keep it to the sites you name, have payments and forms wait for your yes, and choose which of your files it can upload or download ([settings](docs/settings.md#sites)).
 - 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory.
 - 🧰 **Extras when you need them.** Network requests, console errors, and handing a tab to you to sign in. Each is off until you turn it on ([features](docs/settings.md#features)).
 - 🧩 **Build on it.** Put the browser functions in your own project's tool, next to your own, from any language ([embedding](docs/embedding.md)).
@@ -35,15 +36,15 @@ Every public bot-detection test we run says human. Each site is opened by an age
 <!-- detect:start -->
 | Site | Result | Details | Last run |
 |---|---|---|---|
-| [browserscan](https://www.browserscan.net/bot-detection) | 🟢 human | all 17 checks pass | [2026-12-08](detect/results/browserscan.json), Chrome 158 |
-| [creepjs](https://abrahamjuliot.github.io/creepjs/) | 🟢 human | headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome) | [2026-12-08](detect/results/creepjs.json), Chrome 158 |
-| [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 158 |
-| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-08](detect/results/deviceandbrowserinfo.json), Chrome 158 |
-| [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-08](detect/results/fingerprint-botd.json), Chrome 158 |
-| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-08](detect/results/incolumitas.json), Chrome 158 |
-| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human", all 97 checks pass | [2026-12-08](detect/results/pixelscan.json), Chrome 158 |
-| [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-08](detect/results/rebrowser.json), Chrome 158 |
-| [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-08](detect/results/sannysoft.json), Chrome 158 |
+| [browserscan](https://www.browserscan.net/bot-detection) | 🟢 human | all 17 checks pass | [2026-12-17](detect/results/browserscan.json), Chrome 159 |
+| [creepjs](https://abrahamjuliot.github.io/creepjs/) | 🟢 human | headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome) | [2026-12-17](detect/results/creepjs.json), Chrome 159 |
+| [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-17](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 159 |
+| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-17](detect/results/deviceandbrowserinfo.json), Chrome 159 |
+| [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-17](detect/results/fingerprint-botd.json), Chrome 159 |
+| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-17](detect/results/incolumitas.json), Chrome 159 |
+| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human", all 97 checks pass | [2026-12-17](detect/results/pixelscan.json), Chrome 159 |
+| [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-17](detect/results/rebrowser.json), Chrome 159 |
+| [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-17](detect/results/sannysoft.json), Chrome 159 |
 <!-- detect:end -->
 
 On real sites behind bot protection, [Stealth Bench V2](https://github.com/browser-use/browser-infra-stealth-bench)'s 100 hard sites, run from a home network: only looking at each page, browserfriend got through on 78% of attempts, where a plain Chrome on the same network got through on 25.5%. Clicking a captcha's checkbox when one shows, as your agent does by default, it got through on 87% ([real-site results](docs/bot-detection.md#real-sites)).
@@ -54,8 +55,8 @@ On real sites behind bot protection, [Stealth Bench V2](https://github.com/brows
 |---|---|
 | 🔎 **Research and data extraction** | Read search results, docs, tables and articles, and get lists back as CSV. |
 | 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it. |
-| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. |
-| 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools. |
+| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. Save a program that works and run it again, from your agent or your terminal. |
+| 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools, with saved passwords your agent never sees. |
 | 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation is blocked. |
 | 🧭 **Safer agent browsing** | A separate profile, the injection guard, and pacing that backs off after a captcha. |
 
@@ -107,7 +108,7 @@ The same 10 browser tasks, 3 runs each, by a Claude Sonnet agent ([full results]
 |---|---|
 | [Install](docs/install.md) | Plugins, npm, Go, updates, your own binary |
 | [Usage](docs/usage.md) | The `bf` tool, its functions, example programs, what a snapshot looks like |
-| [Settings](docs/settings.md) | Pace, timing, per-site gaps, the guard, program limits |
+| [Settings](docs/settings.md) | Pace, per-site gaps, the guard, passwords, captchas, sites, uploads and downloads, tabs |
 | [How it works](docs/how-it-works.md) | Why it looks human, and why it needs few tokens |
 | [Bot detection](docs/bot-detection.md) | How the sites are tested, why it passes, how to rerun it |
 | [Embedding](docs/embedding.md) | browserfriend as a feature of your own project, in any language, in your own tool |
