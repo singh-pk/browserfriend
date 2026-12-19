@@ -13,27 +13,33 @@ const STEPS = [
   {
     title: "Your agent asks",
     text: "You ask Claude Code, Codex or Cursor for something. Your agent hands the job to bf.",
+    more: ["/docs/usage#asking-your-agent", "What to ask"],
   },
   {
     title: "Opens its own browser",
     text: "A separate Chrome profile, apart from yours. Sign in once and it stays signed in, or it signs in for you without seeing the password.",
+    more: ["/docs/usage#signing-in", "Signing in"],
   },
   {
     title: "Reads it like a person",
     text: "It reads what the page shows. Text aimed at AI agents is cut before your agent sees it.",
+    more: ["/docs/how-it-works#the-prompt-injection-guard", "The injection guard"],
   },
   {
     title: "Clicks and types like a person",
     text: "Real mouse moves on a curved path, key-by-key typing, human pauses in between.",
+    more: ["/docs/how-it-works#human-input", "Human input"],
   },
   {
     title: "Passes the bot check, stops for you",
     text: "Sites see a normal person. It ticks a captcha's checkbox itself and asks you only for a puzzle.",
+    more: ["/docs/usage#when-it-needs-you", "When it needs you"],
     you: true,
   },
   {
     title: "Brings back only what you asked",
     text: `One small result instead of the whole page: ${saving.times}× fewer tokens than ${saving.server}.`,
+    more: ["/docs/how-it-works#fewer-tokens", "Fewer tokens"],
   },
 ];
 ---
@@ -50,7 +56,7 @@ const STEPS = [
     </a>
   </p>
   <ol class="grid3 story" data-reveal="each">
-    {STEPS.map(({ title, text, you }, i) => (
+    {STEPS.map(({ title, text, you, more: [href, label] }, i) => (
       <li>
         <figure class:list={["scene", { you }]}>
           <Fragment set:html={drawings[`../../art/story-${i + 1}.svg`]} />
@@ -59,7 +65,12 @@ const STEPS = [
           <span class="step">{i + 1}</span>
           {title}
         </h3>
-        <p>{text}</p>
+        <p>
+          {text}{" "}
+          <a class="go" href={href}>
+            {label}
+          </a>
+        </p>
       </li>
     ))}
   </ol>

@@ -108,6 +108,7 @@ func (s Settings) check() error {
 		"site_gap_ms": s.SiteGap, "captcha_gap_ms": s.CaptchaGap,
 		"move_step_ms": timing.MoveStep, "hover_ms": timing.Hover, "click_hold_ms": timing.ClickHold,
 		"wheel_step_ms": timing.WheelStep, "key_pause_ms": timing.KeyPause, "key_hold_ms": timing.KeyHold,
+		"look_ms": timing.Look, "skim_ms": timing.Skim,
 		"typing.interval_ms": timing.Typing.Interval, "typing.hold_bounds_ms": timing.Typing.Hold, "typing.wpm": timing.Typing.WPM,
 	} {
 		if bounds[0] < 0 || bounds[1] < bounds[0] {

@@ -1,16 +1,18 @@
 ---
-// The comparison: a chart of the tokens each server used, beside the README's table.
-//   saving      { times, server }: the biggest token saving
+// The comparison: a chart of the tokens every tool in the benchmark used, beside the README's table.
+//   saving      { times, server }: the biggest saving the tagline names, against an MCP server
 //   comparison  { intro, rows }: the README's first line and table (the first row names the servers)
-//   tokens      each server's { name, thousands }
-//   timesMore   how many times more tokens a server used than browserfriend, as text
+//   tools       every tool's { name, correct, thousands, timesMore } from docs/comparison.md, browserfriend first
 import "../../styles/home/comparison.css";
 import { inlineMarkdown } from "../../lib/markdown.mjs";
 import Section from "./Section.astro";
 
-const { saving, comparison, tokens, timesMore } = Astro.props;
+const { saving, comparison, tools } = Astro.props;
 const [servers, ...rows] = comparison.rows;
-const most = Math.max(...tokens.map((server) => server.thousands));
+const most = Math.max(...tools.map((tool) => tool.thousands));
+const allCorrect = tools.every(
+  (tool) => tool.correct === tools[0].correct && /^(\d+)\/\1$/.test(tool.correct),
+);
 
 // A table cell: ✅ and ❌ become words with a mark; anything else is inline Markdown.
 function cellHTML(cell) {
@@ -36,22 +38,26 @@ const labelHTML = (cell) =>
   <p slot="intro" set:html={comparison.intro} />
   <div class="compare" data-reveal="each">
     <figure class="card bars" aria-labelledby="bars-cap">
-      <figcaption id="bars-cap">Input tokens per task</figcaption>
+      <figcaption id="bars-cap">Input tokens per task, {tools.length} tools</figcaption>
       <div class="meters">
-        {tokens.map((server, i) => (
-          <div class:list={["bar", { us: i === 0 }]}>
-            <span class="name">{server.name}</span>
+        {tools.map((tool, i) => (
+          <div class:list={["bar", { us: i === 0, saving: tool.name === saving.server }]}>
+            <span class="name">{tool.name}</span>
             <span class="val">
-              {i > 0 && <span class="x">{timesMore(server.name)}× more</span>}
-              {server.thousands}k
+              {i > 0 && <span class="x">{tool.timesMore}× more</span>}
+              {tool.thousands.toFixed(1)}k
             </span>
             <span class="track">
-              <span class="fill" style={`--w:${((server.thousands / most) * 100).toFixed(1)}%`} />
+              <span class="fill" style={`--w:${((tool.thousands / most) * 100).toFixed(1)}%`} />
             </span>
           </div>
         ))}
       </div>
-      <p class="note">Fewer tokens is a cheaper task and more room left in your agent's context.</p>
+      <p class="note">
+        {allCorrect && `Every tool got every task right, in all ${tools[0].correct.split("/")[0]} runs. `}
+        Fewer tokens is a cheaper task and more room left in your agent's context.{" "}
+        <a href="/docs/comparison#against-browser-clis-and-browser-use">Every tool's turns, time and cost</a>
+      </p>
     </figure>
     <div class="card table">
       <table>

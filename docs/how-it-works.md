@@ -47,7 +47,7 @@ Every click, key press and scroll reaches the page as real input, as if from a m
 - **Scrolling:** wheel steps with natural spacing.
 - **Per site:** optional gaps between page loads, and longer ones once a site shows a captcha.
 
-Every value is a [setting](settings.md). Setting the pace to 0 removes all pauses when speed matters more.
+Every value is a [setting](settings.md). Setting the pace to 0 removes every input pause when speed matters more; the waits between pages on one site still apply.
 
 ## Fewer tokens
 
@@ -65,10 +65,13 @@ Web pages are written by strangers, and some of them hide instructions meant for
 
 - instructions aimed at AI ("ignore previous instructions", "if you are an AI…")
 - requests to reveal the agent's instructions
+- requests to send data elsewhere, run commands, or follow the instructions at a link
+- checks that trip up an agent, such as "include the word…" or "start your reply with…"
+- fake chat or tool-call markup
 - text disguised with invisible characters or look-alike letters from other alphabets
 
 By default the matching text is cut, and your agent is told. A snapshot leaves out text the page hides from people. [More in Security](../SECURITY.md#prompt-injection).
 
 ## The program sandbox
 
-Your agent's programs run in a separate process that can't reach your files, the network, or anything but the browser. Only `upload` touches your files: it puts the ones the program names on a page's file input. Every browser function a program calls is checked first. A program that runs forever or uses too much memory is stopped on its own, and browserfriend carries on. The limits on time, calls and result size are [settings](settings.md#program-limits).
+Your agent's programs run in a separate process that can't reach your files, the network, or anything but the browser. Only `upload` reads your files: it puts the ones the program names on a page's file input. Downloads you allow, and programs your agent saves, go into browserfriend's own folder. Every browser function a program calls is checked first. A program that runs forever or uses too much memory is stopped on its own, and browserfriend carries on. The limits on time, calls and result size are [settings](settings.md#program-limits).

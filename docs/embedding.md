@@ -23,17 +23,23 @@ The browser functions behave exactly as they do in the `bf` tool: human pacing, 
 
 Write your functions as ordinary tools of an MCP server, with your language's MCP SDK. Then describe your project's tool in a file:
 
-```jsonc
-// app.browserfriend.json
+```json
 {
-  "global": "app",                       // the tool's name, and what programs call: app.<function>
-  "intro": "App finds jobs and applies.", // one line before browserfriend's own intro
-  "home": "~/.app/browser",              // the browser profile and settings.json
-  "servers": {                           // command, args and env, as in an MCP client's mcpServers
+  "global": "app",
+  "intro": "App finds jobs and applies.",
+  "home": "~/.app/browser",
+  "servers": {
     "app": { "command": "python", "args": ["-m", "app.server"], "env": {} }
   }
 }
 ```
+
+Save it as, say, `app.browserfriend.json`. It's plain JSON, without comments:
+
+- **`global`:** the tool's name, and what programs call: `app.<function>`.
+- **`intro`:** one line before browserfriend's own intro.
+- **`home`:** the folder for the browser profile and `settings.json`.
+- **`servers`:** `command`, `args` and `env` for each server, as in an MCP client's `mcpServers`.
 
 Each server is a program browserfriend starts: an entry takes only `command`, `args` and `env`. Any other field, such as `cwd` or `url`, is an error, and so is a typo in the file.
 
@@ -60,17 +66,24 @@ Go projects can do the same without a second process:
 
 ```go
 import (
+	"log"
+	"os"
+	"path/filepath"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/singh-pk/browserfriend"
 	"github.com/singh-pk/browserfriend/codemode"
 	"github.com/singh-pk/browserfriend/mcptool"
 )
 
+// home, version, ctx, jobsFunc and handleJobs are your project's own.
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == codemode.WorkerCommand {
 		os.Exit(codemode.Serve(os.Stdin, os.Stdout, version)) // programs run in this binary, started again
 	}
 
 	executable, _ := os.Executable()
+	executable, _ = filepath.EvalSymlinks(executable) // the real file, not a link an update moves
 
 	session, err := browserfriend.New(browserfriend.Options{Home: home, Worker: codemode.Command(executable, version)})
 	if err != nil {
@@ -130,7 +143,7 @@ async with stdio_client(StdioServerParameters(command="npx", args=["-y", "browse
 
 ## The profile folder
 
-The home folder holds the browser profile, its sign-ins, and `settings.json`. Give your project its own, such as `~/.app/browser`. Its sign-ins then stay apart from the person's own browserfriend browser and from other projects. Programs that use the same folder share one Chrome and its sign-ins safely: they reuse the browser rather than fight over it.
+The home folder holds the browser profile, its sign-ins, and `settings.json`. Give your project its own, such as `~/.app/browser`. Its sign-ins then stay apart from the person's own browserfriend browser and from other projects. Passwords saved with `browserfriend password add` are the exception: they're in the system keychain by site, and shared by every home folder. Programs that use the same folder share one Chrome and its sign-ins safely: they reuse the browser rather than fight over it.
 
 Go code that drives the browser itself can also check who owns it, open it for the person, hand them a tab, close its own tabs when done, and read network traffic and console messages. These are in the [`browser`](https://pkg.go.dev/github.com/singh-pk/browserfriend/browser) and [`cdp`](https://pkg.go.dev/github.com/singh-pk/browserfriend/cdp) packages.
 

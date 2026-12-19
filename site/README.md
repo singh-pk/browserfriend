@@ -15,16 +15,18 @@ Search works only on a build (`bun run build`, then `bun run preview`), since it
 
 Nothing on the site is a copy. Each page is read from the repository when the site is built, so the site and GitHub always say the same thing:
 
-| On the site                                     | From                                                                                                       |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `/`                                             | `README.md` (tagline, why, use cases, install, comparison), `detect/results/*.json`, `plugin/release.json` |
-| `/docs`, `/docs/<page>`                         | `docs/*.md`; `/docs/security` is `SECURITY.md`; `bench/README.md` stays on GitHub                          |
-| The sidebar's names and the pages' descriptions | The tables in `docs/README.md`                                                                             |
-| `/index.md`, `/docs/<page>.md`                  | The same Markdown, with links made absolute, for agents and "Copy page"                                    |
-| `/llms.txt`                                     | The repository's `llms.txt`, linking to those Markdown pages                                               |
-| `/results/*.json`                               | `detect/results/`                                                                                          |
+| On the site                            | From                                                                                                                                                                                               |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                    | `README.md` (tagline, why, use cases, install, comparison), `docs/comparison.md` (every tool's tokens), `detect/results/*.json`, `detect/results/access/stealthbench*.json`, `plugin/release.json` |
+| `/docs`, `/docs/<page>`                | `docs/*.md`; `/docs/security` is `SECURITY.md`; `bench/README.md` stays on GitHub                                                                                                                  |
+| The sidebar's names and overview cards | The table in `docs/README.md`                                                                                                                                                                      |
+| Search titles and descriptions         | `src/lib/seo.mjs`, falling back to the table in `docs/README.md`                                                                                                                                   |
+| `/index.md`, `/docs/<page>.md`         | The same Markdown, with links made absolute, for agents and "Copy page"                                                                                                                            |
+| `/llms.txt`                            | The repository's `llms.txt`, linking to those Markdown pages                                                                                                                                       |
+| `/llms-full.txt`                       | `README.md` and every docs page's Markdown, in sidebar order                                                                                                                                       |
+| `/results/*.json`                      | `detect/results/`                                                                                                                                                                                  |
 
-Only a few lines are written in `site/`, all in `src/components/home/`: the home page's headline (`Hero.astro`), the storyboard captions (`Story.astro`), the closing line (`Closing.astro`), each section's title, and short notes beside the README's words, such as the line under the token chart (`Comparison.astro`) and the install link (`Install.astro`).
+Only a few lines are written in `site/`. On the home page, all in `src/components/home/`: the home page's headline (`Hero.astro`), the storyboard captions (`Story.astro`), the closing line (`Closing.astro`), each section's title, and short notes beside the README's words, such as the line under the token chart (`Comparison.astro`) and the install link (`Install.astro`). Elsewhere: search titles and descriptions (`src/lib/seo.mjs`), the nav's names (`Nav.astro`), the 404 page (`src/pages/404.astro`) and the app manifest's description (`src/pages/manifest.webmanifest.js`).
 
 The build stops, saying what to fix, if a README section the home page reads is missing or changed shape, if a doc links to a file that doesn't exist, or if a Mermaid diagram changed. A diagram is drawn by hand for the site, in `src/diagrams/<page>.svg`, next to the exact Mermaid source it was drawn from (`<page>.mmd`). Change the Mermaid in the doc, and the build asks you to redraw the picture and copy the new source over.
 

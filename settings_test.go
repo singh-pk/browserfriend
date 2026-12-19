@@ -70,6 +70,8 @@ func TestCheck(t *testing.T) {
 		`{"timing": {"wheel_step_ms": [2, 1]}}`:              "wheel_step_ms must be",
 		`{"timing": {"key_pause_ms": [2, 1]}}`:               "key_pause_ms must be",
 		`{"timing": {"key_hold_ms": [2, 1]}}`:                "key_hold_ms must be",
+		`{"timing": {"look_ms": [5000, 1500]}}`:              "look_ms must be",
+		`{"timing": {"skim_ms": [0, 2000]}}`:                 "skim_ms starts at 0, which always gives 0",
 		`{"timing": {"typing": {"interval_ms": [2, 1]}}}`:    "typing.interval_ms must be",
 		`{"timing": {"typing": {"hold_bounds_ms": [2, 1]}}}`: "typing.hold_bounds_ms must be",
 		`{"timing": {"typing": {"wpm": [90, 40]}}}`:          "typing.wpm must be",

@@ -1,6 +1,7 @@
-// What the home page says, read from the repository: README.md for the words, detect/results/ for the
-// bot-detection results, plugin/release.json for the version. Each reader fails loudly if the file no
-// longer has the shape it expects, so a change to the README can't silently drop something from the site.
+// What the home page says, read from the repository: README.md for the words, docs/comparison.md for every
+// tool in the benchmark, detect/results/ for the bot-detection and real-site results, plugin/release.json
+// for the version. Each reader fails loudly if the file no longer has the shape it expects, so a change to
+// the README can't silently drop something from the site.
 import { inlineMarkdown } from "./markdown.mjs";
 import { list, read } from "./repo.mjs";
 
@@ -59,8 +60,13 @@ if (clients.length < 3) fail("Install has fewer than 3 apps");
 
 // The one-line way to set up every client at once, from the paragraph under the commands.
 export const setupAll =
-  install.match(/(Or let it add itself to every client it finds: `[^`]+`)\./)?.[1] ??
+  install.match(/(Or let it set itself up in [^:]+: `[^`]+`)\./)?.[1] ??
   fail("Install does not show the command that sets up every client");
+
+// The note under the JSON that some clients name its key differently.
+export const keyNote =
+  install.match(/^(Some clients name the key differently[^.]*\.)/m)?.[1] ??
+  fail("Install does not say which clients name the key differently");
 
 export const firstAsk = inlineMarkdown(install.match(/^Then ask your agent: (.+)$/m)?.[1] ?? "");
 
@@ -81,19 +87,37 @@ export const tokens = comparison.rows[0].slice(1).map((name, i) => ({
   thousands: parseFloat(tokenRow[i + 1].replaceAll("*", "")),
 }));
 
-// How many times fewer tokens browserfriend uses than another server, as the tagline states it (worked
-// out there from unrounded results), or else from the table's rounded figures.
-export function timesFewer(server) {
-  const stated = sentence.match(new RegExp(`([\\d.]+)× fewer(?: tokens)? than ${server}`));
+// Every tool in the benchmark, from docs/comparison.md's table beside the browser CLIs and browser-use,
+// browserfriend first: its name without the version, tasks correct, thousands of input tokens per task,
+// and how many times browserfriend's tokens that is, worked out from the unrounded counts.
+const COMPARISON = read("docs/comparison.md");
 
-  if (stated) return stated[1];
-
-  const theirs = tokens.find((row) => row.name === server).thousands;
-
-  return (theirs / tokens[0].thousands).toFixed(1);
+function failComparison(problem) {
+  throw new Error(`docs/comparison.md: ${problem}`);
 }
 
-// The server browserfriend saves the most against, as the tagline names it.
+const everyTool =
+  COMPARISON.match(/^## Against browser CLIs and browser-use\n([\s\S]*?)(?=^## )/m)?.[1] ??
+  failComparison('no "## Against browser CLIs and browser-use" section');
+
+export const allTools = tableRows(everyTool)
+  .slice(1)
+  .map(([name, correct, tokensPerTask]) => ({
+    name: name.replaceAll("*", "").replace(/ \d+(\.\d+)+$/, ""),
+    correct,
+    exact: parseFloat(tokensPerTask.replace(/[*,]/g, "")),
+  }))
+  .map((tool, _, tools) => ({
+    name: tool.name,
+    correct: tool.correct,
+    thousands: Math.round(tool.exact / 100) / 10,
+    timesMore: (tool.exact / tools[0].exact).toFixed(1),
+  }));
+
+if (allTools.length < 4 || allTools[0].name !== "browserfriend")
+  failComparison("the table of every tool does not start with browserfriend");
+
+// The biggest saving the tagline names, against an MCP server (the chart's CLIs may differ by more).
 export const biggestSaving = {
   server: "Chrome DevTools MCP",
   times:

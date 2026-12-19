@@ -15,6 +15,23 @@
 .more a:hover {
   text-decoration-color: currentColor;
 }
+/* A link in a card's text, such as the README's links in the Why tiles and use cases. */
+.card p a,
+.story p a {
+  color: var(--accent-2);
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+.card p a:hover,
+.story p a:hover {
+  text-decoration-color: currentColor;
+}
+.story p a.go {
+  white-space: nowrap;
+}
+.story p a.go::after {
+  content: " →";
+}
 
 .band {
   padding-top: clamp(88px, 11vw, 144px);

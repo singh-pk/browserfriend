@@ -21,10 +21,6 @@
   line-height: 1.08;
 }
 
-.lost h1 .serif {
-  color: var(--accent-2);
-}
-
 .lost p {
   margin-top: 14px;
   color: var(--ink2);

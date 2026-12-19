@@ -69,7 +69,7 @@
   transform-origin: left;
   transition: transform 1.1s var(--ease);
 }
-.bar:nth-child(3) .fill {
+.bar.saving .fill {
   background: var(--meter-you);
 }
 .bar.us .name {
