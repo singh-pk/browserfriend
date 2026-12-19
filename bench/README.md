@@ -28,7 +28,7 @@ Lists of records: for books.toscrape.com, Hacker News and the Wikipedia list of 
 
 Decisions:
 
-- Snapshots are B-md. It carries the page's text along with its controls for about 20% more than a list of the controls alone, so the agent rarely needs a second read.
+- Snapshots are B-md. It carries the page's text along with its controls for about 20% more than a list of the controls alone in view (about 50% more for a whole page), so the agent rarely needs a second read.
 - TOON lost to plain lines for snapshots and to CSV for records, so it's not used. Records come back as CSV.
 - Link targets appear only on request (`links: true`).
 - The default scope is what is in view (about a tenth of the whole page), with `full: true` for the rest.
@@ -204,7 +204,7 @@ The CLIs keep snapshots out of the agent's context unless asked (playwright-cli 
 
 - **browser-use is close, and faster.** It is the only tool near browserfriend: 14.0k input tokens per task against 8.8k (1.6×, where every other tool is 3× or more), as few turns (3.3 against 3.4), and faster (6.4 s mean against 10.4 s at the default pace, 7.3 s at pace 0). Like browserfriend it runs a program per call (Python over CDP), and reads only what the program prints.
 - **table:** its closest task, 12.5k tokens against browser-use's 14.3k, because the agent looks at the table before it counts.
-- **Time:** at its default pace browserfriend is the slowest overall (mean 10.4 s; the others 6.2–11.0 s). Forms are the worst: 17.9 s median against 6.0–8.3 s, because it types like a person and waits for the page to settle after each action. Pace 0 closes most of that.
+- **Time:** at its default pace browserfriend is the slowest by median (10.1 s; the others 6.2–8.1 s), and second by mean (10.4 s, after the chrome-devtools CLI's 11.0 s). Forms are the worst: 17.9 s median against 5.8–8.3 s, because it types like a person and waits for the page to settle after each action. Pace 0 closes most of that.
 - **Turns:** Playwriter (3.2) and browser-use (3.3) take about as many turns as browserfriend (3.4), at many more tokens.
 - **Whole-page snapshots** are the only thing in stage A where a tool is smaller, Playwriter, and only because its CLI cuts its output.
 

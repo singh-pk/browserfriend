@@ -90,11 +90,11 @@ browserfriend's Chrome follows your computer's proxy settings, and a VPN that ro
 
 It clicks a captcha's checkbox the way you would, but it doesn't solve puzzles. When a captcha shows one, your agent is told, and it can ask you to solve it in the browser window.
 
-The checkboxes it clicks are Cloudflare Turnstile, reCAPTCHA's "I'm not a robot" and hCaptcha's. If you'd rather solve every captcha yourself, set [`captchas`](settings.md#captchas) to `person`. With the optional [session feature](settings.md#features) on, it brings that tab to the front for you. browserfriend also waits longer between pages on that site for the next hour, in every agent that uses it.
+The checkboxes it clicks are Cloudflare Turnstile, reCAPTCHA's "I'm not a robot" and hCaptcha's. If you'd rather solve every captcha yourself, set [`captchas`](settings.md#captchas) to `person`. With the optional [session feature](settings.md#features) on, your agent can bring that tab to the front for you. browserfriend also waits longer between pages on that site for the next hour, in every agent that uses it.
 
 ### How do I make it faster?
 
-Ask your agent to set the pace to 0 for the session, or change the [pace setting](settings.md#pace) for good. Anything between 0 and 1 is faster than the default. At pace 0 it's as fast as Playwright MCP and Chrome DevTools MCP.
+Ask your agent to set the pace to 0 for the session, or change the [pace setting](settings.md#pace) for good. Anything between 0 and 1 is faster than the default. At pace 0 it's about as fast as Playwright MCP and Chrome DevTools MCP ([comparison](comparison.md)). The waits between pages on one site still apply.
 
 ### Can it run headless, on a server or in CI?
 
@@ -110,7 +110,7 @@ No. It uses a separate profile in `~/.browserfriend`, so your own browser, tabs 
 
 No. browserfriend has no telemetry. It runs on your computer and talks only to its own Chrome, through a port only your own computer can reach.
 
-Installing it is the only other time it goes online: npm installs the program from the npm registry, and the plugins download it once from GitHub. Each is checked against a hash before it runs ([install](install.md#where-it-keeps-its-files)).
+Installing and updating it are the only other times it goes online: npm installs the program from the npm registry, and the plugins download it once from GitHub. Each is checked against a hash before it runs ([install](install.md#where-it-keeps-its-files)). Started as `npx -y browserfriend@latest`, npx asks the npm registry for a newer version each time your app starts it.
 
 ### Is it safe to let an AI agent browse the web?
 

@@ -1,7 +1,7 @@
 ---
-// The home page. Its words and numbers come from the repository's README.md, detect/results/ and
-// plugin/release.json (src/lib/landing.mjs); only the headline, the storyboard captions and the closing
-// line are written in its sections. index.md, the page for agents, is README.md itself.
+// The home page. Its words and numbers come from the repository's README.md, docs/comparison.md,
+// detect/results/ and plugin/release.json (src/lib/landing.mjs); only the headline, the storyboard
+// captions and the closing line are written in its sections. index.md, the page for agents, is README.md itself.
 import "../styles/home/sections.css";
 import "../styles/home/art.css";
 import mascot from "../art/pip.svg?raw";
@@ -15,12 +15,14 @@ import Reasons from "../components/home/Reasons.astro";
 import Story from "../components/home/Story.astro";
 import UseCases from "../components/home/UseCases.astro";
 import {
+  allTools,
   biggestSaving,
   clients,
   comparison,
   detectIntro,
   detectResults,
   firstAsk,
+  keyNote,
   humanVerdicts,
   lastRun,
   realSites,
@@ -29,7 +31,6 @@ import {
   requirements,
   setupAll,
   tagline,
-  timesFewer,
   tokens,
   useCases,
 } from "../lib/landing.mjs";
@@ -53,10 +54,16 @@ const run = {
 <Base path="/" items={[browserfriend]} serif>
   <main id="main" tabindex="-1">
     <Hero release={release} saving={biggestSaving} worksWith={tagline.worksWith} run={run} />
-    <Install requirements={requirements} clients={clients} firstAsk={firstAsk} setupAll={setupAll} />
+    <Install
+      requirements={requirements}
+      clients={clients}
+      firstAsk={firstAsk}
+      setupAll={setupAll}
+      keyNote={keyNote}
+    />
     <Reasons reasons={reasons} />
     <Story saving={biggestSaving} />
-    <Comparison saving={biggestSaving} comparison={comparison} tokens={tokens} timesMore={timesFewer} />
+    <Comparison saving={biggestSaving} comparison={comparison} tools={allTools} />
     <BotDetection
       intro={detectIntro}
       results={detectResults}

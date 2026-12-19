@@ -9,6 +9,7 @@ Thanks for helping make browserfriend better. All contributions are welcome: bug
 - [Writing tests](#writing-tests)
 - [Pull requests](#pull-requests)
 - [The website](#the-website)
+- [One place for each fact](#one-place-for-each-fact)
 - [Releases](#releases)
 - [Repository settings](#repository-settings)
 
@@ -50,7 +51,7 @@ mise install
 
 | Path | What it is |
 |---|---|
-| `cmd/browserfriend` | The binary: flags, stdio, the program worker |
+| `cmd/browserfriend` | The binary: flags, stdio, the program worker, and the CLI commands (`start`, `stop`, `run` and its background session, `password`, `setup`, `doctor`, `skill`, `version`) |
 | `browser` | Finds, starts, reuses and closes the session's own Chrome; opens it for the person (`Start`), ends a session's work in it (`Finish`), reads its console log |
 | `cdp` | The DevTools protocol client: tabs, isolated worlds, human-paced input, network requests, dialogs, handing a tab to the person |
 | `page` | What the agent reads: the snapshot (`snapshot.js`), queries, refs |
@@ -58,12 +59,13 @@ mise install
 | `guard` | Finds text aimed at AI agents (prompt injection) |
 | `codemode` | Runs the agent's JavaScript programs in a limited worker process |
 | `mcptool` | The one MCP tool: its functions, argument checks, results |
-| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`), the session, network and console features (`handoff.go`, `network.go`, `console.go`), a project's MCP server tools (`import.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
+| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`), the session, network and console features (`handoff.go`, `network.go`, `console.go`), a project's MCP server tools (`import.go`), saved sign-ins (`passwords.go`), sites and per-site pacing (`sites.go`, `pacing.go`), uploads and downloads (`files.go`), saved programs (`programs.go`), giving focus back (`focus*.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
 | `internal/proc`, `clock`, `safefile` | Process lookup, sleeping that can be cancelled, atomic file writes |
 | `plugin` | The Claude Code and Codex plugins, and the launcher, which is also the npm package's command |
 | `docs` | User documentation |
 | `bench` | Benchmarks against other browser MCP servers ([results](bench/README.md)) |
-| `detect` | The bot-detection run (`mise run detect`), with results in the [README](README.md#bot-detection) |
+| `detect` | The bot-detection run (`mise run detect`), with results in the [README](README.md#bot-detection), and the real-site run in `detect/access` (`mise run access`) |
+| `skills/browserfriend` | The skill for agents with only a shell, built into the binary (`browserfriend skill install`) |
 | `site` | The website and its docs, built from the Markdown in this repository ([site/README.md](site/README.md)) |
 | `assets/brand` | The logo and app icons, and the script that renders their PNGs |
 

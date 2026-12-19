@@ -23,6 +23,9 @@ Web pages are written by strangers, and some hide instructions meant for AI agen
 
 - instructions aimed at AI ("ignore previous instructions", "if you are an AI…")
 - requests to reveal the agent's instructions
+- requests to send data elsewhere, run commands, or follow the instructions at a link
+- checks that trip up an agent, such as "include the word…" or "start your reply with…"
+- fake chat or tool-call markup
 - text disguised with invisible characters or look-alike letters from other alphabets
 
 The `guard` [setting](docs/settings.md#prompt-injection-guard) decides what happens:
@@ -32,6 +35,8 @@ The `guard` [setting](docs/settings.md#prompt-injection-guard) decides what happ
 | `cut` (default) | The matching text is removed, and your agent is told the page tried |
 | `stop` | The read fails, and your agent is told to ask you |
 | `off` | No scanning |
+
+Your agent can change `guard` for its session, unlike `passwords`, `captchas`, `sites`, `uploads` and `downloads`, which only `settings.json` sets. Treat a request to turn it `off` as something a page may have asked for.
 
 In a snapshot, text the page hides from people, such as hidden elements or text meant only for screen readers, never reaches your agent at all. A `query` returns whatever its code reads, hidden or not, and the guard screens that too. Response bodies and console messages are page text too, and go through the guard when those [features](docs/settings.md#features) are on.
 

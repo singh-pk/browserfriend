@@ -58,7 +58,7 @@ When a page opens a dialog, browserfriend answers it so the page doesn't freeze,
 
 ## Speed
 
-browserfriend clicks, scrolls and types at a person's pace, because that is what sites expect. When speed matters more, ask your agent to "set the pace to 0 for this session", or set it for good in [settings](settings.md#pace). At pace 0 it's as fast as other browser MCP servers, but sites that watch behaviour may notice.
+browserfriend clicks, scrolls and types at a person's pace, because that is what sites expect. When speed matters more, ask your agent to "set the pace to 0 for this session", or set it for good in [settings](settings.md#pace). At pace 0 it's about as fast as other browser MCP servers, but sites that watch behaviour may notice.
 
 ## What your agent sees
 
@@ -71,7 +71,7 @@ return bf.query({ js: `
     .map(a => ({ title: a.innerText, url: a.href }))` });
 ```
 
-Lists come back as CSV, the most compact form for a model to read:
+A list of records with the same plain fields comes back as CSV, the most compact form for a model to read:
 
 ```csv
 title,url
@@ -99,7 +99,7 @@ Programs run in a sandbox with no access to your files or the network, only to t
 
 | Function | What it does |
 |---|---|
-| `open({ url, tab? })` | Load a page, in a new tab unless `tab` is given. Only `http` and `https`; `https://` is added when the address has no scheme |
+| `open({ url, tab? })` | Load a page in `tab`, or else in a new tab, which is a window of its own by default ([`tabs.open`](settings.md#tabs)). Only `http` and `https`; `https://` is added when the address has no scheme |
 | `snapshot({ full?, links?, tab? })` | What the page shows, with references for its controls. `full` covers the whole page, `links` adds each link's address |
 | `query({ js, frame?, tab? })` | Run JavaScript on the page, out of sight of the page's own scripts, and return its result. Inside it, `ref(el)` gives an element's reference for `click` and `type`, `deep(css)` finds matches inside shadow roots too (closed ones included), and `shadow(el)` gives an element's shadow root. Give `frame`, a frame's reference from a snapshot, to run it inside that frame, even one from another site |
 | `click({ ref, tab? })` | Scroll a control into view and click it with the mouse. Like a person, it first gives what the page last showed a moment's look ([`timing.look_ms`](settings.md#pace)), and a link or a form's submit button waits out the [site's gap](settings.md#per-site-pacing) |

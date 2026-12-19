@@ -7,7 +7,7 @@
 // starts there.
 //   checks         the first few bot-detection results, each { name, verdict }
 //   humanVerdicts  how many sites say human, of `sites`
-//   tokens         thousands of tokens browserfriend used for the whole job
+//   tokens         thousands of tokens browserfriend uses a task, on average in the benchmark
 import "../../styles/home/hero-run.css";
 
 const { checks, humanVerdicts, sites, tokens } = Astro.props;
@@ -29,8 +29,8 @@ const keys = [...ADDRESS].map((character, i) => {
 const STEPS = [
   { kind: "open", title: "Open shop.example", time: "0.9s" },
   { kind: "read", title: "Read the checkout", time: "0.2s", note: "1 hidden instruction cut" },
-  { kind: "type", title: "Type the address", time: "1.6s", note: "key by key, human pauses" },
-  { kind: "click", title: "Click Continue", time: "0.7s", note: "real mouse, curved path" },
+  { kind: "type", title: "Type the address", time: "3.4s", note: "key by key, human pauses" },
+  { kind: "click", title: "Click Continue", time: "1.1s", note: "real mouse, curved path" },
   { kind: "turn", title: "Captcha puzzle: your turn", time: "", note: "Stopped and asked you" },
 ];
 ---
@@ -64,7 +64,7 @@ const STEPS = [
         ))}
       </ol>
       <p class="spent">
-        <b>{tokens}k</b> tokens for the whole job
+        <b>{tokens}k</b> tokens a task, on average
       </p>
     </div>
   </div>

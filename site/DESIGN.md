@@ -52,7 +52,7 @@ Motion is small and confirms something; it never decorates by itself.
 
 ## Type
 
-Geist for text and headings; Geist Mono for code; Source Serif 4 italic for the few words in a headline that carry the feeling ("like a person."), always in `--accent-2`. Headlines are tight (`letter-spacing: -0.04em`); body text is 17 px at 1.6.
+Geist for text and headings; Geist Mono for code; Source Serif 4 italic for the few words in a headline that carry the feeling ("like a person."), always in `--ink`. Headlines are tight (`letter-spacing: -0.045em` on the hero, section titles and closing; `-0.04em` on small screens and the 404); body text is 17 px at 1.6.
 
 ## Pip
 

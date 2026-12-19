@@ -6,7 +6,7 @@
 
 **A browser MCP server that lets AI agents use a real Chrome like a person: at a human pace, hard to tell from a person, with 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP.**
 
-Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline and any other MCP client.
+Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Gemini CLI, Cline and any other MCP client.
 
 [![test](https://github.com/singh-pk/browserfriend/actions/workflows/test.yml/badge.svg)](https://github.com/singh-pk/browserfriend/actions/workflows/test.yml)
 [![release](https://badgen.net/github/release/singh-pk/browserfriend)](https://github.com/singh-pk/browserfriend/releases/latest)
@@ -19,13 +19,13 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Cline 
 
 ## Why browserfriend
 
-- 🧑 **Acts like a person.** Real clicks, typing and scrolling at a human pace, with curved mouse paths and a natural typing rhythm.
-- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags or detectable DevTools features. All 9 bot-detection tests say human ([results](#bot-detection)).
+- 🧑 **Acts like a person.** Real clicks, typing and scrolling at a human pace, with curved mouse paths and a natural typing rhythm ([how](docs/how-it-works.md#human-input)).
+- 🕵️ **Hard to tell from a person.** A normal, visible Chrome with no automation flags or detectable DevTools features. All 9 bot-detection tests say human ([results](#bot-detection), [why](docs/how-it-works.md#leaving-few-traces-in-the-page)).
 - 🪙 **Fewer tokens.** Short programs in, only the answer out: **8.4× fewer tokens than Chrome DevTools MCP** ([benchmark](docs/comparison.md)).
-- 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in. On macOS, when a page's pop-up jumps to the front, it hands your screen straight back.
-- 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent ever reads it.
+- 🔒 **Its own browser.** A separate Chrome profile, apart from your everyday browser. Sign in once and the agent stays signed in. On macOS, when a page's pop-up jumps to the front, it hands your screen straight back ([signing in](docs/usage.md#signing-in)).
+- 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent ever reads it ([how](docs/how-it-works.md#the-prompt-injection-guard)).
 - 🙋 **You stay in charge.** Your agent signs in with passwords saved in your keychain, and never sees them. Keep it to the sites you name, have payments and forms wait for your yes, and choose which of your files it can upload or download ([settings](docs/settings.md#sites)).
-- 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory.
+- 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory ([sandbox](docs/how-it-works.md#the-program-sandbox)).
 - 🧰 **Extras when you need them.** Network requests, console errors, and handing a tab to you to sign in. Each is off until you turn it on ([features](docs/settings.md#features)).
 - 🧩 **Build on it.** Put the browser functions in your own project's tool, next to your own, from any language ([embedding](docs/embedding.md)).
 
@@ -53,16 +53,16 @@ On real sites behind bot protection, [Stealth Bench V2](https://github.com/brows
 
 | Use case | What browserfriend does |
 |---|---|
-| 🔎 **Research and data extraction** | Read search results, docs, tables and articles, and get lists back as CSV. |
-| 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it. |
-| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. Save a program that works and run it again, from your agent or your terminal. |
-| 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools, with saved passwords your agent never sees. |
-| 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation is blocked. |
-| 🧭 **Safer agent browsing** | A separate profile, the injection guard, and pacing that backs off after a captcha. |
+| 🔎 **Research and data extraction** | Read search results, docs, tables, articles and endless feeds, and get lists back as CSV ([examples](docs/usage.md#example-programs)). |
+| 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it once those [features](docs/settings.md#features) are on ([more](docs/faq.md#can-i-use-it-to-test-my-web-app)). |
+| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. Save a program that works and run it again, from your agent or your terminal ([saved programs](docs/usage.md#saved-programs)). |
+| 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools, with saved passwords your agent never sees ([signing in](docs/usage.md#signing-in)). |
+| 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation is blocked ([real sites](docs/bot-detection.md#real-sites)). |
+| 🧭 **Safer agent browsing** | A separate profile, the injection guard, and pacing that backs off after a captcha ([security](SECURITY.md)). |
 
 ## Install
 
-Needs Chrome (or Edge, Brave, Chromium) and Node. Runs on macOS, Linux and Windows.
+Needs Chrome (or Edge, Brave, Chromium) and Node 18 or later, or Go instead of Node. Runs on macOS, Linux and Windows.
 
 **Claude Code**
 
@@ -83,11 +83,11 @@ codex plugin add browserfriend@browserfriend
 { "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }
 ```
 
-Some clients name the key differently, such as `servers` in VS Code. Or let it add itself to every client it finds: `npx browserfriend setup`. For an agent with only a shell, `npx browserfriend skill install` adds a skill that teaches it `browserfriend run`.
+Some clients name the key differently, such as `servers` in VS Code. Or let it set itself up in Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf and Gemini CLI: `npx browserfriend setup`. For an agent with only a shell, `npx browserfriend skill install` adds a skill that teaches it `browserfriend run`.
 
 Then ask your agent: *"Open news.ycombinator.com and list the top 5 stories."*
 
-Updates, installing with Go, and how the download is verified: [docs/install.md](docs/install.md).
+Updates, installing with Go, how the download is verified, and `npx browserfriend doctor` when something doesn't work: [docs/install.md](docs/install.md).
 
 ## How it compares
 
@@ -102,6 +102,8 @@ The same 10 browser tasks, 3 runs each, by a Claude Sonnet agent ([full results]
 | `navigator.webdriver` is false | ✅ | ✅ | ❌ |
 | Prompt-injection guard | ✅ | ❌ | ❌ |
 
+Beside five more tools, browser-use MCP and four browser CLIs, browserfriend used the fewest tokens and cost the least too: browser-use came closest, at 1.6× its tokens ([all eight](docs/comparison.md#against-browser-clis-and-browser-use)).
+
 ## Documentation
 
 | Guide | What's in it |
@@ -110,9 +112,9 @@ The same 10 browser tasks, 3 runs each, by a Claude Sonnet agent ([full results]
 | [Usage](docs/usage.md) | The `bf` tool, its functions, example programs, what a snapshot looks like |
 | [Settings](docs/settings.md) | Pace, per-site gaps, the guard, passwords, captchas, sites, uploads and downloads, tabs |
 | [How it works](docs/how-it-works.md) | Why it looks human, and why it needs few tokens |
-| [Bot detection](docs/bot-detection.md) | How the sites are tested, why it passes, how to rerun it |
+| [Bot detection](docs/bot-detection.md) | How the test sites and real sites are tested, why it passes, how to rerun it |
 | [Embedding](docs/embedding.md) | browserfriend as a feature of your own project, in any language, in your own tool |
-| [Comparison](docs/comparison.md) | The benchmark against Playwright MCP and Chrome DevTools MCP |
+| [Comparison](docs/comparison.md) | The benchmark against Playwright MCP, Chrome DevTools MCP, browser-use and four browser CLIs |
 | [FAQ](docs/faq.md) | Common questions |
 | [Security](SECURITY.md) | Prompt injection, what isn't hidden, reporting a vulnerability |
 

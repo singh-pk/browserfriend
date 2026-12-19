@@ -48,7 +48,7 @@ Rather than edit settings by hand, let browserfriend add itself to the MCP clien
 npx browserfriend setup
 ```
 
-It installs the plugin in Claude Code and Codex, and adds the entry above to Cursor, VS Code, Claude Desktop, Windsurf and Gemini CLI. A client that already has browserfriend is left as it is, and a settings file it changes is first copied to the same name with `.before-browserfriend` added. To set up only some clients, name them, as in `npx browserfriend setup cursor vscode`. Add `--dry-run` to see what it would do without changing anything. Restart the clients afterwards.
+It installs the plugin in Claude Code and Codex, and adds the entry above to Cursor, VS Code, Claude Desktop, Windsurf and Gemini CLI. A client that already has browserfriend is left as it is, and a settings file it changes is first copied to the same name with `.before-browserfriend` added. To set up only some clients, name them, as in `npx browserfriend setup cursor vscode`: the names are `claude-code`, `codex`, `cursor`, `claude-desktop`, `vscode`, `windsurf` and `gemini`. Add `--dry-run` to see what it would do without changing anything. Restart the clients afterwards.
 
 If something doesn't work, `npx browserfriend doctor` checks the browser, your settings and each client, and says what to fix.
 
@@ -60,20 +60,20 @@ An agent that can run shell commands can use browserfriend without the MCP serve
 npx browserfriend skill install
 ```
 
-It writes the skill where the agents it finds read skills: `~/.claude/skills` for Claude Code, and `~/.agents/skills` for Codex, Gemini CLI and Cursor. To pick them, name them, as in `npx browserfriend skill install codex`. The skill is short: it tells the agent to read `npx browserfriend skill`, the full guide for the version you have, generated from the same function definitions as the MCP tool, so it never falls out of date. Skill installers find it too, as in `npx skills add singh-pk/browserfriend`.
+It writes the skill where the agents it finds read skills: `~/.claude/skills` for Claude Code, and `~/.agents/skills` for Codex, Gemini CLI and Cursor. To pick them, name them, as in `npx browserfriend skill install codex` (`claude-code`, `codex`, `gemini` or `cursor`), and add `--dry-run` to see where it would write. The skill is short: it tells the agent to read `npx browserfriend skill`, the full guide for the version you have, generated from the same function definitions as the MCP tool, so it never falls out of date. Skill installers find it too, as in `npx skills add singh-pk/browserfriend`.
 
 ## With Go
 
-If you'd rather not use Node, install it with Go and add it to your client:
+If you'd rather not use Node, install it with Go 1.27.2 or later and add it to your client:
 
 ```sh
 go install github.com/singh-pk/browserfriend/cmd/browserfriend@latest
 browserfriend setup
 ```
 
-`setup` adds the program you just installed to your clients. To add it to one client by hand instead, use `claude mcp add browserfriend -- browserfriend` or `codex mcp add browserfriend -- browserfriend`.
+`setup` adds the program you just installed to your clients. To add it to one client by hand instead, use `claude mcp add --scope user browserfriend -- browserfriend` or `codex mcp add browserfriend -- browserfriend`.
 
-Ready-made downloads for every platform are on the [releases page](https://github.com/singh-pk/browserfriend/releases).
+A copy built this way calls itself `dev` in `browserfriend version`. Ready-made downloads for every platform are on the [releases page](https://github.com/singh-pk/browserfriend/releases).
 
 ## Updating
 

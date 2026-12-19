@@ -4,7 +4,7 @@
 
 Every setting is optional, and the defaults suit most uses. There are two ways to change them:
 
-- **For good:** put the settings you want to change in `~/.browserfriend/settings.json`. Leave out the rest.
+- **For good:** put the settings you want to change in `~/.browserfriend/settings.json`. Leave out the rest. It's plain JSON, so leave out the `//` comments shown below. If you start browserfriend with `--home`, or a project's [config file](embedding.md) names a `home`, the file is `settings.json` in that folder.
 - **For one session:** ask your agent, for example "set the pace to 0 for this session".
 
 Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is picked at random each time, the way a person's timing varies: mostly between low and high, never below half of low or above twice high. `[0, 0]` means none; a range can't start at 0 otherwise.
@@ -63,13 +63,13 @@ Times are in milliseconds. Where a setting is a range, `[low, high]`, a value is
 |---|---|
 | `1` (default) | A person's pace. Typing runs at 40–80 words per minute, with a natural rhythm and short pauses to think. |
 | `0.5` | Twice as fast. |
-| `0` | No pauses. As fast as other browser MCP servers ([comparison](comparison.md)), but sites that watch behaviour may notice. |
+| `0` | No pauses in input. About as fast as other browser MCP servers ([comparison](comparison.md)), but sites that watch behaviour may notice. The waits between pages on one site ([per-site pacing](#per-site-pacing)) still apply. |
 
 The other `timing` settings shape the movement itself, such as how far the mouse path bends (`move_bend`) or how long a key is held down (`key_hold_ms`). Typing also varies the way a person's does: common letter pairs come faster, it warms up at the start and slows a little over long text.
 
 `timing.typing` has more keys for fine-tuning, such as `hold_bounds_ms`, `min_up_ms` and the rhythm factors (`digraph`, `word_start`, `think_sentence` and others). They're listed in [`humanize.Style`](https://pkg.go.dev/github.com/singh-pk/browserfriend/humanize#Style).
 
-`timing.input_ack_ms` is how long browserfriend waits for the browser to take a click or a key. Chrome doesn't take input in a tab that's behind another tab of its window, so an input still unanswered after this long fails, saying the tab is hidden.
+`timing.input_ack_ms` is how long browserfriend waits for the browser to take a click or a key. Chrome doesn't take input in a tab that's behind another tab of its window, so when an input is still unanswered after this long, browserfriend restores the window in case it was minimised. If the tab is behind another tab of its window, it fails at once, saying so; otherwise it sends the input once more, and fails if that goes unanswered too.
 
 ## Per-site pacing
 
