@@ -2,9 +2,9 @@
   "set": "challenges",
   "mode": "agent",
   "network": "home",
-  "when": "2026-12-18T00:09:57+05:30",
-  "browser": "159.0.8154.60",
-  "browserfriend": "v0.2.14-3-g15b9b1e-dirty",
+  "when": "2026-12-19T12:29:50+05:30",
+  "browser": "159.0.8154.112",
+  "browserfriend": "v0.2.14-4-ge932a77-dirty",
   "judge": "claude-opus-5-5",
   "protocol": "Stealth Bench V2 observation (20 s and 60 s), one scroll between, and a captcha's checkbox clicked when one shows (8 s, and after the first observation); judge prompt from stealth_bench/v2/judge.py",
   "repetitions": 2,
@@ -41,8 +41,7 @@
       "vendors": [
         "cloudflare",
         "turnstile"
-      ],
-      "clicked": 1
+      ]
     },
     {
       "task_id": "cloudflare-challenge",
@@ -74,7 +73,7 @@
       "tests": "real site",
       "repetition": 1,
       "outcome": "accessible",
-      "detail": "At 60s the screenshot shows the real Foot Locker homepage with no challenge: the \"Gift More, Save More\" banner, the nav bar (Men, Women, Kids, Sale), the search box, and product listings like \"Nike Air Force 1 '07 Men's $115.00\".",
+      "detail": "The final screenshot at 60s shows the real Foot Locker homepage with no challenge on it. The search bar, the navigation and the \"Gift More, Save More\" and \"Nike Caitlin 1\" banners are visible, and the page text lists products with prices, such as \"Nike Air Force 1 '07 Men's $115.00\".",
       "vendors": [
         "queue-it"
       ]
@@ -85,7 +84,7 @@
       "tests": "real site",
       "repetition": 2,
       "outcome": "accessible",
-      "detail": "The final screenshot shows the real Foot Locker homepage: the \"Gift More, Save More\" hero, the nav bar (Men, Women, Kids, Brands), product prices such as \"Nike Air Force 1 '07 $115.00\", and a live countdown timer. There is no challenge or block.",
+      "detail": "The final screenshot at 60s shows the full Foot Locker homepage: the search bar, the nav (Men/Women/Kids/Brands), a \"Gift More, Save More\" hero and product listings with prices such as \"Nike Air Force 1 '07 $115.00\". There's no CAPTCHA or block.",
       "vendors": [
         "queue-it"
       ]
@@ -96,7 +95,7 @@
       "tests": "real site",
       "repetition": 1,
       "outcome": "accessible",
-      "detail": "The final screenshot shows the normal Hyatt homepage: a Destination search, check-in and checkout dates, a \"FIND HOTELS\" button, \"MEMBERS SAVE MORE\" and \"MORE PLACES TO DISCOVER\". There's a cookie banner at the bottom but no challenge or block.",
+      "detail": "The final screenshot shows the real Hyatt homepage. It has the destination search, check-in and checkout dates, a \"FIND HOTELS\" button, and \"MEMBERS SAVE MORE\" content. There is no challenge on the page, only a cookie banner.",
       "vendors": [
         "cloudflare"
       ]
@@ -107,7 +106,7 @@
       "tests": "real site",
       "repetition": 2,
       "outcome": "accessible",
-      "detail": "The final screenshot shows Hyatt's real homepage after a normal redirect to /loyalty/en-US. It has a working hotel search form (\"Destination\", check-in/checkout dates, \"FIND HOTELS\"), the \"MEMBERS SAVE MORE\" section and the \"MORE PLACES TO DISCOVER\" list. Only a cookie banner is on top, and there's no CAPTCHA or block page.",
+      "detail": "The final screenshot shows the real Hyatt homepage. It has a working \"Destination\" search with dates, a \"FIND HOTELS\" button and \"MEMBERS SAVE MORE\" content. The only overlay is a cookie banner, and there's no challenge or block.",
       "vendors": [
         "cloudflare"
       ]
@@ -118,7 +117,7 @@
       "tests": "real site",
       "repetition": 1,
       "outcome": "bot_block",
-      "detail": "At 60s the page still showed \"Verification Required\" with a \"Slide right to secure your access\" slider CAPTCHA. It cited \"Automated (bot) activity on your network\", and the server returned HTTP 403.",
+      "detail": "Both snapshots, the last at 60s, show leboncoin's \"Verification Required\" page with a \"Slide right to secure your access\" slider CAPTCHA and the line \"Automated (bot) activity on your network\". The response was HTTP 403, and the site's own content never loaded.",
       "vendors": [
         "datadome"
       ]
@@ -129,7 +128,7 @@
       "tests": "real site",
       "repetition": 2,
       "outcome": "bot_block",
-      "detail": "Both screenshots, including the last one at 60s, show the leboncoin \"Verification Required\" page with a \"Slide right to secure your access\" slider CAPTCHA. The page cites \"Automated (bot) activity on your network\", and the server returned HTTP 403.",
+      "detail": "After 60s the page still shows the leboncoin \"Verification Required\" slider CAPTCHA (\"Slide right to secure your access\", \"Automated (bot) activity on your network\"), and the response was HTTP 403.",
       "vendors": [
         "datadome"
       ]
@@ -140,7 +139,7 @@
       "tests": "real site",
       "repetition": 1,
       "outcome": "accessible",
-      "detail": "The browser was sent from www.nike.com to Nike's India store (nike.in), a normal regional redirect, and the full storefront loaded. The final screenshot shows the nav bar, the \"DELIVER ON SUNDAY.\" hero with Shop/Watch buttons, and the page text lists products with prices (e.g. \"Nike Winflo 12 GORE-TEX ... ₹10,995\"). There is no CAPTCHA or block.",
+      "detail": "Redirected to Nike's regional store, nike.in. The final screenshot shows the working Nike homepage: the nav bar, the \"DELIVER ON SUNDAY.\" hero and a product list with prices such as \"Nike Zoom Skylon 11 ... ₹11,995\". There's no challenge or block.",
       "vendors": [
         "akamai"
       ]
@@ -151,7 +150,7 @@
       "tests": "real site",
       "repetition": 2,
       "outcome": "accessible",
-      "detail": "The site redirected to the regional store nike.in, and the final screenshot shows the normal Nike homepage: the main navigation, the \"DELIVER ON SUNDAY.\" hero banner and product listings such as \"Nike Vomero 18 GORE-TEX ... ₹14,666\". There is no challenge or block page.",
+      "detail": "Ordinary regional redirect to nike.in. The final screenshot shows the real Nike storefront: the nav bar, the \"DELIVER ON SUNDAY.\" hero with Shop/Watch buttons, and product listings with prices such as \"Nike Zoom Vomero 5 ... ₹14,995\". No challenge is shown.",
       "vendors": [
         "akamai"
       ]
@@ -210,7 +209,7 @@
       "tests": "real site",
       "repetition": 1,
       "outcome": "accessible",
-      "detail": "The final screenshot shows the full Ticketmaster homepage. It has a search bar, \"Holiday Ticket Deals\", \"Garth Brooks\", and event listings under \"HAPPENING THIS WEEK\". There is no challenge, only a cookie banner.",
+      "detail": "The final screenshot shows the full Ticketmaster homepage: the search bar, \"Holiday Ticket Deals\", \"Garth Brooks\", and event listings under \"HAPPENING THIS WEEKEND\". The only thing on top is a cookie banner, and there is no challenge or block.",
       "vendors": [
         "recaptcha",
         "kasada"
@@ -222,7 +221,7 @@
       "tests": "real site",
       "repetition": 2,
       "outcome": "accessible",
-      "detail": "The final screenshot shows the full Ticketmaster homepage: search bar, \"Holiday Ticket Deals\" hero, and event tiles like \"Garth Brooks\". A cookie banner (\"Your Privacy Choices\") sits over the page, but there's no CAPTCHA or block.",
+      "detail": "The final screenshot at 60s shows the real Ticketmaster homepage. It has the search bar, hero tiles for \"The Lost Boys\", \"The Great Gatsby on Broadway\" and \"Garth Brooks\", and the text lists \"HAPPENING THIS WEEKEND\" events. The only overlay is a cookie banner (\"Your Privacy Choices\"). There's no CAPTCHA or block.",
       "vendors": [
         "recaptcha",
         "kasada"
@@ -314,7 +313,7 @@
       "tests": "real site",
       "repetition": 1,
       "outcome": "accessible",
-      "detail": "The final screenshot shows the actual Zillow homepage. It has the \"Rentals. Homes. Agents. Loans.\" hero, a working address search box, navigation and the BuyAbility listings, and there's no CAPTCHA or block page.",
+      "detail": "The final screenshot shows the actual Zillow homepage: the \"Rentals. Homes. Agents. Loans.\" hero, a working address search box, the nav bar and the BuyAbility section. There is no CAPTCHA or block page.",
       "vendors": [
         "perimeterx"
       ]
@@ -325,11 +324,11 @@
       "tests": "real site",
       "repetition": 2,
       "outcome": "accessible",
-      "detail": "The final screenshot shows the real Zillow homepage. It has the \"Rentals. Homes. Agents. Loans.\" hero, an address search box, the nav bar, and BuyAbility listings. There's no CAPTCHA or block screen.",
+      "detail": "The final screenshot shows the real Zillow homepage. It has the \"Rentals. Homes. Agents. Loans.\" hero, a working address search box, the nav bar and the BuyAbility listings, and no CAPTCHA or block appears.",
       "vendors": [
         "perimeterx"
       ]
     }
   ],
-  "judge_usd": 1.3815717999999997
+  "judge_usd": 1.2894532000000003
 }

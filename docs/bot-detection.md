@@ -36,7 +36,7 @@ Two things decide whether a site lets a browser in that the browser doesn't cont
 These runs are made on demand from a computer on a named network, never from a datacenter, and every result says which network. They aren't directly comparable with Stealth Bench's published scores, whose judge is an OpenAI model and whose plain browsers ran from a datacenter.
 
 <!-- access:start -->
-Challenges and real sites, 2026-12-18 from a home network, Chrome 159, 2 attempt(s) each ([results](../detect/results/access/challenges.json)):
+Challenges and real sites, 2026-12-19 from a home network, Chrome 159, 2 attempt(s) each ([results](../detect/results/access/challenges.json)):
 
 | Site | What it tests | Got through | Plain Chrome | Protection seen |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@ Challenges and real sites, 2026-12-18 from a home network, Chrome 159, 2 attempt
 
 A plain Chrome on the same network, opened at the same moment with nothing attached while it loaded and only looking, got through on 16 of 26 (61.5%). Where it got through, browserfriend did too on 100.0% of attempts. browserfriend alone got through on 6, plain Chrome alone on 0.
 
-With a captcha's checkbox clicked when one shows, as your agent does by default, 2026-12-18: **24 of 26 attempts got through (92.3%)** ([results](../detect/results/access/challenges-agent.json)).
+With a captcha's checkbox clicked when one shows, as your agent does by default, 2026-12-19: **24 of 26 attempts got through (92.3%)** ([results](../detect/results/access/challenges-agent.json)).
 
 **Stealth Bench V2**, 100 hard sites × 2, 2026-12-19 from a home network, Chrome 159, only looking at each page, as the benchmark does: **164 of 200 attempts reached the site (82.0%)**. Judged by claude-opus-5-5 with the benchmark's own prompt, so not directly comparable with its published scores ([results](../detect/results/access/stealthbench.json)).
 
