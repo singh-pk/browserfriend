@@ -55,3 +55,12 @@
 {"browser":"159.0.8154.60","browserfriend":"v0.2.14-2-ga3a4191-dirty","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-17T18:46:51+05:30"}
 {"browser":"159.0.8154.60","browserfriend":"v0.2.14-2-ga3a4191-dirty","name":"incolumitas","summary":"35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-17T18:47:03+05:30"}
 {"browser":"159.0.8154.60","browserfriend":"v0.2.14-2-ga3a4191-dirty","name":"pixelscan","summary":"\"You're Definitely a Human\", all 97 checks pass","verdict":"human","when":"2026-12-17T18:47:30+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"rebrowser","summary":"all 20 checks pass","verdict":"human","when":"2026-12-19T12:17:18+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"sannysoft","summary":"all 24 checks pass","verdict":"human","when":"2026-12-19T12:17:33+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"creepjs","summary":"headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome)","verdict":"human","when":"2026-12-19T12:17:47+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"browserscan","summary":"all 17 checks pass","verdict":"human","when":"2026-12-19T12:18:03+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"deviceandbrowserinfo","summary":"all 22 checks pass","verdict":"human","when":"2026-12-19T12:18:20+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"deviceandbrowserinfo-behaviour","summary":"all 26 checks pass","verdict":"human","when":"2026-12-19T12:18:36+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-19T12:19:00+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"incolumitas","summary":"35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-19T12:19:13+05:30"}
+{"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"pixelscan","summary":"\"You're Definitely a Human\", all 97 checks pass","verdict":"human","when":"2026-12-19T12:19:39+05:30"}
