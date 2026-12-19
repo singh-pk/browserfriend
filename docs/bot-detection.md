@@ -36,7 +36,7 @@ Two things decide whether a site lets a browser in that the browser doesn't cont
 These runs are made on demand from a computer on a named network, never from a datacenter, and every result says which network. They aren't directly comparable with Stealth Bench's published scores, whose judge is an OpenAI model and whose plain browsers ran from a datacenter.
 
 <!-- access:start -->
-Challenges and real sites, 2026-12-15 from a home network, Chrome 159, 2 attempt(s) each ([results](../detect/results/access/challenges.json)):
+Challenges and real sites, 2026-12-19 from a home network, Chrome 159, 2 attempt(s) each ([results](../detect/results/access/challenges.json)):
 
 | Site | What it tests | Got through | Plain Chrome | Protection seen |
 |---|---|---|---|---|
@@ -48,21 +48,21 @@ Challenges and real sites, 2026-12-15 from a home network, Chrome 159, 2 attempt
 | [turnstile-managed](https://peet.ws/turnstile-test/managed.html) | Turnstile, managed (may ask for a click) | 🔴 0 of 2: no token | 🔴 0 of 2 | cloudflare, recaptcha, turnstile |
 | [recaptcha-v3](https://recaptcha-demo.appspot.com/recaptcha-v3-request-scores.php) | reCAPTCHA v3 score (0.7 or more passes) | 🟢 2 of 2: score 0.9 | 🟢 2 of 2 | recaptcha |
 | [leboncoin](https://www.leboncoin.fr/) | real site | 🔴 0 of 2 | 🔴 0 of 2 | datadome |
-| [zillow](https://www.zillow.com/) | real site | 🟢 2 of 2 | 🟡 1 of 2 | perimeterx |
+| [zillow](https://www.zillow.com/) | real site | 🟢 2 of 2 | 🟢 2 of 2 | perimeterx |
 | [footlocker](https://www.footlocker.com/) | real site | 🟢 2 of 2 | 🟢 2 of 2 | queue-it |
 | [nike](https://www.nike.com/) | real site | 🟢 2 of 2 | 🟢 2 of 2 | akamai |
 | [ticketmaster](https://www.ticketmaster.com/) | real site | 🟢 2 of 2 | 🟢 2 of 2 | recaptcha, kasada |
 | [hyatt](https://www.hyatt.com/) | real site | 🟢 2 of 2 | ⚪ 0 of 2 | cloudflare |
 
-A plain Chrome on the same network, opened at the same moment with nothing attached while it loaded and only looking, got through on 15 of 26 (57.7%). Where it got through, browserfriend did too on 100.0% of attempts. browserfriend alone got through on 7, plain Chrome alone on 0.
+A plain Chrome on the same network, opened at the same moment with nothing attached while it loaded and only looking, got through on 16 of 26 (61.5%). Where it got through, browserfriend did too on 100.0% of attempts. browserfriend alone got through on 6, plain Chrome alone on 0.
 
-With a captcha's checkbox clicked when one shows, as your agent does by default, 2026-12-15: **24 of 26 attempts got through (92.3%)** ([results](../detect/results/access/challenges-agent.json)).
+With a captcha's checkbox clicked when one shows, as your agent does by default, 2026-12-19: **24 of 26 attempts got through (92.3%)** ([results](../detect/results/access/challenges-agent.json)).
 
-**Stealth Bench V2**, 100 hard sites × 2, 2026-12-15 from a home network, Chrome 159, only looking at each page, as the benchmark does: **156 of 200 attempts reached the site (78.0%)**, 5 unresolved (up to 80.5%). Judged by claude-opus-5-5 with the benchmark's own prompt, so not directly comparable with its published scores ([results](../detect/results/access/stealthbench.json)).
+**Stealth Bench V2**, 100 hard sites × 2, 2026-12-19 from a home network, Chrome 159, only looking at each page, as the benchmark does: **164 of 200 attempts reached the site (82.0%)**. Judged by claude-opus-5-5 with the benchmark's own prompt, so not directly comparable with its published scores ([results](../detect/results/access/stealthbench.json)).
 
-A plain Chrome on the same network, opened at the same moment with nothing attached while it loaded and only looking, got through on 51 of 200 (25.5%). Where it got through, browserfriend did too on 98.0% of attempts. browserfriend alone got through on 106, plain Chrome alone on 1.
+A plain Chrome on the same network, opened at the same moment with nothing attached while it loaded and only looking, got through on 52 of 200 (26.0%). Where it got through, browserfriend did too on 100.0% of attempts. browserfriend alone got through on 112, plain Chrome alone on 0.
 
-**Stealth Bench V2**, 100 hard sites × 2, 2026-12-15 from a home network, Chrome 159, clicking a captcha's checkbox when one shows, as your agent does by default: **174 of 200 attempts reached the site (87.0%)**. Judged by claude-opus-5-5 with the benchmark's own prompt, so not directly comparable with its published scores ([results](../detect/results/access/stealthbench-agent.json)).
+**Stealth Bench V2**, 100 hard sites × 2, 2026-12-19 from a home network, Chrome 159, clicking a captcha's checkbox when one shows, as your agent does by default: **177 of 200 attempts reached the site (88.5%)**. Judged by claude-opus-5-5 with the benchmark's own prompt, so not directly comparable with its published scores ([results](../detect/results/access/stealthbench-agent.json)).
 <!-- access:end -->
 
 ## Why it passes
