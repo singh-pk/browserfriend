@@ -47,7 +47,7 @@ Every public bot-detection test we run says human. Each site is opened by an age
 | [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-17](detect/results/sannysoft.json), Chrome 159 |
 <!-- detect:end -->
 
-On real sites behind bot protection, [Stealth Bench V2](https://github.com/browser-use/browser-infra-stealth-bench)'s 100 hard sites, run from a home network: only looking at each page, browserfriend got through on 78% of attempts, where a plain Chrome on the same network got through on 25.5%. Clicking a captcha's checkbox when one shows, as your agent does by default, it got through on 87% ([real-site results](docs/bot-detection.md#real-sites)).
+On real sites behind bot protection, [Stealth Bench V2](https://github.com/browser-use/browser-infra-stealth-bench)'s 100 hard sites, run from a home network: only looking at each page, browserfriend got through on 82% of attempts, where a plain Chrome on the same network got through on 26%. Clicking a captcha's checkbox when one shows, as your agent does by default, it got through on 88.5% ([real-site results](docs/bot-detection.md#real-sites)).
 
 ## Use cases
 

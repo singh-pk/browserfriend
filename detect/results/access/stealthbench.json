@@ -2,32 +2,30 @@
   "set": "stealthbench",
   "mode": "watch",
   "network": "home",
-  "when": "2026-12-15T13:18:12+05:30",
-  "browser": "159.0.8154.59",
-  "browserfriend": "v0.2.12-4-g47c0600-dirty",
+  "when": "2026-12-19T09:11:21+05:30",
+  "browser": "159.0.8154.112",
+  "browserfriend": "v0.2.14-3-g15b9b1e-dirty",
   "judge": "claude-opus-5-5",
   "protocol": "Stealth Bench V2 observation (20 s and 60 s), one scroll between; judge prompt from stealth_bench/v2/judge.py",
   "dataset": "Stealth_Bench_V2.enc at 4b9ceaaffe3b, sha256 6dee4f2eb995",
   "repetitions": 2,
   "attempts": 200,
-  "passed": 156,
-  "unresolved": 5,
-  "pass_pct": 78,
-  "upper_bound_pct": 80.5,
+  "passed": 164,
+  "unresolved": 0,
+  "pass_pct": 82,
+  "upper_bound_pct": 82,
   "counts": {
-    "accessible": 156,
-    "bot_block": 36,
-    "login_wall": 2,
-    "site_error": 1,
-    "uncertain": 5
+    "accessible": 164,
+    "bot_block": 35,
+    "login_wall": 1
   },
   "plain": {
-    "passed": 51,
-    "pass_pct": 25.5,
-    "both_passed": 50,
-    "only_browserfriend": 106,
-    "only_plain": 1,
-    "browserfriend_pct_of_plain": 98
+    "passed": 52,
+    "pass_pct": 26,
+    "both_passed": 52,
+    "only_browserfriend": 112,
+    "only_plain": 0,
+    "browserfriend_pct_of_plain": 100
   },
   "results": [
     {
@@ -88,11 +86,11 @@
     {
       "task_id": "shs100-004",
       "repetition": 1,
-      "outcome": "site_error",
+      "outcome": "accessible",
       "vendors": [
         "cloudflare"
       ],
-      "plain": "site_error"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-004",
@@ -215,7 +213,7 @@
         "cloudflare",
         "imperva"
       ],
-      "plain": "accessible"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-011",
@@ -312,6 +310,7 @@
       "outcome": "accessible",
       "vendors": [
         "datadome",
+        "recaptcha",
         "cloudflare"
       ],
       "plain": "accessible"
@@ -360,7 +359,7 @@
         "recaptcha",
         "cloudflare"
       ],
-      "plain": "bot_block"
+      "plain": "accessible"
     },
     {
       "task_id": "shs100-018",
@@ -511,7 +510,7 @@
       "vendors": [
         "cloudflare"
       ],
-      "plain": "bot_block"
+      "plain": "accessible"
     },
     {
       "task_id": "shs100-026",
@@ -525,10 +524,9 @@
     {
       "task_id": "shs100-027",
       "repetition": 1,
-      "outcome": "bot_block",
+      "outcome": "accessible",
       "vendors": [
-        "cloudflare",
-        "turnstile"
+        "cloudflare"
       ],
       "plain": "bot_block"
     },
@@ -766,10 +764,10 @@
     {
       "task_id": "shs100-040",
       "repetition": 1,
-      "outcome": "accessible",
+      "outcome": "bot_block",
       "vendors": [
         "cloudflare",
-        "recaptcha"
+        "turnstile"
       ],
       "plain": "bot_block"
     },
@@ -786,7 +784,7 @@
     {
       "task_id": "shs100-041",
       "repetition": 1,
-      "outcome": "uncertain",
+      "outcome": "accessible",
       "vendors": [
         "cloudflare"
       ],
@@ -831,10 +829,9 @@
     {
       "task_id": "shs100-043",
       "repetition": 2,
-      "outcome": "bot_block",
+      "outcome": "accessible",
       "vendors": [
-        "cloudflare",
-        "turnstile"
+        "cloudflare"
       ],
       "plain": "bot_block"
     },
@@ -931,9 +928,10 @@
     {
       "task_id": "shs100-049",
       "repetition": 1,
-      "outcome": "login_wall",
+      "outcome": "bot_block",
       "vendors": [
-        "cloudflare"
+        "cloudflare",
+        "turnstile"
       ],
       "plain": "bot_block"
     },
@@ -972,7 +970,7 @@
         "cloudflare",
         "turnstile"
       ],
-      "plain": "accessible"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-051",
@@ -1223,7 +1221,7 @@
       "vendors": [
         "cloudflare"
       ],
-      "plain": "uncertain"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-065",
@@ -1317,7 +1315,7 @@
       "vendors": [
         "cloudflare"
       ],
-      "plain": "accessible"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-070",
@@ -1326,7 +1324,7 @@
       "vendors": [
         "cloudflare"
       ],
-      "plain": "bot_block"
+      "plain": "accessible"
     },
     {
       "task_id": "shs100-071",
@@ -1372,7 +1370,7 @@
       "task_id": "shs100-073",
       "repetition": 1,
       "outcome": "accessible",
-      "plain": "accessible"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-073",
@@ -1403,10 +1401,9 @@
     {
       "task_id": "shs100-075",
       "repetition": 1,
-      "outcome": "uncertain",
+      "outcome": "accessible",
       "vendors": [
-        "cloudflare",
-        "turnstile"
+        "cloudflare"
       ],
       "plain": "bot_block"
     },
@@ -1444,7 +1441,6 @@
       "repetition": 1,
       "outcome": "accessible",
       "vendors": [
-        "recaptcha",
         "cloudflare"
       ],
       "plain": "accessible"
@@ -1454,7 +1450,6 @@
       "repetition": 2,
       "outcome": "accessible",
       "vendors": [
-        "recaptcha",
         "cloudflare"
       ],
       "plain": "accessible"
@@ -1475,7 +1470,7 @@
       "vendors": [
         "cloudflare"
       ],
-      "plain": "bot_block"
+      "plain": "accessible"
     },
     {
       "task_id": "shs100-079",
@@ -1601,7 +1596,8 @@
       "repetition": 2,
       "outcome": "accessible",
       "vendors": [
-        "perimeterx"
+        "perimeterx",
+        "recaptcha"
       ],
       "plain": "bot_block"
     },
@@ -1678,7 +1674,8 @@
       "repetition": 2,
       "outcome": "accessible",
       "vendors": [
-        "akamai"
+        "akamai",
+        "cloudflare"
       ],
       "plain": "bot_block"
     },
@@ -1763,11 +1760,11 @@
     {
       "task_id": "shs100-094",
       "repetition": 1,
-      "outcome": "uncertain",
+      "outcome": "accessible",
       "vendors": [
         "cloudflare"
       ],
-      "plain": "uncertain"
+      "plain": "accessible"
     },
     {
       "task_id": "shs100-094",
@@ -1781,11 +1778,11 @@
     {
       "task_id": "shs100-095",
       "repetition": 1,
-      "outcome": "uncertain",
+      "outcome": "accessible",
       "vendors": [
         "cloudflare"
       ],
-      "plain": "uncertain"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-095",
@@ -1799,22 +1796,22 @@
     {
       "task_id": "shs100-096",
       "repetition": 1,
-      "outcome": "uncertain",
+      "outcome": "accessible",
       "vendors": [
-        "cloudflare",
-        "turnstile"
+        "recaptcha",
+        "cloudflare"
       ],
-      "plain": "uncertain"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-096",
       "repetition": 2,
-      "outcome": "bot_block",
+      "outcome": "accessible",
       "vendors": [
-        "cloudflare",
-        "turnstile"
+        "recaptcha",
+        "cloudflare"
       ],
-      "plain": "uncertain"
+      "plain": "bot_block"
     },
     {
       "task_id": "shs100-097",
@@ -1895,5 +1892,5 @@
       "plain": "accessible"
     }
   ],
-  "judge_usd": 39.45972620000004
+  "judge_usd": 46.31971480000001
 }
