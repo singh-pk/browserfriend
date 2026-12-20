@@ -1,6 +1,6 @@
 {
   "name": "browserfriend",
-  "version": "0.2.19",
+  "version": "0.2.20",
   "description": "Browser MCP server for AI agents: a real Chrome at a human pace, hard to detect, 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP. For Claude Code, Codex, Cursor and any MCP client.",
   "keywords": [
     "mcp",
@@ -42,11 +42,11 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "browserfriend-darwin-amd64": "0.2.19",
-    "browserfriend-darwin-arm64": "0.2.19",
-    "browserfriend-linux-amd64": "0.2.19",
-    "browserfriend-linux-arm64": "0.2.19",
-    "browserfriend-windows-amd64": "0.2.19",
-    "browserfriend-windows-arm64": "0.2.19"
+    "browserfriend-darwin-amd64": "0.2.20",
+    "browserfriend-darwin-arm64": "0.2.20",
+    "browserfriend-linux-amd64": "0.2.20",
+    "browserfriend-linux-arm64": "0.2.20",
+    "browserfriend-windows-amd64": "0.2.20",
+    "browserfriend-windows-arm64": "0.2.20"
   }
 }
