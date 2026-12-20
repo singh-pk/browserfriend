@@ -121,3 +121,55 @@ func TestFinishAnotherBrowser(t *testing.T) {
 		t.Errorf("closed %v: %v", closed, err)
 	}
 }
+
+// CloseIfUnused closes no tab: it closes the browser only when Ensure started it and no page is open,
+// blank ones aside. Unused says whether it would.
+func TestCloseIfUnused(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name   string
+		person bool
+		page   string
+		closed bool
+	}{
+		{"no page", false, "", true},
+		{"a blank page", false, "chrome://newtab/", true},
+		{"a page open", false, "https://example.com/", false},
+		{"started by the person", true, "", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := newFakeBrowser(t)
+			config := fake.config(temporaryConfig(t))
+			recordSession(config, record{webSocket: fake.webSocket, person: test.person})
+
+			if test.page != "" {
+				fake.set(func() { fake.pages = map[string]string{"P": test.page} })
+			}
+
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+
+			connection, err := cdp.Connect(ctx, fake.webSocket, &cdp.Tabs{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer connection.Close()
+
+			if unused, err := Unused(ctx, config, connection); unused != test.closed || err != nil || fake.called("Browser.close") {
+				t.Fatalf("unused %v, want %v: %v", unused, test.closed, err)
+			}
+
+			closed, err := CloseIfUnused(ctx, config, connection)
+			if err != nil || closed != test.closed || fake.called("Browser.close") != test.closed {
+				t.Errorf("closed %v (Browser.close %v), want %v: %v", closed, fake.called("Browser.close"), test.closed, err)
+			}
+
+			if fake.called("Target.closeTarget") {
+				t.Error("closed a tab")
+			}
+		})
+	}
+}

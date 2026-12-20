@@ -28,7 +28,7 @@ browserfriend opens the Chrome you already have installed (or Edge, Brave, Chrom
 
 It changes no fingerprint and fakes nothing, so there's nothing inconsistent for a site to find. Sign-ins, cookies and site settings stay in its profile between sessions.
 
-When your agent's session ends, browserfriend closes the tabs it opened. If it started the browser and nothing is left open for you, it closes that too. A browser you opened yourself with `browserfriend start` stays open.
+When your agent's session ends, browserfriend closes the tabs it opened. If it started the browser and nothing is left open for you, it closes that too. It doesn't wait for the session to end for that: once the browser it started has had no page open and no calls for 30 seconds, browserfriend closes it, and the next call starts it again. A browser left running by a browserfriend that was stopped before it could close it is closed by the next one. A browser you opened yourself with `browserfriend start` stays open, and so does one with a tab handed to you.
 
 ## Leaving few traces in the page
 
