@@ -270,18 +270,36 @@ const deep = (css, from = document) => { const found = [...from.querySelectorAll
 
 // query is Query with refs prefixed by prefix: ref(el) adds it, el(ref) takes it off.
 func query(ctx context.Context, tab Tab, prefix, body string) (json.RawMessage, error) {
-	quoted := cdp.QuoteJS(prefix)
-
 	var out json.RawMessage
 
-	err := tab.Eval(ctx, "(() => { "+lib+"const ref = el => "+quoted+" + pageTools.ref(el);\n"+
-		"const el = ref => { ref = String(ref); if (!ref.startsWith("+quoted+")) return null; ref = ref.slice("+quoted+".length); return ref.includes('.') ? null : pageTools.element(ref); };\n"+
-		"return (() => {\n"+body+"\n})(); })()", &out)
+	err := tab.Eval(ctx, scoped(prefix, body), &out)
 	if len(out) == 0 {
 		out = json.RawMessage("null")
 	}
 
 	return out, err
+}
+
+// scoped is the expression that runs body with the helper library, ref(el) and el(ref), refs prefixed by
+// prefix.
+func scoped(prefix, body string) string {
+	quoted := cdp.QuoteJS(prefix)
+
+	return "(() => { " + lib + "const ref = el => " + quoted + " + pageTools.ref(el);\n" +
+		"const el = ref => { ref = String(ref); if (!ref.startsWith(" + quoted + ")) return null; ref = ref.slice(" + quoted + ".length); return ref.includes('.') ? null : pageTools.element(ref); };\n" +
+		"return (() => {\n" + body + "\n})(); })()"
+}
+
+// Waiter is a tab that can wait on the page (cdp.Tab.WaitFor).
+type Waiter interface {
+	WaitFor(ctx context.Context, condition string) (bool, error)
+}
+
+// WaitFor runs body as Query does, with ref(el) and el(ref), until it returns a truthy value: now, and
+// again each time the page changes (cdp.Tab.WaitFor), across a navigation too. It returns false when ctx
+// ends first. A body that throws counts as not yet.
+func WaitFor(ctx context.Context, tab Waiter, body string) (bool, error) {
+	return tab.WaitFor(ctx, scoped("", body))
 }
 
 // Upload puts files on the file input a snapshot named ref.
