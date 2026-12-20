@@ -29,7 +29,7 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
   // target: the box of element, kept as the target hit() checks; refRect and cssRect measure with it.
   // It ends with a point over the frame element is in, when it is in one and that frame shows: the wheel
   // scrolls only what is under the mouse.
-  target(element) { if (!element) return null; window.__bfTarget = element; const rect = element.getBoundingClientRect(), [x, y] = this.offset(element), place = this.place(),
+  target(element, within) { if (!element) return null; window.__bfTarget = element; const rect = within || element.getBoundingClientRect(), [x, y] = this.offset(element), place = this.place(),
     box = [rect.left + x, rect.top + y, rect.width, rect.height, ...place.view], frame = element.ownerDocument.defaultView.frameElement; let clip = place.clip;
     if (frame) { const outer = frame.getBoundingClientRect(), [frameX, frameY] = this.offset(frame);
       clip = { left: Math.max(clip.left, outer.left + frameX), top: Math.max(clip.top, outer.top + frameY), right: Math.min(clip.right, outer.right + frameX), bottom: Math.min(clip.bottom, outer.bottom + frameY) }; }
@@ -53,7 +53,20 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
       if (checked.has(element) || plain.test(element.tagName) || !element.localName.includes('-') && [...element.childNodes].some(draws)) continue;
       const box = element.getBoundingClientRect(); if (box.width * box.height < 100 || !element.checkVisibility()) continue; checked.add(element); found.push(element); } };
     visit(document); return found; },
-  refRect(ref) { return this.target(this.element(ref)); },
+  refRect(ref) { const element = this.element(ref), label = this.labelFor(element); return label ? this.target(label, this.words(label, element)) : this.target(element); },
+  // labelFor: the label a person clicks for element, a checkbox, radio or file input that cannot take a
+  // click itself (hidden, or a pixel or two, as forms hide the real input behind a styled label); null
+  // for anything else, or when no label of it shows. A see-through one with a box of its own still takes
+  // the click where its label draws it.
+  labelFor(element) { if (!element || element.tagName !== 'INPUT' || !['checkbox', 'radio', 'file'].includes(element.type)) return null;
+    const box = element.getBoundingClientRect(); if (element.checkVisibility({ visibilityProperty: true }) && box.width >= 4 && box.height >= 4) return null;
+    return [...(element.labels || [])].find(label => label.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && label.getBoundingClientRect().width > 0) || null; },
+  // words: the box of the first words of label that are its own, not a link's or a button's in it (a
+  // click on "the terms" in "I agree to the terms" opens them) nor its control's; null when it has none.
+  words(label, control) { const walker = label.ownerDocument.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) { if (!node.data.trim() || node.parentElement.closest('a, button, select, textarea, [role=link], [role=button]') || control.contains(node)) continue;
+      const range = label.ownerDocument.createRange(); range.selectNodeContents(node); const rect = range.getClientRects()[0]; if (rect && rect.width > 0 && rect.height > 0) return rect; }
+    return null; },
   // cssRect: the nth visible element matching css (and match, a function of an element, when given).
   cssRect(css, nth, match) { return this.target([...document.querySelectorAll(css)].filter(element => element.checkVisibility({ visibilityProperty: true }) && (!match || match(element)))[nth]); },
   // thumb: where the handle of a range input is now (a press elsewhere on its track would jump it);
@@ -195,7 +208,9 @@ func aim(ctx context.Context, tab Tab, box []float64, first bool) error {
 }
 
 // ClickRef clicks the element a snapshot named ref (e12) like a person: it wheels the page until the
-// element is in view and clear of overlays, then clicks a point inside it.
+// element is in view and clear of overlays, then clicks a point inside it. A checkbox, radio or file
+// input that cannot take a click itself (hidden or tiny, behind a styled label) is clicked
+// on its label's own words, as a person would.
 func ClickRef(ctx context.Context, tab Tab, ref string) error {
 	x, y, _, err := intoRef(ctx, tab, ref)
 	if err != nil {

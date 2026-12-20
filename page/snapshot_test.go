@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/singh-pk/browserfriend/browser/browsertest"
 	"github.com/singh-pk/browserfriend/cdp"
@@ -110,4 +111,78 @@ func readBoth(ctx context.Context, t *testing.T, tab *cdp.Tab) string {
 	}
 
 	return builder.String()
+}
+
+// In Query, el(ref) is the element of a ref and ref(el) the ref of an element, each the other's way
+// back; in QueryIn they carry the frame's prefix. A ref that is gone, or in a frame, is null. Run with
+// BF_CDP_TEST=1.
+func TestQueryElInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/frame" {
+			fmt.Fprint(w, `<!doctype html><input id="inner" value="Lovelace">`)
+			return
+		}
+
+		fmt.Fprint(w, `<!doctype html><input id="name" value="Ada"><iframe src="/frame"></iframe>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	for loaded := false; !loaded; time.Sleep(50 * time.Millisecond) {
+		if err := tab.Eval(ctx, "!!document.querySelector('iframe')?.contentDocument?.getElementById('inner')", &loaded); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	ask := func(query func(string) (json.RawMessage, error), body string) string {
+		t.Helper()
+
+		out, err := query(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(out)
+	}
+	top := func(body string) (json.RawMessage, error) { return Query(ctx, tab, body) }
+
+	var refs []string
+	if err := json.Unmarshal([]byte(ask(top, "return [ref(document.getElementById('name')), ref(document.querySelector('iframe'))]")), &refs); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := ask(top, "return el("+cdp.QuoteJS(refs[0])+").value"); got != `"Ada"` {
+		t.Errorf("el(%s).value = %s", refs[0], got)
+	}
+
+	if got := ask(top, "return [el('e999'), el("+cdp.QuoteJS(refs[1]+".e1")+")]"); got != "[null,null]" {
+		t.Errorf("a ref that is not there, and one in a frame: %s", got)
+	}
+
+	inner := func(body string) (json.RawMessage, error) { return QueryIn(ctx, tab, refs[1], body) }
+
+	var innerRef string
+	if err := json.Unmarshal([]byte(ask(inner, "return ref(document.getElementById('inner'))")), &innerRef); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := ask(inner, "return el("+cdp.QuoteJS(innerRef)+").value"); !strings.HasPrefix(innerRef, refs[1]+".") || got != `"Lovelace"` {
+		t.Errorf("in the frame, el(%s).value = %s", innerRef, got)
+	}
+
+	target, local, err := Resolve(ctx, tab, innerRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := ask(func(body string) (json.RawMessage, error) { return Query(ctx, target, body) }, "return el("+cdp.QuoteJS(local)+").value"); got != `"Lovelace"` {
+		t.Errorf("Resolve then Query: el(%s).value = %s", local, got)
+	}
 }

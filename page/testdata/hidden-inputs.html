@@ -1,0 +1,12 @@
+<!doctype html>
+<title>Hidden inputs</title>
+<style>label { display: block; } .tiny { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
+<h1>Apply</h1>
+<input type="checkbox" id="terms" style="display:none"><label for="terms">I agree to the <a href="/terms">Terms</a></label>
+<label><input type="radio" name="where" style="visibility:hidden" checked> Remote</label>
+<input type="checkbox" id="tiny" class="tiny"><label for="tiny">Send me updates</label>
+<input type="checkbox" id="small" style="width:2px;height:2px;margin:0"><label for="small">Small but there</label>
+<input type="file" id="resume" style="display:none"><label for="resume">Upload resume</label>
+<input type="checkbox" id="nolabel" style="display:none">
+<input type="checkbox" id="gone" style="display:none"><label for="gone" style="display:none">Hidden label</label>
+<label><input type="checkbox"> Plain checkbox</label>

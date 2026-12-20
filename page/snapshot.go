@@ -231,7 +231,9 @@ func lineText(line []Part, links bool) string {
 }
 
 // Query runs body, the body of a JavaScript function, in the tab's isolated world (the page's DOM, not
-// its scripts) and returns its JSON result. ref(el) gives an element's ref, for ClickRef and the rest.
+// its scripts) and returns its JSON result. ref(el) gives an element's ref, for ClickRef and the rest, and
+// el(ref) the element of a ref, null when it is gone. A ref in a frame (e4.e2) is the frame's to look up:
+// Resolve gives the frame and the ref there, to Query in.
 func Query(ctx context.Context, tab Tab, body string) (json.RawMessage, error) {
 	return query(ctx, tab, "", body)
 }
@@ -243,7 +245,7 @@ var deepUse = regexp.MustCompile(`\b(deep|shadow)\s*\(`)
 // QueryIn is Query in the frame of the iframe frame names (e4, or e4.e2 for a frame inside it; empty for
 // the tab itself), with deep(css), every match in the document and in the shadow roots in it, open or
 // closed, and shadow(el), an element's shadow root, open or closed. Refs from ref(el) carry the frame's
-// prefix, so click and type reach them.
+// prefix, so click and type reach them, and el(ref) takes them with it.
 func QueryIn(ctx context.Context, tab Tab, frame, body string) (json.RawMessage, error) {
 	prefix := ""
 
@@ -266,11 +268,15 @@ const deep = (css, from = document) => { const found = [...from.querySelectorAll
 `+body)
 }
 
-// query is Query with refs prefixed by prefix.
+// query is Query with refs prefixed by prefix: ref(el) adds it, el(ref) takes it off.
 func query(ctx context.Context, tab Tab, prefix, body string) (json.RawMessage, error) {
+	quoted := cdp.QuoteJS(prefix)
+
 	var out json.RawMessage
 
-	err := tab.Eval(ctx, "(() => { "+lib+"const ref = el => "+cdp.QuoteJS(prefix)+" + pageTools.ref(el); return (() => {\n"+body+"\n})(); })()", &out)
+	err := tab.Eval(ctx, "(() => { "+lib+"const ref = el => "+quoted+" + pageTools.ref(el);\n"+
+		"const el = ref => { ref = String(ref); if (!ref.startsWith("+quoted+")) return null; ref = ref.slice("+quoted+".length); return ref.includes('.') ? null : pageTools.element(ref); };\n"+
+		"return (() => {\n"+body+"\n})(); })()", &out)
 	if len(out) == 0 {
 		out = json.RawMessage("null")
 	}

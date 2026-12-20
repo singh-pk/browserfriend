@@ -1,0 +1,18 @@
+== full false: url http://test/hidden-inputs.html, title "Hidden inputs", captcha false, more false
+# Apply
+[checkbox: I agree to the Terms](e1)I agree to the [Terms](e2)
+[radio: Remote (checked)](e3) Remote
+[checkbox: Send me updates](e4)Send me updates
+[checkbox: Small but there](e5)
+Small but there
+[file: Upload resume](e6)Upload resume
+[checkbox: Plain checkbox](e7) Plain checkbox
+== full true: url http://test/hidden-inputs.html, title "Hidden inputs", captcha false, more false
+# Apply
+[checkbox: I agree to the Terms](e1)I agree to the [Terms](e2 /terms)
+[radio: Remote (checked)](e3) Remote
+[checkbox: Send me updates](e4)Send me updates
+[checkbox: Small but there](e5)
+Small but there
+[file: Upload resume](e6)Upload resume
+[checkbox: Plain checkbox](e7) Plain checkbox

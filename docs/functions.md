@@ -82,6 +82,8 @@ Sign in to Example
 
 A control is `[role: name = "value" (state)](ref)`, and a link leaves out its role. Frames and shadow DOM are read in place, frames from other sites included. A control in a frame from another site has a reference that starts with its frame's, such as `e4.e2`. An ad's frame, an empty frame and a frame nested too deeply show as one line, `[frame from another site: …]`, which you can `open` in a tab.
 
+A checkbox, radio or file input that a form hides behind a styled label shows where its label is, with a reference of its own, as in `[checkbox: I agree to the Terms](e1)`.
+
 ### find
 
 `bf.find({ text?, regex?, around?, scroll?, max?, links?, tab? })`
@@ -120,6 +122,7 @@ Inside `js` you also have these helpers.
 | Helper | What it gives |
 |---|---|
 | `ref(el)` | An element's reference, for `click` and `type` |
+| `el(ref)` | The element of a reference, or `null` when it's gone. In a `frame`, it takes the frame's references, such as `e4.e2` |
 | `deep(css)` | Every match for `css`, inside shadow roots too, closed ones included |
 | `shadow(el)` | An element's shadow root |
 
@@ -140,6 +143,8 @@ Actions move the mouse and press keys as a person would, at the [pace](settings.
 `bf.click({ ref, tab? })`
 
 Scrolls the control into view, clear of anything covering it, and clicks it with the mouse. Like a person, it first gives what the page last showed a moment's look ([`timing.look_ms`](settings.md#pace)). A link or a form's submit button waits out the [site's gap](settings.md#per-site-pacing).
+
+A checkbox, radio or file input hidden behind its label is clicked on the label's own words, as a person would. A link inside the label isn't clicked, so ticking "I agree to the Terms" doesn't open the terms.
 
 ### type
 
