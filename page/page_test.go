@@ -383,6 +383,38 @@ root.getElementById("send").onclick = () => { document.title = "sent:" + root.ge
 	}
 }
 
+// hit in a real Chrome on a component (a custom element whose shadow root draws all of it): a point on it lands on what the root draws, and that counts as the component, not as
+// something covering it. A banner over it still covers it. Run with BF_CDP_TEST=1.
+func TestHitOnShadowComponentInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<!doctype html><x-button id="open"></x-button><x-button id="under"></x-button>
+<div style="position:fixed;left:0;right:0;top:300px;height:100px;background:#fff">banner</div>
+<script>for (const id of ["open", "under"]) { const host = document.getElementById(id); host.style = "display:block;width:200px;height:60px;margin:" + (id === "under" ? "220px" : "20px") + " 0";
+  host.attachShadow({mode: "open"}).innerHTML = '<button style="width:100%;height:100%">Go</button>'; }</script>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		id   string
+		want bool
+	}{{"open", true}, {"under", false}} {
+		var hit bool
+
+		script := "(() => { " + lib + "const host = document.getElementById(" + cdp.QuoteJS(tc.id) + "); const box = pageTools.target(host); return pageTools.hit(box[0] + box[2] / 2, box[1] + box[3] / 2); })()"
+		if err := tab.Eval(ctx, script, &hit); err != nil || hit != tc.want {
+			t.Errorf("hit on %s = %v, %v; want %v", tc.id, hit, err, tc.want)
+		}
+	}
+}
+
 // ClickCSS and ClickWhere in a real Chrome: the nth visible match is clicked (a hidden one is not
 // counted), so is the match a function picks, and no match reports false. Run with BF_CDP_TEST=1.
 func TestClickCSSInChrome(t *testing.T) {
