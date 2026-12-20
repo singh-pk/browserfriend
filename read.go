@@ -31,7 +31,7 @@ func (s *Session) readFunctions() []Function {
 		function(false, mcptool.Func{
 			Name: "query", Summary: "run JavaScript on the page's DOM",
 			Description: "Runs js, a function body, on the page's DOM in a world of its own (the page's scripts cannot see it) and returns its JSON " +
-				"result: pull a list or table out in one call. ref(el) gives an element's ref for click and type. deep(css) finds matches inside " +
+				"result: pull a list or table out in one call. ref(el) gives an element's ref for click and type, el(ref) the element of a ref. deep(css) finds matches inside " +
 				"shadow roots too, closed ones included; shadow(el) is an element's shadow root. frame, a frame's ref from a snapshot, runs js in that frame, " +
 				"one from another site included.",
 			Schema: objectSchema([]string{"js"}, mcptool.Object{

@@ -56,7 +56,7 @@ Sign in to Example
 [button: Sign in](e4) [Forgot password?](e5)
 ```
 
-A snapshot covers what's on screen unless you pass `full: true`, and text the page hides from people never appears in it. Inside `query`, `ref(el)` gives an element's reference, so you can find a control with CSS and then click it.
+A snapshot covers what's on screen unless you pass `full: true`, and text the page hides from people never appears in it. Inside `query`, `ref(el)` gives an element's reference, so you can find a control with CSS and then click it. `el(ref)` does the reverse, giving the element of a reference.
 
 ## Acting on a page
 

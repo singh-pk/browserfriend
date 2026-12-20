@@ -1,6 +1,7 @@
 // The page snapshot, run in the isolated world: the page's visible text in reading order, as lines of
 // strings and controls ({ref, role, name, value, state, href}). Hidden content (display, visibility,
-// opacity, zero-size clipped boxes such as sr-only text) never appears. Refs stay the same for an
+// opacity, zero-size clipped boxes such as sr-only text) never appears, except a checkbox, radio or file
+// input a form hides behind its label: it shows where the label does (pageTools.labelFor). Refs stay the same for an
 // element as long as the document lives (pageTools.ref). Only what is in the viewport unless full. A
 // frame from the same origin is read in place; a frame from another origin, which this script cannot
 // read, is a part {frame: ref, src} that Go reads in the frame's own world and puts in its place. Run in
@@ -197,6 +198,9 @@
     return part;
   }
 
+  // The controls already in the snapshot: a hidden one shows where its label does, and only once.
+  const listed = new Set();
+
   // The snapshot is built a line at a time: current holds the parts (strings and controls) of the line
   // being read, and endLine moves it to lines.
   const lines = [];
@@ -278,12 +282,22 @@
     const heading = HEADING.exec(element.tagName);
     if (heading) headingMark = '#'.repeat(Number(heading[1])) + ' ';
 
-    // A control is one part, named from its text; anything else is read for its children.
+    // A control is one part, named from its text; anything else is read for its children. A label that
+    // stands in for its hidden control shows the control first, then its own words.
     const role = visible && roleOf(element);
+    const stands = visible && element.tagName === 'LABEL' && element.control && pageTools.labelFor(element.control) === element ? element.control : null;
+    if (stands && !listed.has(stands) && (full || inView(box))) {
+      listed.add(stands);
+      add(control(stands, roleOf(stands)));
+    }
+
     if (element.tagName === 'IFRAME') {
       if (visible) frame(element, box);
     } else if (role) {
-      if (full || inView(box)) add(control(element, role));
+      if (!listed.has(element) && (full || inView(box))) {
+        listed.add(element);
+        add(control(element, role));
+      }
     } else {
       for (const child of pageTools.root(element)?.childNodes || []) walk(child, visible);
       for (const child of element.childNodes) walk(child, visible);
