@@ -85,6 +85,10 @@ func (f *fakeTab) Click(ctx context.Context, x, y float64) error {
 	return f.input("click", fmt.Sprintf(":%g,%g", x, y))
 }
 
+func (f *fakeTab) Type(ctx context.Context, text string) error {
+	return f.input("type", ":"+text)
+}
+
 func (f *fakeTab) MoveTo(ctx context.Context, x, y float64) error {
 	return f.input("move", fmt.Sprintf(":%g,%g", x, y))
 }
