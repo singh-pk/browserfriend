@@ -5,15 +5,16 @@ import { read } from "./repo.mjs";
 
 // The sidebar, group by group. Each page is a Markdown file in the repository, shown at its own address.
 export const GROUPS = [
-  ["Start", ["docs/README.md", "docs/install.md", "docs/usage.md", "docs/settings.md"]],
-  ["Understand", ["docs/how-it-works.md", "docs/bot-detection.md", "docs/comparison.md", "SECURITY.md"]],
-  ["Build", ["docs/embedding.md"]],
+  ["Get started", ["docs/README.md", "docs/quickstart.md", "docs/install.md"]],
+  ["Guides", ["docs/usage.md", "docs/programs.md", "docs/shell.md", "docs/embedding.md"]],
+  ["Reference", ["docs/functions.md", "docs/settings.md", "docs/commands.md"]],
+  ["Explanation", ["docs/how-it-works.md", "docs/bot-detection.md", "docs/comparison.md", "SECURITY.md"]],
   ["Help", ["docs/faq.md"]],
 ];
 
 const OVERVIEW = {
   name: "Overview",
-  text: "Every browserfriend guide: install, usage, settings, how it works, bot detection, the comparison, security, embedding and the FAQ",
+  text: "Every browserfriend page, from the quickstart, install and the guides to the functions and settings reference, how it works, bot detection, security and the FAQ",
 };
 
 // The overview's table rows that start with a link: [link text, link target, last cell].

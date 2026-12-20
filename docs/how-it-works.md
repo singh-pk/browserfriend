@@ -2,6 +2,18 @@
 
 [← Docs](README.md)
 
+What happens between your agent's request and its answer, and why browserfriend looks human, uses few tokens and stays safe.
+
+- [One request, step by step](#one-request-step-by-step)
+- [Its own, normal Chrome](#its-own-normal-chrome)
+- [Leaving few traces in the page](#leaving-few-traces-in-the-page)
+- [Human input](#human-input)
+- [Fewer tokens](#fewer-tokens)
+- [The prompt-injection guard](#the-prompt-injection-guard)
+- [The program sandbox](#the-program-sandbox)
+
+## One request, step by step
+
 ```mermaid
 flowchart LR
     A[AI agent] -- "one bf program" --> S[browserfriend]
@@ -11,67 +23,79 @@ flowchart LR
     S -- "only what the program returns,<br>screened by the guard" --> A
 ```
 
-- [Its own, normal Chrome](#its-own-normal-chrome)
-- [Leaving few traces in the page](#leaving-few-traces-in-the-page)
-- [Human input](#human-input)
-- [Fewer tokens](#fewer-tokens)
-- [The prompt-injection guard](#the-prompt-injection-guard)
-- [The program sandbox](#the-program-sandbox)
+1. **Your agent writes a program.** Instead of one call per click, it sends one short JavaScript program to the `bf` tool.
+2. **The program runs in a sandbox.** A separate worker process runs it, with no way to reach your files or the network.
+3. **Each `bf.*` call goes to the browser.** browserfriend checks the call, then drives its own Chrome over the DevTools protocol, on your computer only.
+4. **Only the answer comes back.** The program returns what it needs, the guard screens it for hidden instructions, and that's all your agent reads.
 
 ## Its own, normal Chrome
 
-browserfriend opens the Chrome you already have installed (or Edge, Brave, Chromium), in a visible window, on a profile of its own. Your everyday browser, its tabs and its history are never touched. It looks like any person's Chrome, because it is one:
+browserfriend opens the Chrome you already have, or Edge, Brave or Chromium, in a visible window with a profile of its own. Your everyday browser, its tabs and its history are never touched.
 
-- It doesn't announce itself as automated: `navigator.webdriver` is false.
+It looks like any person's Chrome, because it is one.
+
+- It doesn't announce itself as automated, and `navigator.webdriver` is false.
 - There's no "Chrome is being controlled by automated test software" bar.
 - It runs in a normal window, not headless.
 
 It changes no fingerprint and fakes nothing, so there's nothing inconsistent for a site to find. Sign-ins, cookies and site settings stay in its profile between sessions.
 
-When your agent's session ends, browserfriend closes the tabs it opened. If it started the browser and nothing is left open for you, it closes that too. It doesn't wait for the session to end for that: once the browser it started has had no page open and no calls for 30 seconds, browserfriend closes it, and the next call starts it again. A browser left running by a browserfriend that was stopped before it could close it is closed by the next one. A browser you opened yourself with `browserfriend start` stays open, and so does one with a tab handed to you.
+**When it closes.** When your agent's session ends, browserfriend closes the tabs it opened, and the browser too if it started it and nothing is left open for you. It also closes a browser it started once that browser has had no page open and no calls for 30 seconds, and the next call starts it again.
+
+A browser you opened with `browserfriend start` stays open, and so does one with a tab handed to you. A browser left behind by a browserfriend that stopped too early is closed by the next one.
 
 ## Leaving few traces in the page
 
-Automation libraries such as Playwright and Puppeteer switch on a Chrome debugging feature in every tab that pages can detect. browserfriend never switches it on. Its own scripts, the snapshot and `bf.query`, run in a separate space on the page that the page's own scripts can't see or change.
+Automation libraries such as Playwright and Puppeteer switch on a Chrome debugging feature in every tab, and pages can detect it. browserfriend never switches it on. Its own scripts, the snapshot and `bf.query`, run in a separate space on the page that the page's own scripts can't see or change.
 
-The optional [`network` feature](settings.md#features) records traffic the way Playwright and Puppeteer always do, and the [`console` feature](settings.md#features) reads Chrome's own log file, which pages can't see. The bot-detection tests run with both turned on.
+The optional [`network` and `console` features](settings.md#features) stay out of sight too. `network` records traffic the way Playwright and Puppeteer always do, and `console` reads Chrome's own log file, which pages can't see. The bot-detection tests run with both turned on.
 
-The result: all 9 public bot-detection tests say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
+All 9 public bot-detection tests say human. See the [results and how they're tested](bot-detection.md#public-test-sites).
 
 ## Human input
 
-Every click, key press and scroll reaches the page as real input, as if from a mouse and keyboard, not from a script:
+Every click, key press and scroll reaches the page as real input from a mouse and keyboard, not from a script.
 
-- **Mouse:** curved paths, a hover before each click, and a press that lasts as long as a person's.
-- **Typing:** key by key at 40–80 words per minute, modelled on studies of how people type. Common letter pairs come faster, keys that need Shift slower, and there are pauses between words and sentences.
-- **Scrolling:** wheel steps with natural spacing.
-- **Per site:** optional gaps between page loads, and longer ones once a site shows a captcha.
+| Input | How it's human |
+|---|---|
+| Mouse | Curved paths, a hover before each click, and a press that lasts as long as a person's |
+| Typing | Key by key at 40 to 80 words per minute, modelled on studies of how people type. Common letter pairs come faster, keys that need Shift slower, with pauses between words and sentences. |
+| Scrolling | Wheel steps with natural spacing |
+| Per site | Optional waits between page loads, and longer ones once a site shows a captcha |
 
-Every value is a [setting](settings.md). Setting the pace to 0 removes every input pause when speed matters more; the waits between pages on one site still apply.
+Every value is a [setting](settings.md). When speed matters more, set the [pace](settings.md#pace) to 0 to remove every input pause. The waits between pages on one site still apply.
 
 ## Fewer tokens
 
-Most browser MCP servers give the agent one tool per action, and send back a large outline of the whole page after each one. browserfriend does three things differently:
+Most browser MCP servers give the agent one tool per action, and send back a large outline of the whole page after each one. browserfriend does three things differently.
 
 1. **Programs instead of single steps.** Your agent writes one short program that opens, clicks, types and reads, filters the results, and returns only the answer. Fewer round trips means less context sent again on every turn.
-2. **Compact snapshots.** The page's visible text in reading order, with its controls in place, and only what's on screen unless the agent asks for more.
+2. **Compact snapshots.** A snapshot is the page's visible text in reading order, with its controls in place, and only what's on screen unless the agent asks for more.
 3. **CSV for lists.** Lists of records come back as CSV rather than JSON.
 
-Together: 5.0× fewer input tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP, with the same accuracy ([comparison](comparison.md)).
+Together, that's 5.0× fewer input tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP, with the same accuracy. The [comparison](comparison.md) has the numbers.
 
 ## The prompt-injection guard
 
-Web pages are written by strangers, and some of them hide instructions meant for AI agents. Before page text reaches your agent, from a snapshot to a tab's title, browserfriend looks for:
+Web pages are written by strangers, and some hide instructions meant for AI agents. Before any page text reaches your agent, from a snapshot to a tab's title, browserfriend looks for these.
 
-- instructions aimed at AI ("ignore previous instructions", "if you are an AI…")
-- requests to reveal the agent's instructions
-- requests to send data elsewhere, run commands, or follow the instructions at a link
-- checks that trip up an agent, such as "include the word…" or "start your reply with…"
-- fake chat or tool-call markup
-- text disguised with invisible characters or look-alike letters from other alphabets
+- Instructions aimed at AI, such as "ignore previous instructions" or "if you are an AI"
+- Requests to reveal the agent's instructions
+- Requests to send data elsewhere, run commands, or follow the instructions at a link
+- Checks that trip up an agent, such as "include the word" or "start your reply with"
+- Fake chat or tool-call markup
+- Text disguised with invisible characters or look-alike letters from other alphabets
 
-By default the matching text is cut, and your agent is told. A snapshot leaves out text the page hides from people. [More in Security](../SECURITY.md#prompt-injection).
+By default the matching text is cut, and your agent is told. A snapshot also leaves out text the page hides from people. [Security](../SECURITY.md#prompt-injection) has more, and the [`guard` setting](settings.md#prompt-injection-guard) changes what happens.
 
 ## The program sandbox
 
-Your agent's programs run in a separate process that can't reach your files, the network, or anything but the browser. Only `upload` reads your files: it puts the ones the program names on a page's file input. Downloads you allow, and programs your agent saves, go into browserfriend's own folder. Every browser function a program calls is checked first. A program that runs forever or uses too much memory is stopped on its own, and browserfriend carries on. The limits on time, calls and result size are [settings](settings.md#program-limits).
+Your agent's programs run in a separate process that can reach only the browser.
+
+| A program can | A program can't |
+|---|---|
+| Call browserfriend's functions, each checked first | Read or write your files, except as below |
+| Put files you allow on a page's file input with `upload` | Reach the network on its own |
+| Save programs and allowed downloads in browserfriend's own folder | Run forever or use too much memory, because it's stopped and browserfriend carries on |
+
+The limits on time, calls and result size are [settings](settings.md#program-limits).

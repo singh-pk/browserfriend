@@ -97,8 +97,9 @@
 .prose li::marker {
   color: var(--ink3);
 }
+/* Bullets are quiet: grey, not cobalt, since colour on this site means something. */
 .prose ul > li::marker {
-  color: var(--accent);
+  color: var(--ink3);
 }
 .prose :not(pre) > code {
   padding: 1px 6px;
@@ -162,7 +163,9 @@
   font-size: 0.8438rem;
   color: var(--ink2);
   background: var(--well);
-  white-space: nowrap;
+  line-height: 1.35;
+  vertical-align: middle; /* headers of one or two lines sit centred in the header row */
+  text-wrap: balance; /* a long header wraps into even lines rather than widening the table */
 }
 .table tr:last-child > * {
   border-bottom: 0;
@@ -221,6 +224,34 @@
   color: var(--ink3);
 }
 
+/* A linked signature, as in the functions page's list: the name takes the underline on hover. */
+.table td.signatures a {
+  display: block;
+  text-decoration: none;
+}
+.table td.signatures a:hover b,
+.table td.signatures a:focus-visible b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A reference entry's signature, on its own line under the heading: set in the well, like a short
+   inset, without a code window's bar. */
+.prose p.signature-line {
+  margin-top: 0.5rem;
+  padding: 10px 14px;
+  border-radius: var(--r-box);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.prose p.signature-line code.signature {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 0.9375em;
+  overflow-wrap: anywhere;
+}
+
 /* Callouts: cobalt for a note, berry when it asks something of you. */
 .callout {
   padding: 14px 18px 14px 20px;
@@ -243,18 +274,122 @@
   color: var(--you-ink);
 }
 
-/* Diagrams, drawn from the Mermaid in the Markdown (src/diagrams/). */
+/* Diagrams, drawn from the Mermaid in the Markdown (src/diagrams/). A calm card like the others:
+   hairline boxes, browserfriend in soft cobalt, the answer's path in cobalt. A diagram may hold a
+   .wide drawing and a .tall one for phones. */
 .diagram {
   margin-inline: 0;
-  padding: clamp(14px, 3vw, 28px);
+  padding: clamp(16px, 4vw, 32px);
   border-radius: var(--r-card);
-  background: var(--scene);
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
 }
 .diagram svg {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
+  font-family: var(--text);
+}
+.diagram svg.tall {
+  display: none;
+  max-width: 360px;
+  margin-inline: auto;
+}
+@media (max-width: 560px) {
+  .diagram svg.wide {
+    display: none;
+  }
+  .diagram svg.tall {
+    display: block;
+  }
+}
+.dg-box {
+  fill: var(--surface);
+  stroke: var(--line3);
+  stroke-width: 1.5;
+}
+.dg-box.core {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.dg-box.sandbox {
+  fill: var(--well);
+  stroke-dasharray: 5 5;
+}
+.dg-rule {
+  stroke: var(--line2);
+  stroke-width: 1.5;
+}
+.dg-dot {
+  fill: none;
+  stroke: var(--line3);
+  stroke-width: 1.3;
+}
+.dg-line {
+  fill: none;
+  stroke: var(--ink3);
+  stroke-width: 1.5;
+}
+.dg-line.accent {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.dg-head {
+  fill: none;
+  stroke: var(--ink3);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dg-head.accent {
+  stroke: var(--accent);
+}
+.diagram text {
+  text-anchor: middle;
+}
+.dg-title {
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.dg-title.core {
+  fill: var(--accent-2);
+}
+.dg-sub {
+  font-size: 12px;
+  fill: var(--ink3);
+}
+.diagram text.dg-label {
+  font-size: 12px;
+  font-weight: 500;
+  fill: var(--ink2);
+}
+.diagram text.start {
+  text-anchor: start;
+}
+.diagram text.end {
+  text-anchor: end;
+}
+.dg-label.accent {
+  fill: var(--accent-2);
+}
+.dg-badge circle {
+  fill: var(--surface);
+  stroke: var(--ink3);
+  stroke-width: 1.3;
+}
+.dg-badge text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.dg-badge.accent circle {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.dg-badge.accent text {
+  fill: var(--white);
 }
 
 /* Code: a small window, its bar naming the language and holding the copy button. */

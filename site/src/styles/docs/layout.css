@@ -220,17 +220,14 @@
   text-decoration: none;
   font-weight: 600;
   font-size: 1.0625rem;
-  transition:
-    box-shadow var(--t2),
-    background var(--t2),
-    transform var(--t2) var(--ease);
+  transition: box-shadow var(--t2) var(--ease);
 }
-.pager a:hover {
-  background: var(--well);
+/* As the overview's cards: still and white, a darker edge and a soft shadow. */
+.pager a:hover,
+.pager a:focus-visible {
   box-shadow:
-    inset 0 0 0 1.5px var(--edge),
-    3px 3px 0 var(--edge);
-  transform: translate(-1px, -1px);
+    inset 0 0 0 1px var(--line3),
+    var(--lift);
 }
 .pager a[rel="prev"] small::before {
   content: "← ";

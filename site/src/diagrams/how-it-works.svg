@@ -1,29 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" fill="none" role="img" aria-labelledby="hiw-t" font-family="Geist, system-ui, sans-serif"><title id="hiw-t">The AI agent sends one bf program to browserfriend, which runs it in a sandboxed worker; the worker's bf.* calls go back to browserfriend, which drives its own Chrome over the DevTools protocol on 127.0.0.1, and returns to the agent only what the program returns, screened by the guard.</title>
-<defs><marker id="hiw-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#0d1230" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="hiw-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#2b59ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<g stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-<rect x="10" y="100" width="160" height="70" rx="14" fill="#fff" stroke="#0d1230"/>
-<rect x="355" y="100" width="190" height="70" rx="14" fill="#2b59ff" stroke="#0d1230"/>
-<rect x="715" y="92" width="155" height="86" rx="12" fill="#fff" stroke="#0d1230"/><path d="M715 113h155" stroke="#0d1230"/>
-<circle cx="728" cy="102.5" r="3" stroke="#0d1230" stroke-width="1.5"/><circle cx="738" cy="102.5" r="3" stroke="#0d1230" stroke-width="1.5"/><circle cx="748" cy="102.5" r="3" stroke="#0d1230" stroke-width="1.5"/>
-<rect x="355" y="256" width="190" height="62" rx="14" fill="#fff" stroke="#0d1230" stroke-dasharray="6 6"/>
-<path d="M173 118H349" stroke="#0d1230" marker-end="url(#hiw-a)"/>
-<path d="M352 152H178" stroke="#2b59ff" stroke-width="2.5" marker-end="url(#hiw-b)"/>
-<path d="M548 135H709" stroke="#0d1230" marker-end="url(#hiw-a)"/>
-<path d="M420 173V250" stroke="#0d1230" marker-end="url(#hiw-a)"/>
-<path d="M480 253V176" stroke="#0d1230" marker-end="url(#hiw-a)"/>
-</g>
-<g font-size="20" font-weight="600" text-anchor="middle" fill="#0d1230">
-<text x="90" y="142">AI agent</text>
-<text x="450" y="142" fill="#fff">browserfriend</text>
-<text x="792" y="152">its own Chrome</text>
-<text x="450" y="294" font-weight="500">sandboxed worker</text>
-</g>
-<g font-size="16" fill="#464b63">
-<text x="262" y="106" text-anchor="middle">one bf program</text>
-<g fill="#1d3fd6" font-weight="500" text-anchor="middle"><text x="258" y="180">only what the</text><text x="258" y="200">program returns,</text><text x="258" y="220">screened by the guard</text></g>
-<text x="630" y="103" text-anchor="middle">DevTools protocol,</text>
-<text x="630" y="123" text-anchor="middle">127.0.0.1</text>
-<text x="410" y="242" text-anchor="end">runs it in</text>
-<text x="490" y="242">bf.* calls</text>
-</g>
+<svg class="wide" xmlns="http://www.w3.org/2000/svg" viewBox="-2 26 814 240" role="img" aria-labelledby="hiw-t"><title id="hiw-t">1. The AI agent sends one program to browserfriend. 2. browserfriend runs it in a sandboxed worker. 3. The worker's bf.* calls come back to browserfriend, which drives its own Chrome over the DevTools protocol, on your computer only. 4. Only the program's answer goes back to the agent, screened by the guard.</title>
+<defs><marker id="hiw-h" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M1.5 1.5 8 5 1.5 8.5"/></marker><marker id="hiw-ha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head accent" d="M1.5 1.5 8 5 1.5 8.5"/></marker></defs>
+<rect class="dg-box" x="0" y="40" width="170" height="72" rx="12"/>
+<rect class="dg-box core" x="320" y="40" width="170" height="72" rx="12"/>
+<rect class="dg-box" x="640" y="34" width="170" height="84" rx="12"/><path class="dg-rule" d="M640 54h170"/><circle class="dg-dot" cx="654" cy="44" r="2.5"/><circle class="dg-dot" cx="663" cy="44" r="2.5"/><circle class="dg-dot" cx="672" cy="44" r="2.5"/>
+<rect class="dg-box sandbox" x="320" y="196" width="170" height="64" rx="12"/>
+<path class="dg-line" d="M176 64H312" marker-end="url(#hiw-h)"/>
+<path class="dg-line accent" d="M314 90H178" marker-end="url(#hiw-ha)"/>
+<path class="dg-line" d="M496 77H632" marker-end="url(#hiw-h)"/>
+<path class="dg-line" d="M380 118V188" marker-end="url(#hiw-h)"/>
+<path class="dg-line" d="M430 190V120" marker-end="url(#hiw-h)"/>
+<text class="dg-title" x="85" y="72">AI agent</text><text class="dg-sub" x="85" y="92">in your AI app</text>
+<text class="dg-title core" x="405" y="72">browserfriend</text><text class="dg-sub" x="405" y="92">the MCP server</text>
+<text class="dg-title" x="725" y="83">Its own Chrome</text><text class="dg-sub" x="725" y="103">visible, own profile</text>
+<text class="dg-title" x="405" y="223">Sandboxed worker</text><text class="dg-sub" x="405" y="243">runs the program</text>
+<text class="dg-label" x="245" y="50">one program</text>
+<text class="dg-label accent" x="245" y="116">only the answer,</text><text class="dg-label accent" x="245" y="131">screened by the guard</text>
+<text class="dg-label" x="565" y="63">DevTools protocol</text><text class="dg-label" x="565" y="101">on your computer</text>
+<text class="dg-label end" x="366" y="158">runs it</text><text class="dg-label start" x="444" y="158">bf.* calls</text>
+<g class="dg-badge"><circle cx="245" cy="64" r="9"/><text x="245" y="68">1</text></g>
+<g class="dg-badge"><circle cx="380" cy="154" r="9"/><text x="380" y="158">2</text></g>
+<g class="dg-badge"><circle cx="565" cy="77" r="9"/><text x="565" y="81">3</text></g>
+<g class="dg-badge accent"><circle cx="245" cy="90" r="9"/><text x="245" y="94">4</text></g>
+</svg>
+<svg class="tall" xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 344 410" role="img" aria-labelledby="hiw-tt"><title id="hiw-tt">1. The AI agent sends one program to browserfriend. 2. browserfriend runs it in a sandboxed worker. 3. The worker's bf.* calls come back to browserfriend, which drives its own Chrome over the DevTools protocol, on your computer only. 4. Only the program's answer goes back to the agent, screened by the guard.</title>
+<defs><marker id="hiw-th" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head" d="M1.5 1.5 8 5 1.5 8.5"/></marker><marker id="hiw-tha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="dg-head accent" d="M1.5 1.5 8 5 1.5 8.5"/></marker></defs>
+<rect class="dg-box" x="85" y="0" width="170" height="64" rx="12"/>
+<rect class="dg-box core" x="85" y="150" width="170" height="64" rx="12"/>
+<rect class="dg-box sandbox" x="0" y="330" width="150" height="72" rx="12"/>
+<rect class="dg-box" x="190" y="322" width="150" height="80" rx="12"/><path class="dg-rule" d="M190 342h150"/><circle class="dg-dot" cx="204" cy="332" r="2.5"/><circle class="dg-dot" cx="213" cy="332" r="2.5"/><circle class="dg-dot" cx="222" cy="332" r="2.5"/>
+<path class="dg-line" d="M150 70V142" marker-end="url(#hiw-th)"/>
+<path class="dg-line accent" d="M190 144V72" marker-end="url(#hiw-tha)"/>
+<path class="dg-line" d="M100 220V322" marker-end="url(#hiw-th)"/>
+<path class="dg-line" d="M130 324V222" marker-end="url(#hiw-th)"/>
+<path class="dg-line" d="M225 220V314" marker-end="url(#hiw-th)"/>
+<text class="dg-title" x="170" y="28">AI agent</text><text class="dg-sub" x="170" y="47">in your AI app</text>
+<text class="dg-title core" x="170" y="178">browserfriend</text><text class="dg-sub" x="170" y="197">the MCP server</text>
+<text class="dg-title" x="75" y="362">Sandboxed</text><text class="dg-title" x="75" y="380">worker</text>
+<text class="dg-title" x="265" y="368">Its own</text><text class="dg-title" x="265" y="386">Chrome</text>
+<text class="dg-label end" x="136" y="111">one program</text>
+<text class="dg-label accent start" x="204" y="104">only the answer,</text><text class="dg-label accent start" x="204" y="119">screened</text>
+<text class="dg-label end" x="86" y="274">runs it</text>
+<text class="dg-label start" x="144" y="252">bf.*</text><text class="dg-label start" x="144" y="267">calls</text>
+<text class="dg-label start" x="239" y="266">DevTools</text>
+<g class="dg-badge"><circle cx="150" cy="107" r="9"/><text x="150" y="111">1</text></g>
+<g class="dg-badge"><circle cx="100" cy="270" r="9"/><text x="100" y="274">2</text></g>
+<g class="dg-badge"><circle cx="225" cy="262" r="9"/><text x="225" y="266">3</text></g>
+<g class="dg-badge accent"><circle cx="190" cy="107" r="9"/><text x="190" y="111">4</text></g>
 </svg>

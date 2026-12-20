@@ -11,42 +11,47 @@ const sites = detectResults.length;
 // description here keeps its row's in docs/README.md.
 const META = {
   "/": {
-    title: "browserfriend: a browser MCP server that browses like a person",
-    description: `An open-source browser MCP server for AI agents: a real Chrome at a human pace, hard to tell from a person, with ${biggestSaving.times}× fewer tokens than ${biggestSaving.server}.`,
+    title: "browserfriend, a browser MCP server that browses like a person",
+    description: `An open-source browser MCP server for AI agents. A real Chrome at a human pace, hard to tell from a person, with ${biggestSaving.times}× fewer tokens than ${biggestSaving.server}.`,
   },
   "/docs": {
-    title: "browserfriend docs: install, usage, settings and how it works",
+    title: "browserfriend docs, from quickstart to reference",
     description:
-      "The browserfriend docs: install it in any MCP client, see what your agent sends and gets back, change its settings, and learn how it works.",
+      "The browserfriend docs, with a quickstart, install for any MCP client, guides, every function and setting, and how it works.",
   },
+  "/docs/quickstart": { title: "Quickstart for browserfriend, your agent's first page" },
   "/docs/install": { title: "Install browserfriend in Claude Code, Codex, Cursor or VS Code" },
-  "/docs/usage": { title: "Usage: the bf tool, functions and snapshots · browserfriend" },
-  "/docs/settings": { title: "Settings: pace, guard, sites and sign-ins · browserfriend" },
+  "/docs/usage": { title: "Working with your agent, sign-ins and captchas · browserfriend" },
+  "/docs/programs": { title: "Writing browserfriend programs, with recipes and saved programs" },
+  "/docs/shell": { title: "Run browserfriend programs from a shell or a script" },
+  "/docs/functions": { title: "browserfriend's bf API reference, every function with examples" },
+  "/docs/settings": { title: "browserfriend settings, every option and its default" },
+  "/docs/commands": { title: "browserfriend commands, flags, files and config reference" },
   "/docs/how-it-works": {
-    title: "How browserfriend works: human input and fewer tokens",
+    title: "How browserfriend looks human and uses fewer tokens",
     description:
-      "Why browserfriend looks like a person to websites and uses few tokens: its own normal Chrome, real input events, compact snapshots and a sandbox.",
+      "Why browserfriend looks like a person to websites and uses few tokens, with its own normal Chrome, real input events, compact snapshots and a sandbox.",
   },
   "/docs/bot-detection": {
-    title: `Bot detection: tested on ${sites} public sites · browserfriend`,
+    title: `browserfriend tested on ${sites} public bot-detection sites`,
     description: `How browserfriend is tested on ${sites} public bot-detection sites and on real sites behind bot protection, what each says, and why it passes.`,
   },
   "/docs/comparison": {
     title: "browserfriend vs Playwright MCP and Chrome DevTools MCP",
     description:
-      "browserfriend against Playwright MCP, Chrome DevTools MCP, browser-use and four browser CLIs on the same 10 tasks: tokens, turns, speed and cost.",
+      "Tokens, turns, speed and cost for browserfriend, Playwright MCP, Chrome DevTools MCP, browser-use and four browser CLIs on the same 10 tasks.",
   },
   "/docs/security": {
-    title: "Security: prompt injection, your accounts · browserfriend",
+    title: "browserfriend security, prompt injection and your accounts",
     description:
       "How browserfriend guards your agent against prompt injection, keeps it to what you intend in your accounts, and how to report a vulnerability.",
   },
   "/docs/embedding": {
-    title: "Embedding: browserfriend's browser in your own agent tool",
+    title: "Embed browserfriend's browser in your own agent tool",
     description:
       "Put browserfriend's browser functions next to your own in one agent tool, from any language through MCP, or inside a Go program.",
   },
-  "/docs/faq": { title: "browserfriend FAQ: apps, bot detection, captchas and privacy" },
+  "/docs/faq": { title: "browserfriend FAQ on apps, bot detection, captchas and privacy" },
 };
 
 const docsPage = (path) => pages().find((page) => page.url === path);

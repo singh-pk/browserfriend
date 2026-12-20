@@ -64,7 +64,7 @@ mise install
 | `plugin` | The Claude Code and Codex plugins, and the launcher, which is also the npm package's command |
 | `docs` | User documentation |
 | `bench` | Benchmarks against other browser MCP servers ([results](bench/README.md)) |
-| `detect` | The bot-detection run (`mise run detect`), with results in the [README](README.md#bot-detection), and the real-site run in `detect/access` (`mise run access`) |
+| `detect` | The bot-detection run (`mise run detect`), with results in [Bot detection](docs/bot-detection.md), and the real-site run in `detect/access` (`mise run access`) |
 | `skills/browserfriend` | The skill for agents with only a shell, built into the binary (`browserfriend skill install`) |
 | `site` | The website and its docs, built from the Markdown in this repository ([site/README.md](site/README.md)) |
 | `assets/brand` | The logo and app icons, and the script that renders their PNGs |
@@ -113,7 +113,7 @@ The site stays out of what users download: the Go module skips `site/` (it has i
 
 Every change, a release included, lands on `main` through a pull request.
 
-1. On a branch, check that sites still let browserfriend in: `mise run access -- -network home -set stealthbench -reps 2 -mode agent`, from a computer on the network you name. It takes a while and needs `claude` signed in. Compare its pass rate with the last line for that set and mode in `detect/results/access/history.jsonl`; if it dropped, find out why before releasing. Commit the new results, and update the table in [docs/bot-detection.md](docs/bot-detection.md) if the numbers moved.
+1. On a branch, check that sites still let browserfriend in: `mise run access -- -network home -set stealthbench -reps 2 -mode agent`, from a computer on the network you name. It takes a while and needs `claude` signed in. Compare its pass rate with the last line for that set and mode in `detect/results/access/history.jsonl`; if it dropped, find out why before releasing. Commit the new results with the table it rewrites in [docs/bot-detection.md](docs/bot-detection.md). `-table` rewrites that table alone, from the kept results.
 2. Pin the new version: `mise run release-files 0.2.0`. It builds every platform's binary, writes their SHA-256 hashes into `plugin/release.json`, sets the version in `package.json` and its copies, and makes each binary's npm package in `dist/npm`.
 3. Open a pull request with those files and merge it.
 4. Publish: `gh workflow run release.yml`. It rebuilds the binaries; builds are reproducible, so if any hash differs from what was merged, it stops. Then it tags the release, publishes it on GitHub, and publishes to npm through trusted publishing, so no token is stored: first each binary's package (`browserfriend-darwin-arm64` and the others), then `browserfriend`, which depends on them.

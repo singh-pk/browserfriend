@@ -20,7 +20,10 @@
   --tint: 13 18 48;
   --line: rgb(var(--tint) / 10%);
   --line2: rgb(var(--tint) / 17%);
+  --line3: rgb(var(--tint) / 30%); /* a card's edge under the pointer */
   --edge: #0d1230;
+  --lift:
+    0 1px 2px rgb(var(--tint) / 6%), 0 10px 24px -14px rgb(var(--tint) / 28%); /* a card under the pointer */
 
   /* Cobalt: the agent acting. */
   --accent: #2b59ff;

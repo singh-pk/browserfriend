@@ -3,7 +3,7 @@
 // opens the page, scrolls like a person, waits, and returns what the site shows. The browser is a
 // visible Chrome on a fresh profile at the default pace. Only the extracted verdicts are saved, never
 // page text (detector pages show the visitor's IP address): results/<site>.json, a line per result
-// in results/history.jsonl, and the table in the README.
+// in results/history.jsonl, and the tables in the README and docs/bot-detection.md.
 //
 //	mise run detect                       # every site
 //	mise run detect -- -only creepjs,pixelscan
@@ -106,8 +106,17 @@ return {text: ''}`, readDeviceAndBrowserInfoBehaviour,
 
 func main() {
 	only := flag.String("only", "", "site names, comma-separated (default: all)")
+	table := flag.Bool("table", false, "only rewrite the tables in the README and docs/bot-detection.md from the kept results")
 
 	flag.Parse()
+
+	if *table {
+		if err := writeTables(); err != nil {
+			log.Fatal(err)
+		}
+
+		return
+	}
 
 	dir, err := os.MkdirTemp("", "bf-detect-")
 	if err != nil {
@@ -166,7 +175,7 @@ func main() {
 		}
 	}
 
-	if err := writeTable(); err != nil {
+	if err := writeTables(); err != nil {
 		log.Fatal(err)
 	}
 
@@ -245,15 +254,35 @@ func save(result Result) {
 	}
 }
 
-// writeTable puts the latest result of every site into the README, between its detect markers.
-func writeTable() error {
-	const doc, start, end = "README.md", "<!-- detect:start -->", "<!-- detect:end -->"
+// writeTables puts the latest result of every site into the README and docs/bot-detection.md, between
+// their detect markers.
+func writeTables() error {
+	if err := writeTable("README.md", ""); err != nil {
+		return err
+	}
+
+	return writeTable("docs/bot-detection.md", "../")
+}
+
+// writeTable puts the latest result of every site into doc, whose links to the results start with up. The
+// README's table has a column for each run, the docs' table links each result to its file and says
+// when they ran under the table.
+func writeTable(doc, up string) error {
+	const start, end = "<!-- detect:start -->", "<!-- detect:end -->"
+
+	readme := up == ""
 
 	var builder strings.Builder
-	builder.WriteString(start + "\n| Site | Result | Details | Last run |\n|---|---|---|---|\n")
+	if readme {
+		builder.WriteString(start + "\n| Site | Result | Details | Last run |\n|---|---|---|---|\n")
+	} else {
+		builder.WriteString(start + "\n| Site | Result | Details |\n|---|---|---|\n")
+	}
 
 	files, _ := filepath.Glob(filepath.Join(results, "*.json"))
 	sort.Strings(files)
+
+	dates, chromes := []string{}, []string{}
 
 	for _, file := range files {
 		var result Result
@@ -267,24 +296,50 @@ func writeTable() error {
 		}
 
 		major, _, _ := strings.Cut(result.Browser, ".")
+		summary := strings.ReplaceAll(result.Summary, "|", "/")
+
 		// A no-break space keeps the mark and the verdict on one line.
-		fmt.Fprintf(&builder, "| [%s](%s) | %s\u00a0%s | %s | [%s](%s), Chrome %s |\n", result.Name, result.URL, mark, result.Verdict,
-			strings.ReplaceAll(result.Summary, "|", "/"), result.When[:10], file, major)
+		if readme {
+			fmt.Fprintf(&builder, "| [%s](%s) | %s\u00a0%s | %s | [%s](%s), Chrome %s |\n", result.Name, result.URL, mark, result.Verdict,
+				summary, result.When[:10], file, major)
+		} else {
+			fmt.Fprintf(&builder, "| [%s](%s) | [%s\u00a0%s](%s%s) | %s |\n", result.Name, result.URL, mark, result.Verdict, up, file, summary)
+		}
+
+		if !slices.Contains(dates, result.When[:10]) {
+			dates = append(dates, result.When[:10])
+		}
+
+		if !slices.Contains(chromes, major) {
+			chromes = append(chromes, major)
+		}
+	}
+
+	if !readme && len(dates) > 0 {
+		sort.Strings(dates)
+		sort.Strings(chromes)
+
+		when := "on " + dates[0]
+		if len(dates) > 1 {
+			when = "between " + dates[0] + " and " + dates[len(dates)-1]
+		}
+
+		fmt.Fprintf(&builder, "\nLast run %s with Chrome %s. Each result links to its file.\n", when, strings.Join(chromes, " and "))
 	}
 
 	builder.WriteString(end)
 
-	readme, err := os.ReadFile(doc)
+	text, err := os.ReadFile(doc)
 	if err != nil {
 		return err
 	}
 
-	startAt, endAt := strings.Index(string(readme), start), strings.Index(string(readme), end)
+	startAt, endAt := strings.Index(string(text), start), strings.Index(string(text), end)
 	if startAt < 0 || endAt < startAt {
 		return fmt.Errorf("%s has no %s ... %s", doc, start, end)
 	}
 
-	return os.WriteFile(doc, []byte(string(readme[:startAt])+builder.String()+string(readme[endAt+len(end):])), 0o644)
+	return os.WriteFile(doc, []byte(string(text[:startAt])+builder.String()+string(text[endAt+len(end):])), 0o644)
 }
 
 // The readers, one per site: each fills result's checks and flags from what the site showed.
