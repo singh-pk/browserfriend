@@ -70,8 +70,8 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
       const rect = element.getBoundingClientRect(), style = currentDocument.defaultView.getComputedStyle(element);
       x -= rect.left + element.clientLeft + parseFloat(style.paddingLeft); y -= rect.top + element.clientTop + parseFloat(style.paddingTop); currentDocument = frameDocument; element = this.deepest(currentDocument, x, y); }
     if (!element) return true;
-    if (element === target || target.contains(element)) return true;
-    if (element.contains(target)) { const outer = element.getBoundingClientRect(), inner = target.getBoundingClientRect(); return outer.width * outer.height <= Math.max(4 * inner.width * inner.height, 60000); }
+    if (this.holds(target, element)) return true;
+    if (this.holds(element, target)) { const outer = element.getBoundingClientRect(), inner = target.getBoundingClientRect(); return outer.width * outer.height <= Math.max(4 * inner.width * inner.height, 60000); }
     const label = element.closest('label'); return !!label && (label.control === target || label.contains(target)); },
   // scroller: what the wheel at (x, y) scrolls: the nearest box under it that scrolls down, else the page.
   scroller(x, y) { const page = document.scrollingElement || document.documentElement; for (let element = this.deepest(document, x, y); element && element !== document.body && element !== page; element = element.parentElement || element.getRootNode().host) {
@@ -80,6 +80,9 @@ const lib = `const pageTools = window.__bfPage || (window.__bfPage = {
   // Given (x, y) it finds the scroller; without, it measures the one found last.
   scrollState(x, y) { const page = document.scrollingElement || document.documentElement; if (x !== undefined || !window.__bfScroller?.isConnected) window.__bfScroller = this.scroller(x ?? innerWidth / 2, y ?? innerHeight / 2);
     const element = window.__bfScroller; return [element.scrollTop, element.scrollHeight, element.clientHeight, element === page ? 0 : page.scrollTop]; },
+  // holds: whether inner is outer or inside it, across shadow roots: a click on a component lands on
+  // what its shadow root draws, which contains() alone does not count as inside it.
+  holds(outer, inner) { for (let node = inner; node; node = node.parentNode || (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? node.host : null)) if (node === outer) return true; return false; },
   // deepest: the element at (x, y) in a document, followed into shadow roots, open or closed.
   deepest(root, x, y) { let element = root.elementFromPoint(x, y); for (let depth = 0, shadow = element && this.root(element); shadow && depth < 8; depth++, shadow = this.root(element)) { const inner = shadow.elementFromPoint(x, y); if (!inner || inner === element) break; element = inner; } return element; },
 });
