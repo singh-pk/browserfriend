@@ -1,6 +1,6 @@
 ---
-// The storyboard: six drawn steps of one job, from the ask to the answer. Its words are written here; the
-// drawings are src/art/story-1.svg to story-6.svg.
+// The storyboard: six drawn steps of one job, from the ask to the answer, each with a link to its doc on a
+// line of its own. Its words are written here; the drawings are src/art/story-1.svg to story-6.svg.
 //   saving  { times, server }: the biggest token saving, as the README states it
 import "../../styles/home/story.css";
 import Section from "./Section.astro";
@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     title: "Opens its own browser",
-    text: "A separate Chrome profile, apart from yours. Sign in once and it stays signed in, or it signs in for you without seeing the password.",
+    text: "A separate Chrome profile that stays signed in. Your agent never sees a password.",
     more: ["/docs/usage#signing-in", "Signing in"],
   },
   {
@@ -65,8 +65,8 @@ const STEPS = [
           <span class="step">{i + 1}</span>
           {title}
         </h3>
-        <p>
-          {text}{" "}
+        <p>{text}</p>
+        <p class="more-link">
           <a class="go" href={href}>
             {label}
           </a>

@@ -1,6 +1,15 @@
 /* The home page's storyboard: six drawn steps of one job, from ask to answer. */
+/* Through a subgrid, each step's drawing, title, text and link share rows with the steps beside it, so the
+   links line up across a row however long the text. */
 .story {
   row-gap: 40px;
+}
+.story li {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-content: start;
 }
 .scene {
   margin: 0;
@@ -51,6 +60,9 @@
   line-height: 1.55;
   color: var(--ink2);
 }
+.story .more-link {
+  margin-top: 6px;
+}
 @media (max-width: 32.5em) {
   .story h3 {
     font-size: 1rem;
@@ -74,5 +86,8 @@
   .story p {
     margin-top: 6px;
     padding-left: 30px;
+  }
+  .story .more-link {
+    margin-top: 4px;
   }
 }

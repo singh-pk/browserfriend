@@ -1,15 +1,14 @@
 ---
-// The install card: a tab for each AI app with its command, and the first thing to ask.
-//   requirements  the README's note above the commands
-//   clients       each app's { name, language, code }
-//   firstAsk      the first request to try, as HTML
-//   setupAll      the README's line on setting up every client at once, as Markdown
-//   keyNote       the README's note on clients that name the JSON's key differently, as Markdown
+// The install card, in three steps: install (a tab for each AI app, a dropdown on phones), restart the app, ask it something;
+// then a link to the rest of the install docs.
+//   needs     what it needs, as short pieces: the browsers, Node, the systems
+//   clients   each app's { name, language, code, lead, note, link }; the first sets up every app at once
+//   firstAsk  the first request to try, as typed
 import "../../styles/home/install.css";
 import { escapeHTML, inlineMarkdown } from "../../lib/markdown.mjs";
 import Section from "./Section.astro";
 
-const { requirements, clients, firstAsk, setupAll, keyNote } = Astro.props;
+const { needs, clients, firstAsk } = Astro.props;
 
 // A shell word's role, for its colour: the command, a flag, a value (a path or a name with @), or the rest.
 function wordRole(word, i) {
@@ -40,60 +39,126 @@ function paintJSON(code) {
   });
 }
 
-const tabs = clients.map((client) => ({
-  ...client,
-  label: client.language === "json" ? "Any MCP client" : client.name,
-  html: client.language === "json" ? paintJSON(client.code) : paintShell(client.code),
-}));
+// The last app is the README's list of every other client: its tab says so in two words, and the list
+// goes above its JSON.
+const tabs = clients.map((client, i) => {
+  const isOthers = i === clients.length - 1;
+
+  return {
+    ...client,
+    label: isOthers ? "Other apps" : client.name,
+    lead: isOthers ? `${client.name}.` : client.lead,
+    html: client.language === "json" ? paintJSON(client.code) : paintShell(client.code),
+    isSetup: i === 0,
+  };
+});
 ---
 
-<Section id="install" headingId="install-h">
+<Section id="install" headingId="install-h" class="install-band">
   <Fragment slot="title">
     Install in <span class="serif">one line.</span>
   </Fragment>
-  <p slot="intro">{requirements}</p>
-  <div class="install card" data-reveal>
-    <div class="bar">
-      <div class="seg" role="tablist" aria-label="Your AI app">
-        {tabs.map((tab, i) => (
-          <button
-            type="button"
-            role="tab"
-            id={`tab-${i}`}
-            aria-controls={`panel-${i}`}
-            aria-selected={i === 0 ? "true" : "false"}
-            tabindex={i === 0 ? 0 : -1}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-    </div>
-    {tabs.map((tab, i) => (
-      <div class="panel" role="tabpanel" id={`panel-${i}`} aria-labelledby={`tab-${i}`} hidden={i !== 0}>
-        {tab.language === "json" && (
-          <p class="for">
-            {tab.name.replace(/, or any MCP client$/, "")} or any other MCP client: add this to its MCP
-            settings.
-          </p>
-        )}
-        <pre><code set:html={tab.html} /></pre>
-        {tab.language === "json" && <p class="for" set:html={inlineMarkdown(keyNote)} />}
-      </div>
+  <ul slot="intro" class="needs" aria-label="What it needs">
+    {needs.map((need) => (
+      <li>{need}</li>
     ))}
-    <p class="all">
-      <Fragment set:html={`${inlineMarkdown(setupAll)}, then restart them.`} />{" "}
-      <a class="link" href="/docs/install#let-it-set-itself-up">
-        What it changes
-      </a>
-    </p>
-    <div class="ask">
-      <p>
-        Then ask your agent: <Fragment set:html={firstAsk} />
-      </p>
-      <a class="link" href="/docs/install">
-        Updating, installing with Go, and verifying the download
-      </a>
-    </div>
+  </ul>
+  <div class="install card" data-reveal>
+    <ol class="flow">
+      <li class="stage">
+        <span class="num" aria-hidden="true">
+          1
+        </span>
+        <div class="stage-body">
+          <h3>Install it</h3>
+          <label class="pick">
+            <span class="sr-only">Your AI app</span>
+            <select data-tabs="install-tabs">
+              {tabs.map((tab, i) => (
+                <option value={i}>{tab.label}</option>
+              ))}
+            </select>
+          </label>
+          <div class="tabs-row">
+            <div class="seg" role="tablist" id="install-tabs" aria-label="Your AI app">
+              {tabs.map((tab, i) => (
+                <button
+                  type="button"
+                  role="tab"
+                  id={`tab-${i}`}
+                  aria-controls={`panel-${i}`}
+                  aria-selected={i === 0 ? "true" : "false"}
+                  tabindex={i === 0 ? 0 : -1}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {tabs.map((tab, i) => (
+            <div
+              class="panel"
+              role="tabpanel"
+              id={`panel-${i}`}
+              aria-labelledby={`tab-${i}`}
+              hidden={i !== 0}
+            >
+              {tab.lead && <p class="hint" set:html={inlineMarkdown(tab.lead)} />}
+              {tab.link && (
+                <p class="one-click">
+                  <a class="btn sm" href={tab.link.href}>
+                    {tab.link.label}
+                    <span class="arr" aria-hidden="true">
+                      →
+                    </span>
+                  </a>
+                  <span>or by hand:</span>
+                </p>
+              )}
+              <pre><code set:html={tab.html} /></pre>
+              {tab.note && (
+                <p class="hint">
+                  <Fragment set:html={inlineMarkdown(tab.note)} />
+                  {tab.isSetup && (
+                    <>
+                      {" "}
+                      <a class="link" href="/docs/install#let-it-set-itself-up">
+                        What it changes
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </li>
+      <li class="stage">
+        <span class="num" aria-hidden="true">
+          2
+        </span>
+        <div class="stage-body">
+          <h3>Restart your app</h3>
+          <p class="hint">Quit and reopen it, so it starts browserfriend.</p>
+        </div>
+      </li>
+      <li class="stage">
+        <span class="num" aria-hidden="true">
+          3
+        </span>
+        <div class="stage-body">
+          <h3>Ask it something</h3>
+          <div class="prompt">
+            <p>{firstAsk}</p>
+            <button type="button" class="copy" data-copy={firstAsk} aria-label="Copy the request">
+              Copy
+            </button>
+          </div>
+        </div>
+      </li>
+    </ol>
   </div>
+  <p class="more">
+    <a href="/docs/install">Updating, installing with Go, and fixing problems</a>
+  </p>
 </Section>

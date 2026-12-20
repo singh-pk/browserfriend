@@ -1,12 +1,13 @@
 /* Why: tiles with a small drawing. The drawing and title share a line, and through a subgrid every tile in a row
-   starts its text on the same line, even when a title wraps. Hover only darkens the outline, so nothing shifts. */
+   starts its text on the same line, even when a title wraps, and ends with its links on the same line too,
+   however long its text. Hover only darkens the outline, so nothing shifts. */
 .tiles {
   row-gap: 18px;
 }
 .tile {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
-  grid-row: span 2;
+  grid-row: span 3;
   grid-template-rows: subgrid;
   gap: 16px 14px;
   padding: 26px;
@@ -45,18 +46,40 @@
   font-weight: 600;
   color: var(--ink);
 }
+/* The point's links, at the foot of the tile: "How →", each on the same line across a row. */
+.tile .go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  align-self: end;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.tile .go a {
+  display: inline-block;
+  white-space: nowrap;
+}
+.tile .go a::first-letter {
+  text-transform: uppercase;
+}
+.tile .go a::after {
+  content: " →";
+}
 /* A last point alone on its row spans it, laid out in one line: icon, title, then the text. */
 @media (min-width: 70.0625em) {
   .tiles > .tile:last-child:nth-child(3n + 1) {
     grid-column: 1 / -1;
     grid-row: auto;
     grid-template-rows: none;
-    grid-template-columns: 44px auto minmax(0, 1fr);
+    grid-template-columns: 44px auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 14px 28px;
   }
   .tiles > .tile:last-child:nth-child(3n + 1) p {
     grid-column: auto;
+  }
+  .tiles > .tile:last-child:nth-child(3n + 1) .go {
+    align-self: center;
   }
 }
 @media (min-width: 40.0625em) and (max-width: 70em) {
@@ -64,12 +87,15 @@
     grid-column: 1 / -1;
     grid-row: auto;
     grid-template-rows: none;
-    grid-template-columns: 44px auto minmax(0, 1fr);
+    grid-template-columns: 44px auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 14px 28px;
   }
   .tiles > .tile:last-child:nth-child(2n + 1) p {
     grid-column: auto;
+  }
+  .tiles > .tile:last-child:nth-child(2n + 1) .go {
+    align-self: center;
   }
 }
 @media (max-width: 40em) {
@@ -99,5 +125,8 @@
   .tile p {
     font-size: 0.875rem;
     line-height: 1.5;
+  }
+  .tile .go {
+    font-size: 0.8125rem;
   }
 }

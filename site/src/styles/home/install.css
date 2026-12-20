@@ -1,50 +1,127 @@
-/* The home page's install card: a tab for each AI app, its command, and the first thing to ask. */
+/* The home page's install section: what it needs under the title, then a card of three numbered steps:
+   install (a tab for each AI app), restart, and the first thing to ask. */
+/* The chips weigh less than another section's line of words, so the card comes up closer to them. */
+.install-band .head {
+  margin-bottom: clamp(28px, 3vw, 36px);
+}
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needs li {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  font-size: 0.875rem;
+  color: var(--ink2);
+}
 .install {
   max-width: 760px;
   margin: 0 auto;
   overflow: hidden;
   text-align: left;
 }
-.install .bar {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--well);
+.install .flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.install .stage {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 16px;
+  padding: 22px 24px;
+}
+.install .stage + .stage {
+  border-top: 1px solid var(--line);
+}
+.install .num {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.install .stage-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.install h3 {
+  min-height: 28px;
+  font-size: 1.0625rem;
+  line-height: 28px;
+}
+
+/* Step 1: the tabs, then the chosen app's command. */
+.install .pick {
+  display: none;
+}
+.install .tabs-row {
+  margin: 0 -24px 0 0;
+  padding-right: 24px;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.install .bar::-webkit-scrollbar {
+.install .tabs-row::-webkit-scrollbar {
   display: none;
 }
 .install .seg {
   font-size: 0.875rem;
 }
-@media (max-width: 24em) {
-  .install .bar {
-    padding: 8px;
-  }
-  .install .seg {
-    gap: 0;
-    font-size: 0.8125rem;
-  }
-  .install .seg > * {
-    padding: 5px 8px;
-  }
-}
-.install .panel {
-  padding: 8px 8px 0;
-}
 .install .panel:not([hidden]) {
+  display: grid;
+  gap: 12px;
   animation: fade var(--t2) ease-out;
 }
-.install pre {
-  padding: 18px 84px 18px 16px;
+.install .hint {
   font-size: 0.9062rem;
-  box-shadow: none;
+  color: var(--ink2);
+}
+.install .hint code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 0.8438rem;
+  color: var(--ink);
+  box-decoration-break: clone;
+}
+.install .hint strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.install .one-click {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 0.9062rem;
+  color: var(--ink2);
+}
+/* The card's link colour would turn the button's words blue on blue. */
+.install .one-click .btn {
+  color: var(--white);
+}
+.install pre {
+  padding: 16px 84px 16px 16px;
+  font-size: 0.9062rem;
+  box-shadow: inset 0 0 0 1px var(--line2);
   white-space: pre-wrap;
 }
-.install pre .w {
+.install pre .w,
+.install pre .key,
+.install pre .str {
   white-space: nowrap;
 }
 .install pre .cmd {
@@ -70,46 +147,114 @@
 .install pre .p {
   color: var(--ink3);
 }
-.install .for {
-  padding: 12px 16px 0;
-  font-size: 0.875rem;
-  color: var(--ink2);
-}
-.install .all {
-  padding: 4px 24px 14px;
-  font-size: 0.875rem;
-  color: var(--ink2);
-}
-.install .ask {
+
+/* Step 3: the request in a box like the commands above it, as typed into the agent, with its own copy
+   button. */
+.install .prompt {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 20px;
-  padding: 14px 24px 16px;
-  border-top: 1px solid var(--line);
-  font-size: 0.9375rem;
-  color: var(--ink2);
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--r-box);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
 }
-.install .ask em {
+.install .prompt p {
+  flex: 1;
+  padding: 6px 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   color: var(--ink);
 }
-.install .ask .link {
-  font-size: 0.875rem;
-  white-space: nowrap;
+.install .prompt .copy {
+  position: static;
+  flex: none;
 }
-@media (max-width: 40em) {
-  .install .ask {
-    padding: 14px 18px;
-  }
-}
+
+/* Phones: each number sits beside its step's title and the step's content takes the card's full width;
+   the tabs wrap into a grid, so every app shows without scrolling. */
 @media (max-width: 32.5em) {
+  /* The chips would stack one to a row: they become a line of words with dots between them. */
+  .needs {
+    display: block;
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+  .needs li {
+    display: inline-block;
+    margin-right: 0.3em;
+    padding: 0;
+    white-space: nowrap;
+    background: none;
+    box-shadow: none;
+  }
+  /* Each piece stays whole, and its dot holds on to it, so a line never starts with one. */
+  .needs li:not(:last-child)::after {
+    content: "\00a0·";
+    color: var(--ink3);
+  }
+  /* A phone has no Cursor or VS Code to open, so only the JSON shows. */
+  .install .one-click {
+    display: none;
+  }
+  .install .stage {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 12px 10px;
+    padding: 18px;
+  }
+  .install .stage-body {
+    display: contents;
+  }
+  .install .stage-body > :not(h3) {
+    grid-column: 1 / -1;
+  }
+  .install .num {
+    width: 24px;
+    height: 24px;
+    font-size: 0.75rem;
+  }
+  .install h3 {
+    min-height: 24px;
+    line-height: 24px;
+  }
+  /* The tabs become a dropdown: six apps fit in it without wrapping or scrolling. */
+  .install .tabs-row {
+    display: none;
+  }
+  .install .pick {
+    position: relative;
+    display: block;
+  }
+  .install .pick select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 40px 0 14px;
+    border: 0;
+    border-radius: var(--r-box);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line2);
+    font: 500 0.9375rem var(--text);
+    color: var(--ink);
+    appearance: none;
+  }
+  /* The chevron, drawn with two borders so it takes the text's colour. */
+  .install .pick::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--ink2);
+    border-bottom: 1.5px solid var(--ink2);
+    transform: translateY(-70%) rotate(45deg);
+    pointer-events: none;
+  }
   .install pre {
     padding: 14px 76px 14px 14px;
     font-size: 0.8438rem;
   }
-  .install .ask {
-    padding: 12px 18px 14px;
-    font-size: 0.875rem;
+  .install .prompt {
+    padding-left: 14px;
   }
 }

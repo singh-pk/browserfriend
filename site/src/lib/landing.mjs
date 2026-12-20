@@ -35,9 +35,20 @@ const [, sentence, worksWith] =
 
 export const tagline = { sentence, worksWith };
 
-// "Why browserfriend": a title and text for each point.
+// "Why browserfriend": a title, text and links for each point. Each point ends with its links in brackets,
+// as in "… rhythm ([how](docs/how-it-works.md#human-input))."; the tile shows them on a line of their own.
 export const reasons = [...section("Why browserfriend").matchAll(/^- (.+?)\*\*(.+?)\*\* (.+)$/gm)].map(
-  ([, , title, text]) => ({ title: title.replace(/\.$/, ""), html: inlineMarkdown(text) }),
+  ([, , title, text]) => {
+    const [, body, links] =
+      text.match(/^(.+) \(((?:\[[^\]]+\]\([^)]+\)(?:, )?)+)\)\.$/) ??
+      fail(`Why browserfriend: "${title}" does not end with its links in brackets`);
+
+    return {
+      title: title.replace(/\.$/, ""),
+      html: inlineMarkdown(`${body}.`),
+      links: [...links.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(([link]) => inlineMarkdown(link)),
+    };
+  },
 );
 
 if (reasons.length < 4) fail("Why browserfriend lists fewer than 4 points");
@@ -47,28 +58,72 @@ export const useCases = tableRows(section("Use cases"))
   .slice(1)
   .map(([title, text]) => ({ title: withoutEmoji(title).replaceAll("**", ""), html: inlineMarkdown(text) }));
 
-// "Install": what it needs, each app's commands, and the first thing to ask.
+// "Install": what it needs, each app's way in, and the first thing to ask.
 const install = section("Install");
 
 export const requirements = install.trim().split("\n")[0];
 
-export const clients = [...install.matchAll(/^\*\*(.+?)\*\*\n\n```(\w+)\n([\s\S]*?)```/gm)].map(
-  ([, name, language, code]) => ({ name, language, code: code.trimEnd() }),
-);
+// What it needs, as short pieces: the browsers, Node, the systems.
+const [, browsers, runtime, systems] =
+  requirements.match(/^Needs (.+), and (.+)\. Runs on (.+)\.$/) ??
+  fail('Install\'s first line is not "Needs <browsers>, and <runtime>. Runs on <systems>."');
 
-if (clients.length < 3) fail("Install has fewer than 3 apps");
+export const needs = [browsers, runtime, systems];
 
-// The one-line way to set up every client at once, from the paragraph under the commands.
-export const setupAll =
-  install.match(/(Or let it set itself up in [^:]+: `[^`]+`)\./)?.[1] ??
-  fail("Install does not show the command that sets up every client");
+// The commands end where the first request to try begins.
+const apps = install.split(/^Then ask your agent: /m)[0];
 
-// The note under the JSON that some clients name its key differently.
-export const keyNote =
-  install.match(/^(Some clients name the key differently[^.]*\.)/m)?.[1] ??
-  fail("Install does not say which clients name the key differently");
+// Each app: its bold name, its code block, and the Markdown around it (a line before, notes after).
+export const clients = apps
+  .split(/^\*\*(.+)\*\*$/m)
+  .slice(1)
+  .reduce((pairs, part, i, parts) => (i % 2 ? pairs : [...pairs, [part, parts[i + 1]]]), [])
+  .map(([name, body]) => {
+    const [, lead, language, code, note] =
+      body.match(/^([\s\S]*?)```(\w+)\n([\s\S]*?)```([\s\S]*)$/) ??
+      fail(`Install: "${name}" has no code block`);
 
-export const firstAsk = inlineMarkdown(install.match(/^Then ask your agent: (.+)$/m)?.[1] ?? "");
+    return {
+      name,
+      language,
+      code: code.trimEnd(),
+      lead: lead.trim(),
+      note: note.trim(),
+      link: installLink(name, language, code),
+    };
+  });
+
+if (clients.length < 5) fail("Install has fewer than 5 apps");
+
+if (!/^npx browserfriend setup$/m.test(clients[0].code))
+  fail("Install's first app is not npx browserfriend setup");
+
+// Cursor and VS Code open an install link with the server filled in. GitHub drops links in those apps'
+// own schemes, so the README can't hold them: each is made here from the README's JSON, so it can't drift.
+function installLink(name, language, code) {
+  if (language !== "json" || !["Cursor", "VS Code"].includes(name)) return undefined;
+
+  const servers = Object.values(JSON.parse(code))[0];
+  const server = servers.browserfriend ?? fail(`Install: ${name}'s JSON has no browserfriend entry`);
+
+  if (name === "Cursor") {
+    const config = encodeURIComponent(Buffer.from(JSON.stringify(server)).toString("base64"));
+
+    return {
+      label: "Add to Cursor",
+      href: `cursor://anysphere.cursor-deeplink/mcp/install?name=browserfriend&config=${config}`,
+    };
+  }
+
+  const config = encodeURIComponent(JSON.stringify({ name: "browserfriend", type: "stdio", ...server }));
+
+  return { label: "Install in VS Code", href: `vscode:mcp/install?${config}` };
+}
+
+// The first request to try, without the README's italics and quotes, as it would be typed.
+export const firstAsk =
+  install.match(/^Then ask your agent: \*"(.+)"\*$/m)?.[1] ??
+  fail('Install has no "Then ask your agent: *"…"*"');
 
 // "How it compares": its first line, and the table as rows of cells (the first row names the servers).
 const compareSection = section("How it compares");

@@ -41,7 +41,7 @@ const labelHTML = (cell) =>
       <figcaption id="bars-cap">Input tokens per task, {tools.length} tools</figcaption>
       <div class="meters">
         {tools.map((tool, i) => (
-          <div class:list={["bar", { us: i === 0, saving: tool.name === saving.server }]}>
+          <div class:list={["bar", { us: i === 0 }]}>
             <span class="name">{tool.name}</span>
             <span class="val">
               {i > 0 && <span class="x">{tool.timesMore}× more</span>}

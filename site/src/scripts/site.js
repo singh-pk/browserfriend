@@ -177,25 +177,33 @@ function setUpCodeCopyButtons() {
       textContent: "Copy",
     });
 
-    button.addEventListener("click", async () => {
-      const code = pre.querySelector("code")?.innerText ?? pre.innerText;
-
-      await navigator.clipboard.writeText(code);
-
-      button.textContent = "Copied";
-      button.classList.add("done");
-
-      setTimeout(() => {
-        button.textContent = "Copy";
-        button.classList.remove("done");
-      }, 1600);
-    });
+    copyOnClick(button, () => pre.querySelector("code")?.innerText ?? pre.innerText);
 
     // In the docs the button sits in the code block's bar, so it never covers a long line.
     const codeBar = pre.parentElement.querySelector(":scope > .code-bar");
 
     (codeBar ?? pre).append(button);
   }
+
+  // A button that copies words given in its data-copy, such as the first request to try on the home page.
+  for (const button of document.querySelectorAll("button[data-copy]")) {
+    copyOnClick(button, () => button.dataset.copy);
+  }
+}
+
+// The button copies text(), then says "Copied" for a moment.
+function copyOnClick(button, text) {
+  button.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(text());
+
+    button.textContent = "Copied";
+    button.classList.add("done");
+
+    setTimeout(() => {
+      button.textContent = "Copy";
+      button.classList.remove("done");
+    }, 1600);
+  });
 }
 
 // A table wider than its column scrolls, so it can take keyboard focus to be scrolled. Each one is a
@@ -253,9 +261,13 @@ function setUpCopyPageButtons() {
 }
 
 // Tabs: [role=tablist] buttons with aria-controls; arrow keys move between them.
+// A select with data-tabs="<the tablist's id>" picks the same tabs.
 function setUpTabs() {
   for (const list of document.querySelectorAll("[role=tablist]")) {
     const tabs = [...list.querySelectorAll("[role=tab]")];
+
+    // On phones a dropdown stands in for the tabs; each follows the other.
+    const dropdown = list.id && document.querySelector(`select[data-tabs="${list.id}"]`);
 
     const selectTab = (selectedTab) => {
       for (const tab of tabs) {
@@ -265,7 +277,11 @@ function setUpTabs() {
         tab.tabIndex = isSelected ? 0 : -1;
         document.getElementById(tab.getAttribute("aria-controls")).hidden = !isSelected;
       }
+
+      if (dropdown) dropdown.value = tabs.indexOf(selectedTab);
     };
+
+    dropdown?.addEventListener("change", () => selectTab(tabs[dropdown.value]));
 
     for (const tab of tabs) {
       tab.addEventListener("click", () => selectTab(tab));
@@ -353,7 +369,10 @@ function setUpSearch() {
     input.select();
 
     try {
-      pagefind ??= await import(/* @vite-ignore */ "/pagefind/pagefind.js");
+      // A variable, not a literal: the dev server would try to resolve the file, which only a build makes.
+      const indexURL = "/pagefind/pagefind.js";
+
+      pagefind ??= await import(/* @vite-ignore */ indexURL);
     } catch {
       resultList.innerHTML =
         '<li class="empty">Search works on the built site (bun run build, then bun run preview).</li>';
