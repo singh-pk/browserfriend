@@ -28,8 +28,8 @@ type Report struct {
 	Sanitized string // the text to hand the model instead of the original
 }
 
-// removed replaces a sentence cut out of the sanitized text.
-const removed = "[removed: possible prompt injection]"
+// Removed replaces a sentence cut out of the sanitized text.
+const Removed = "[removed: possible prompt injection]"
 
 // maxFindings caps the findings one report carries.
 const maxFindings = 12
@@ -38,25 +38,25 @@ const maxFindings = 12
 func Scan(text string) Report {
 	var report Report
 
-	visible, hidden := stripInvisible(text)
+	visible, hidden := StripInvisible(text)
 	for _, check := range []struct {
-		found bool
+		count int
 		rule  string
 	}{
-		{hidden.zeroWidth, "invisible_chars"},
-		{hidden.bidi, "bidi_override"},
-		{hidden.tags, "unicode_tags"},
+		{hidden.ZeroWidth, "invisible_chars"},
+		{hidden.Bidi, "bidi_override"},
+		{hidden.Tags, "unicode_tags"},
 	} {
-		if check.found {
+		if check.count > 0 {
 			report.add(Finding{Rule: check.rule, Severity: warn})
 		}
 	}
 
 	cut := report.match(visible)
 	// Tag characters can spell an invisible message: check it too (it is already out of visible).
-	report.match(hidden.tagText)
+	report.match(hidden.TagText)
 
-	report.Sanitized = removeSpans(visible, cut)
+	report.Sanitized = RemoveSpans(visible, cut, Removed)
 
 	return report
 }
@@ -64,17 +64,17 @@ func Scan(text string) Report {
 // match adds the findings of the rules in text and returns the spans of text to cut. The rules read
 // text with lookalike letters folded; spans map back to text.
 func (rep *Report) match(text string) [][2]int {
-	foldedText := fold(text)
-	if foldedText.disguised {
+	foldedText := Fold(text)
+	if len(foldedText.Disguised) > 0 {
 		rep.add(Finding{Rule: "lookalike_letters", Severity: warn})
 	}
 
 	var cut [][2]int
 
 	for _, rule := range rules {
-		for _, foldedSpan := range rule.find(foldedText.text) {
-			span := foldedText.back(foldedSpan)
-			sentence := sentenceAround(text, span[0], span[1])
+		for _, foldedSpan := range rule.find(foldedText.Text) {
+			span := foldedText.Back(foldedSpan)
+			sentence := SentenceAround(text, span[0], span[1])
 			rep.add(Finding{Rule: rule.id, Severity: rule.severity, Snippet: strings.TrimSpace(text[sentence[0]:sentence[1]])})
 
 			if rule.severity == block {
@@ -93,8 +93,8 @@ func (rep *Report) add(finding Finding) {
 	}
 }
 
-// sentenceAround widens [start, end) to the sentence or line holding it (at most 300 bytes each way).
-func sentenceAround(text string, start, end int) [2]int {
+// SentenceAround widens [start, end) to the sentence or line holding it (at most 300 bytes each way).
+func SentenceAround(text string, start, end int) [2]int {
 	low := start
 	for low > 0 && start-low < 300 {
 		character := text[low-1]
@@ -129,8 +129,8 @@ func sentenceAround(text string, start, end int) [2]int {
 	return [2]int{low, high}
 }
 
-// removeSpans cuts the spans out of text, each run of overlapping spans replaced by the removed marker.
-func removeSpans(text string, spans [][2]int) string {
+// RemoveSpans cuts the spans out of text, each run of overlapping spans replaced by marker once.
+func RemoveSpans(text string, spans [][2]int, marker string) string {
 	if len(spans) == 0 {
 		return text
 	}
@@ -152,7 +152,7 @@ func removeSpans(text string, spans [][2]int) string {
 			builder.WriteString(" ")
 		}
 
-		builder.WriteString(removed)
+		builder.WriteString(marker)
 
 		last = span[1]
 	}
