@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/singh-pk/browserfriend/browser"
 )
 
 // open takes only http(s) addresses, adding https:// when there is no scheme; it refuses others before
@@ -157,4 +159,76 @@ func TestChangingPageInChrome(t *testing.T) {
 	if took := time.Since(began); took > 15*time.Second {
 		t.Errorf("open and click took %s", took)
 	}
+}
+
+// A browser the session started closes once no page is open in it and no call has come for
+// unusedGrace; the next call starts it again. One with a tab handed to the person stays.
+func TestUnusedBrowserInChrome(t *testing.T) {
+	t.Parallel()
+
+	later := func(by time.Duration) time.Time { return time.Now().Add(by) }
+
+	t.Run("no page left", func(t *testing.T) {
+		t.Parallel()
+
+		session, site := start(t)
+		session.function("open", map[string]any{"url": site}, false)
+		session.function("close", map[string]any{"tab": "t1"}, false)
+
+		session.server.closeUnused(t.Context(), time.Now())
+
+		if browser.WebSocketURL(session.server.browserConfig()) == "" {
+			t.Fatal("the browser closed before unusedGrace passed")
+		}
+
+		session.server.closeUnused(t.Context(), later(unusedGrace+time.Second))
+
+		if browser.WebSocketURL(session.server.browserConfig()) != "" {
+			t.Fatal("the browser with no page open is still running")
+		}
+
+		has(t, "again", session.function("open", map[string]any{"url": site + "/next"}, false), `"tab":"t2"`)
+	})
+
+	t.Run("handed to the person", func(t *testing.T) {
+		t.Parallel()
+
+		session, site := start(t)
+		session.function("open", map[string]any{"url": site}, false)
+
+		if err := session.server.Release("t1"); err != nil {
+			t.Fatal(err)
+		}
+
+		session.server.closeUnused(t.Context(), later(unusedGrace+time.Second))
+
+		if browser.WebSocketURL(session.server.browserConfig()) == "" {
+			t.Error("the browser ended with a tab open for the person")
+		}
+	})
+
+	// A browser left by a process that ended without closing it is closed by the next session on the
+	// home, once it has found it unused at every look for unusedGrace.
+	t.Run("left by an ended process", func(t *testing.T) {
+		t.Parallel()
+
+		session, site := start(t)
+		session.function("open", map[string]any{"url": site}, false)
+		session.function("close", map[string]any{"tab": "t1"}, false)
+
+		next := newServer(t, session.server.options.Home)
+		t.Cleanup(next.Close)
+
+		next.closeUnused(t.Context(), later(unusedGrace+time.Second))
+
+		if browser.WebSocketURL(next.browserConfig()) == "" {
+			t.Fatal("closed at the first look")
+		}
+
+		next.closeUnused(t.Context(), later(2*unusedGrace+time.Second))
+
+		if browser.WebSocketURL(next.browserConfig()) != "" {
+			t.Error("the browser left running is still open")
+		}
+	})
 }

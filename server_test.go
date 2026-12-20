@@ -358,3 +358,52 @@ func TestFunctionsForAProjectsOwnTool(t *testing.T) {
 		t.Errorf("bad arguments: %v", err)
 	}
 }
+
+// A call that comes while closeUnused closes the browser waits for the close, then starts it again.
+func TestCallDuringUnusedCloseInChrome(t *testing.T) {
+	t.Parallel()
+
+	session, site := start(t)
+	session.function("open", map[string]any{"url": site}, false)
+	session.function("close", map[string]any{"tab": "t1"}, false)
+
+	server := session.server
+	closing := make(chan struct{})
+
+	server.mutex.Lock()
+	server.closing = closing
+	server.mutex.Unlock()
+
+	connected := make(chan error, 1)
+
+	go func() {
+		_, err := server.browser(t.Context())
+		connected <- err
+	}()
+
+	select {
+	case err := <-connected:
+		t.Fatalf("the call went on while the browser was closing: %v", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+
+	config := server.browserConfig()
+	if err := browser.Close(config); err != nil {
+		t.Fatal(err)
+	}
+
+	server.mutex.Lock()
+	server.closing = nil
+	server.mutex.Unlock()
+	close(closing)
+
+	if err := <-connected; err != nil {
+		t.Fatal(err)
+	}
+
+	if browser.WebSocketURL(config) == "" {
+		t.Fatal("the call did not start the browser again")
+	}
+
+	has(t, "after", session.function("open", map[string]any{"url": site + "/next"}, false), `"tab":"t2"`)
+}

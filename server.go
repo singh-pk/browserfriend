@@ -91,6 +91,9 @@ type Session struct {
 		pid        int
 	}
 	stopIdle     context.CancelFunc   // ends closeIdleTabs
+	lastUse      time.Time            // when a call last reached for the browser (connect)
+	closing      chan struct{}        // while closeUnused closes the browser: closed when it is done
+	leftUnused   time.Time            // when closeUnused first found a browser it has no connection to unused (its loop only)
 	currentTab   string               // the tab used when a call names none
 	sites        *siteLoads           // page loads per site, paced with every session on the home
 	notes        []any                // notes for the next result
@@ -112,7 +115,7 @@ func New(options Options) (*Session, error) {
 	ctx, stop := context.WithCancel(context.Background())
 	session := &Session{
 		options: options, registry: &cdp.Tabs{Rewrite: options.Rewrite}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
-		used: map[string]time.Time{}, stopIdle: stop, sites: newSiteLoads(options.Home), siteAnswers: map[string]string{},
+		used: map[string]time.Time{}, stopIdle: stop, lastUse: time.Now(), sites: newSiteLoads(options.Home), siteAnswers: map[string]string{},
 	}
 
 	go session.closeIdleTabs(ctx)
@@ -334,6 +337,19 @@ func (s *Session) browser(ctx context.Context) (*cdp.Browser, error) {
 
 // connect is browser, starting the browser when launch is true and none runs; otherwise that is an error.
 func (s *Session) connect(ctx context.Context, launch bool) (*cdp.Browser, error) {
+	s.mutex.Lock()
+	s.lastUse = time.Now()
+	closing := s.closing
+	s.mutex.Unlock()
+
+	if closing != nil { // the browser is being closed as unused: this call starts the next one
+		select {
+		case <-closing:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+
 	s.mutex.Lock()
 	connection := s.connection
 	s.mutex.Unlock()

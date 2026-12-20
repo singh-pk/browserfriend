@@ -817,10 +817,16 @@ func (s *Session) ownTabs(connection *cdp.Browser) ([]string, int) {
 	return own, len(own)
 }
 
-// idleCheck is how often closeIdleTabs looks for tabs unused for tabs.idle_minutes.
-const idleCheck = 30 * time.Second
+// idleCheck is how often closeIdleTabs looks for tabs unused for tabs.idle_minutes, and for a browser
+// with no page open.
+const idleCheck = 10 * time.Second
 
-// closeIdleTabs closes the session's own tabs once unused for tabs.idle_minutes, until ctx ends.
+// unusedGrace is how long the browser keeps running with no page open and no call: a program that
+// closes its last tab and opens another a moment later finds it still running.
+const unusedGrace = 30 * time.Second
+
+// closeIdleTabs closes the session's own tabs once unused for tabs.idle_minutes, and the browser once it
+// has no page open (closeUnused), until ctx ends.
 func (s *Session) closeIdleTabs(ctx context.Context) {
 	ticker := time.NewTicker(idleCheck)
 	defer ticker.Stop()
@@ -831,7 +837,79 @@ func (s *Session) closeIdleTabs(ctx context.Context) {
 			return
 		case now := <-ticker.C:
 			s.closeIdle(ctx, now)
+			s.closeUnused(ctx, now)
 		}
+	}
+}
+
+// closeUnused closes the browser when no call has reached for it in unusedGrace before now and no page
+// is open in it: only one browserfriend started, not one the person opened (see browser.CloseIfUnused).
+// macOS keeps an app running with no window left, where the person cannot see it to quit it. With no
+// connection of its own, the session looks at the browser on its port too: one left by a browserfriend
+// process that was ended before it could close it, closed once found unused at every look for
+// unusedGrace. A call that comes while the browser closes waits for it, then starts it again.
+func (s *Session) closeUnused(ctx context.Context, now time.Time) {
+	s.mutex.Lock()
+	connection, last := s.connection, s.lastUse
+
+	if now.Sub(last) < unusedGrace || s.closing != nil {
+		s.mutex.Unlock()
+		return
+	}
+
+	closing := make(chan struct{})
+	s.closing = closing
+	s.mutex.Unlock()
+
+	defer func() {
+		s.mutex.Lock()
+		s.closing = nil
+		s.mutex.Unlock()
+
+		close(closing)
+	}()
+
+	config := s.browserConfig()
+
+	if connection != nil && !connection.Closed() {
+		if _, own := s.ownTabs(connection); own > 0 {
+			return // closeIdle closes them after tabs.idle_minutes, then this the browser
+		}
+
+		if closed, _ := browser.CloseIfUnused(ctx, config, connection); closed {
+			connection.Close()
+		}
+
+		return
+	}
+
+	// Another session on the home may be using this browser between two tabs: it is closed only when
+	// found unused at every look for unusedGrace.
+	webSocket, err := browser.Owned(config)
+	if err != nil {
+		s.leftUnused = time.Time{}
+		return // none running, or not one browserfriend started
+	}
+
+	left, err := cdp.Connect(ctx, webSocket, &cdp.Tabs{})
+	if err != nil {
+		return
+	}
+	defer left.Close()
+
+	if ok, _ := browser.Unused(ctx, config, left); !ok {
+		s.leftUnused = time.Time{}
+		return
+	}
+
+	if s.leftUnused.IsZero() {
+		s.leftUnused = now
+	}
+
+	if now.Sub(s.leftUnused) >= unusedGrace {
+		s.leftUnused = time.Time{}
+
+		browser.CloseIfUnused(ctx, config, left)
 	}
 }
 
