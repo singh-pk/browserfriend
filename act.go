@@ -393,10 +393,8 @@ func (s *Session) savedText(ctx context.Context, tab *cdp.Tab, ref, which string
 	return signIn.Password, nil
 }
 
-// selectOption is the select function (select is a Go keyword). It focuses the dropdown without a
-// click (a click opens the list on some systems and not others, and an Enter on a closed list submits
-// its form), then types the shortest start of the option's text no other option shares: the dropdown
-// picks it as it is typed.
+// selectOption is the select function (select is a Go keyword): page.Select, with the options of a
+// dropdown that has none the text names screened before they are shown.
 func (s *Session) selectOption(ctx context.Context, arguments args) (any, error) {
 	tab, id, err := s.tab(ctx, arguments.Tab)
 	if err != nil {
@@ -407,49 +405,11 @@ func (s *Session) selectOption(ctx context.Context, arguments args) (any, error)
 
 	before, seen := s.openPages(ctx), s.pageLines(ctx, tab)
 
-	var pick struct {
-		Type, Text string
-		Options    []string
-	}
+	if _, err := page.Select(ctx, tab, arguments.Ref, arguments.Option); err != nil {
+		if none, ok := errors.AsType[*page.NoOptionError](err); ok {
+			return nil, s.noOption(id, none.Option, none.Options)
+		}
 
-	target, ref, err := page.Resolve(ctx, tab, arguments.Ref)
-	if err != nil {
-		return nil, err
-	}
-
-	raw, err := page.Query(ctx, target, `const element = el(`+cdp.QuoteJS(ref)+`); if (!element || element.tagName !== 'SELECT') return null;
-const options = [...element.options].map(o => o.text.trim()), want = `+cdp.QuoteJS(strings.ToLower(arguments.Option))+`;
-let i = options.findIndex(o => o.toLowerCase() === want); if (i < 0) i = options.findIndex(o => o.toLowerCase().startsWith(want));
-if (i < 0) return {options};
-const lowered = options.map(o => o.toLowerCase()); let length = 1;
-while (length < lowered[i].length && lowered.some((o, j) => j !== i && o.startsWith(lowered[i].slice(0, length)))) length++;
-element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
-	if err == nil && string(raw) == "null" {
-		err = errors.New(arguments.Ref + " is not a dropdown on the page now: take a new snapshot (for a custom dropdown, click it, then click the option)")
-	}
-
-	if err == nil {
-		err = json.Unmarshal(raw, &pick)
-	}
-
-	if err == nil && pick.Text == "" {
-		err = s.noOption(id, arguments.Option, pick.Options)
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	if err := tab.Type(ctx, pick.Type); err != nil {
-		return nil, err
-	}
-
-	got, err := page.Query(ctx, target, `return el(`+cdp.QuoteJS(ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
-	if err == nil && string(got) != strconv.Quote(pick.Text) {
-		err = fmt.Errorf("typing %q did not pick %q (the dropdown shows %s)", pick.Type, pick.Text, got)
-	}
-
-	if err != nil {
 		return nil, err
 	}
 

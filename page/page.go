@@ -111,10 +111,11 @@ func js(call string, args ...any) string {
 	return "(() => { " + lib + "return pageTools." + call + "(" + strings.Join(encoded, ", ") + "); })()"
 }
 
-// Tab is what the clicks need from a browser tab. *cdp.Tab is the real one; tests use a fake.
+// Tab is what the clicks and Select need from a browser tab. *cdp.Tab is the real one; tests use a fake.
 type Tab interface {
 	Eval(ctx context.Context, expr string, out any) error
 	Click(ctx context.Context, x, y float64) error
+	Type(ctx context.Context, text string) error
 	MoveTo(ctx context.Context, x, y float64) error
 	Drag(ctx context.Context, fromX, fromY, toX, toY float64) error
 	Wheel(ctx context.Context, dy float64) error
