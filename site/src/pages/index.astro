@@ -22,14 +22,13 @@ import {
   detectIntro,
   detectResults,
   firstAsk,
-  keyNote,
   humanVerdicts,
   lastRun,
+  needs,
   realSites,
   reasons,
   release,
   requirements,
-  setupAll,
   tagline,
   tokens,
   useCases,
@@ -54,13 +53,7 @@ const run = {
 <Base path="/" items={[browserfriend]} serif>
   <main id="main" tabindex="-1">
     <Hero release={release} saving={biggestSaving} worksWith={tagline.worksWith} run={run} />
-    <Install
-      requirements={requirements}
-      clients={clients}
-      firstAsk={firstAsk}
-      setupAll={setupAll}
-      keyNote={keyNote}
-    />
+    <Install needs={needs} clients={clients} firstAsk={firstAsk} />
     <Reasons reasons={reasons} />
     <Story saving={biggestSaving} />
     <Comparison saving={biggestSaving} comparison={comparison} tools={allTools} />

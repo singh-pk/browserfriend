@@ -1,50 +1,120 @@
-/* The home page's install card: a tab for each AI app, its command, and the first thing to ask. */
+/* The home page's install section: what it needs under the title, then a card of three numbered steps:
+   install (a tab for each AI app), restart, and the first thing to ask. */
+.needs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needs li {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  font-size: 0.875rem;
+  color: var(--ink2);
+}
 .install {
   max-width: 760px;
   margin: 0 auto;
   overflow: hidden;
   text-align: left;
 }
-.install .bar {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  border-bottom: 1px solid var(--line);
-  background: var(--well);
+.install .flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.install .stage {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 16px;
+  padding: 22px 24px;
+}
+.install .stage + .stage {
+  border-top: 1px solid var(--line);
+}
+.install .num {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.install .stage-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.install h3 {
+  min-height: 28px;
+  font-size: 1.0625rem;
+  line-height: 28px;
+}
+
+/* Step 1: the tabs, then the chosen app's command. */
+.install .tabs-row {
+  margin: 0 -24px 0 0;
+  padding-right: 24px;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.install .bar::-webkit-scrollbar {
+.install .tabs-row::-webkit-scrollbar {
   display: none;
 }
 .install .seg {
   font-size: 0.875rem;
 }
-@media (max-width: 24em) {
-  .install .bar {
-    padding: 8px;
-  }
-  .install .seg {
-    gap: 0;
-    font-size: 0.8125rem;
-  }
-  .install .seg > * {
-    padding: 5px 8px;
-  }
-}
-.install .panel {
-  padding: 8px 8px 0;
-}
 .install .panel:not([hidden]) {
+  display: grid;
+  gap: 12px;
   animation: fade var(--t2) ease-out;
 }
-.install pre {
-  padding: 18px 84px 18px 16px;
+.install .hint {
   font-size: 0.9062rem;
-  box-shadow: none;
+  color: var(--ink2);
+}
+.install .hint code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 0.8438rem;
+  color: var(--ink);
+  box-decoration-break: clone;
+}
+.install .hint strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.install .one-click {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 0.9062rem;
+  color: var(--ink2);
+}
+/* The card's link colour would turn the button's words blue on blue. */
+.install .one-click .btn {
+  color: var(--white);
+}
+.install pre {
+  padding: 16px 84px 16px 16px;
+  font-size: 0.9062rem;
+  box-shadow: inset 0 0 0 1px var(--line2);
   white-space: pre-wrap;
 }
-.install pre .w {
+.install pre .w,
+.install pre .key,
+.install pre .str {
   white-space: nowrap;
 }
 .install pre .cmd {
@@ -70,46 +140,63 @@
 .install pre .p {
   color: var(--ink3);
 }
-.install .for {
-  padding: 12px 16px 0;
-  font-size: 0.875rem;
-  color: var(--ink2);
-}
-.install .all {
-  padding: 4px 24px 14px;
-  font-size: 0.875rem;
-  color: var(--ink2);
-}
-.install .ask {
+
+/* Step 3: the request as the agent's chat would show it, with its own copy button. */
+.install .ask-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 20px;
-  padding: 14px 24px 16px;
-  border-top: 1px solid var(--line);
+  align-items: center;
+  gap: 10px;
+}
+.install .bubble {
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--ink);
+  color: var(--white);
   font-size: 0.9375rem;
-  color: var(--ink2);
+  line-height: 1.45;
 }
-.install .ask em {
-  color: var(--ink);
+.install .ask-row .copy {
+  position: static;
 }
-.install .ask .link {
+
+.install .more {
+  margin: 0;
+  padding: 14px 24px 16px 68px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  background: var(--well);
   font-size: 0.875rem;
-  white-space: nowrap;
 }
-@media (max-width: 40em) {
-  .install .ask {
-    padding: 14px 18px;
-  }
-}
+
 @media (max-width: 32.5em) {
+  /* A phone has no Cursor or VS Code to open, so only the JSON shows. */
+  .install .one-click {
+    display: none;
+  }
+  .install .stage {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 12px;
+    padding: 18px;
+  }
+  .install .num {
+    width: 24px;
+    height: 24px;
+    font-size: 0.75rem;
+  }
+  .install h3 {
+    min-height: 24px;
+    line-height: 24px;
+  }
+  .install .tabs-row {
+    margin-right: -18px;
+    padding-right: 18px;
+  }
   .install pre {
     padding: 14px 76px 14px 14px;
     font-size: 0.8438rem;
   }
-  .install .ask {
+  .install .more {
     padding: 12px 18px 14px;
-    font-size: 0.875rem;
   }
 }

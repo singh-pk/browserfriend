@@ -62,7 +62,15 @@ On real sites behind bot protection, [Stealth Bench V2](https://github.com/brows
 
 ## Install
 
-Needs Chrome (or Edge, Brave, Chromium) and Node 18 or later, or Go instead of Node. Runs on macOS, Linux and Windows.
+Needs Chrome, Edge, Brave or Chromium, and Node 18 or later. Runs on macOS, Linux and Windows.
+
+**All your apps**
+
+```sh
+npx browserfriend setup
+```
+
+It adds itself to each of Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf and Gemini CLI that it finds.
 
 **Claude Code**
 
@@ -77,13 +85,29 @@ codex plugin marketplace add singh-pk/browserfriend
 codex plugin add browserfriend@browserfriend
 ```
 
-**Cursor, VS Code, Claude Desktop, Windsurf, Cline, Zed, or any MCP client**
+**Cursor**
 
 ```json
 { "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }
 ```
 
-Some clients name the key differently, such as `servers` in VS Code. Or let it set itself up in Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf and Gemini CLI: `npx browserfriend setup`. For an agent with only a shell, `npx browserfriend skill install` adds a skill that teaches it `browserfriend run`.
+Add it to `~/.cursor/mcp.json`.
+
+**VS Code**
+
+```json
+{ "servers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }
+```
+
+Add it to your user `mcp.json` (run **MCP: Open User Configuration**).
+
+**Claude Desktop, Windsurf, Cline, Zed, or any MCP client**
+
+```json
+{ "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }
+```
+
+Add it to the client's MCP settings; some name the key differently. For an agent with only a shell, `npx browserfriend skill install` adds a skill that teaches it `browserfriend run`.
 
 Then ask your agent: *"Open news.ycombinator.com and list the top 5 stories."*
 
