@@ -186,3 +186,54 @@ func TestQueryElInChrome(t *testing.T) {
 		t.Errorf("Resolve then Query: el(%s).value = %s", local, got)
 	}
 }
+
+// WaitFor re-runs its body, with el(ref), each time the page changes, until it is truthy; one that throws
+// (an element that is gone) is not yet, and stays so until ctx ends. Run with BF_CDP_TEST=1.
+func TestWaitForElInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<!doctype html><input id="name" value="Ada">
+<button id="go" onclick="setTimeout(() => { const input = document.getElementById('name'); input.value = 'Lovelace'; input.dataset.done = '1'; }, 300)">Go</button>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := tab.WaitFor(ctx, "document.getElementById('go')"); err != nil {
+		t.Fatal(err)
+	}
+
+	var ref string
+	if err := tab.Eval(ctx, scoped("", "return ref(document.getElementById('name'))"), &ref); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Query(ctx, tab, "document.getElementById('go').click()"); err != nil {
+		t.Fatal(err)
+	}
+
+	waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	start := time.Now()
+
+	if ok, err := WaitFor(waitCtx, tab, "return el("+cdp.QuoteJS(ref)+").value === 'Lovelace'"); !ok || err != nil {
+		t.Fatalf("WaitFor el(%s).value: %v %v", ref, ok, err)
+	}
+
+	if waited := time.Since(start); waited < 200*time.Millisecond {
+		t.Errorf("WaitFor returned after %v, before the page changed", waited)
+	}
+
+	goneCtx, cancelGone := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancelGone()
+
+	if ok, err := WaitFor(goneCtx, tab, "return el('e999').value"); ok || err != nil {
+		t.Errorf("WaitFor on a ref that is not there: %v %v, want false and no error", ok, err)
+	}
+}
