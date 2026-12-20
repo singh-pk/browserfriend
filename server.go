@@ -648,12 +648,16 @@ func (s *Session) adoptOpened(ctx context.Context, acted target.ID, before map[t
 // pace waits until a page load on address's site is due, then sets when the next one is. The site's
 // loads are paced with every session on the home (siteLoads).
 func (s *Session) pace(ctx context.Context, address string) error {
-	if wait := time.Until(s.sites.reserve(siteOf(address), s.siteGap)); wait > 0 {
+	if wait := time.Until(s.due(address)); wait > 0 {
 		return clock.Sleep(ctx, wait)
 	}
 
 	return nil
 }
+
+// due books the next page load on address's site and returns when it may start: now, or the end of the
+// site's gap since its last one.
+func (s *Session) due(address string) time.Time { return s.sites.reserve(siteOf(address), s.siteGap) }
 
 // loaded notes a page load on address's site that pace did not see, such as one a click started: the
 // next load there waits the site's gap from now.
