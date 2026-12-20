@@ -261,9 +261,13 @@ function setUpCopyPageButtons() {
 }
 
 // Tabs: [role=tablist] buttons with aria-controls; arrow keys move between them.
+// A select with data-tabs="<the tablist's id>" picks the same tabs.
 function setUpTabs() {
   for (const list of document.querySelectorAll("[role=tablist]")) {
     const tabs = [...list.querySelectorAll("[role=tab]")];
+
+    // On phones a dropdown stands in for the tabs; each follows the other.
+    const dropdown = list.id && document.querySelector(`select[data-tabs="${list.id}"]`);
 
     const selectTab = (selectedTab) => {
       for (const tab of tabs) {
@@ -273,7 +277,11 @@ function setUpTabs() {
         tab.tabIndex = isSelected ? 0 : -1;
         document.getElementById(tab.getAttribute("aria-controls")).hidden = !isSelected;
       }
+
+      if (dropdown) dropdown.value = tabs.indexOf(selectedTab);
     };
+
+    dropdown?.addEventListener("change", () => selectTab(tabs[dropdown.value]));
 
     for (const tab of tabs) {
       tab.addEventListener("click", () => selectTab(tab));

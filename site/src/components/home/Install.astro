@@ -1,5 +1,6 @@
 ---
-// The install card, in three steps: install (a tab for each AI app), restart the app, ask it something.
+// The install card, in three steps: install (a tab for each AI app, a dropdown on phones), restart the app, ask it something;
+// then a link to the rest of the install docs.
 //   needs     what it needs, as short pieces: the browsers, Node, the systems
 //   clients   each app's { name, language, code, lead, note, link }; the first sets up every app at once
 //   firstAsk  the first request to try, as typed
@@ -53,7 +54,7 @@ const tabs = clients.map((client, i) => {
 });
 ---
 
-<Section id="install" headingId="install-h">
+<Section id="install" headingId="install-h" class="install-band">
   <Fragment slot="title">
     Install in <span class="serif">one line.</span>
   </Fragment>
@@ -70,8 +71,16 @@ const tabs = clients.map((client, i) => {
         </span>
         <div class="stage-body">
           <h3>Install it</h3>
+          <label class="pick">
+            <span class="sr-only">Your AI app</span>
+            <select data-tabs="install-tabs">
+              {tabs.map((tab, i) => (
+                <option value={i}>{tab.label}</option>
+              ))}
+            </select>
+          </label>
           <div class="tabs-row">
-            <div class="seg" role="tablist" aria-label="Your AI app">
+            <div class="seg" role="tablist" id="install-tabs" aria-label="Your AI app">
               {tabs.map((tab, i) => (
                 <button
                   type="button"
@@ -139,8 +148,8 @@ const tabs = clients.map((client, i) => {
         </span>
         <div class="stage-body">
           <h3>Ask it something</h3>
-          <div class="ask-row">
-            <p class="bubble">{firstAsk}</p>
+          <div class="prompt">
+            <p>{firstAsk}</p>
             <button type="button" class="copy" data-copy={firstAsk} aria-label="Copy the request">
               Copy
             </button>
@@ -148,8 +157,8 @@ const tabs = clients.map((client, i) => {
         </div>
       </li>
     </ol>
-    <p class="more">
-      <a href="/docs/install">Updating, installing with Go, and when something doesn't work</a>
-    </p>
   </div>
+  <p class="more">
+    <a href="/docs/install">Updating, installing with Go, and fixing problems</a>
+  </p>
 </Section>

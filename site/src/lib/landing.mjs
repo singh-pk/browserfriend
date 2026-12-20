@@ -35,9 +35,20 @@ const [, sentence, worksWith] =
 
 export const tagline = { sentence, worksWith };
 
-// "Why browserfriend": a title and text for each point.
+// "Why browserfriend": a title, text and links for each point. Each point ends with its links in brackets,
+// as in "… rhythm ([how](docs/how-it-works.md#human-input))."; the tile shows them on a line of their own.
 export const reasons = [...section("Why browserfriend").matchAll(/^- (.+?)\*\*(.+?)\*\* (.+)$/gm)].map(
-  ([, , title, text]) => ({ title: title.replace(/\.$/, ""), html: inlineMarkdown(text) }),
+  ([, , title, text]) => {
+    const [, body, links] =
+      text.match(/^(.+) \(((?:\[[^\]]+\]\([^)]+\)(?:, )?)+)\)\.$/) ??
+      fail(`Why browserfriend: "${title}" does not end with its links in brackets`);
+
+    return {
+      title: title.replace(/\.$/, ""),
+      html: inlineMarkdown(`${body}.`),
+      links: [...links.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map(([link]) => inlineMarkdown(link)),
+    };
+  },
 );
 
 if (reasons.length < 4) fail("Why browserfriend lists fewer than 4 points");
