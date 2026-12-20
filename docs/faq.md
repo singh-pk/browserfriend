@@ -2,6 +2,8 @@
 
 [← Docs](README.md)
 
+Short answers to what people ask most, each with a link to the full story.
+
 **Getting started**
 - [What is browserfriend?](#what-is-browserfriend)
 - [What is an MCP server?](#what-is-an-mcp-server)
@@ -13,6 +15,12 @@
 - [How is it different from Playwright MCP and Chrome DevTools MCP?](#how-is-it-different-from-playwright-mcp-and-chrome-devtools-mcp)
 - [Can I use it to test my web app?](#can-i-use-it-to-test-my-web-app)
 - [Can I build it into my own project?](#can-i-build-it-into-my-own-project)
+
+**Using it**
+- [Something doesn't work. Where do I start?](#something-doesnt-work-where-do-i-start)
+- [How do I update it?](#how-do-i-update-it)
+- [Can several agents use it at once?](#can-several-agents-use-it-at-once)
+- [Where are my sign-ins and settings kept?](#where-are-my-sign-ins-and-settings-kept)
 
 **Detection and speed**
 - [Will websites detect it as a bot?](#will-websites-detect-it-as-a-bot)
@@ -54,9 +62,9 @@ Yes. browserfriend is open source under the Apache-2.0 license.
 
 ### How is it different from Playwright MCP and Chrome DevTools MCP?
 
-Both give the agent one tool per action, and send back an outline of the whole page after each one. They drive the browser the way test automation does. browserfriend differs in three ways:
+Both give the agent one tool per action, and send back an outline of the whole page after each one. They drive the browser the way test automation does. browserfriend differs in three ways.
 
-- **Fewer tokens.** The agent sends one short program per step and gets back only the answer: 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP on the same tasks, with the same accuracy ([comparison](comparison.md)).
+- **Fewer tokens.** The agent sends one short program per step and gets back only the answer. That's 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP on the same tasks, with the same accuracy ([comparison](comparison.md)).
 - **Human input.** Clicks and typing come at a human pace with natural movement, not instantly.
 - **Fewer traces.** It never switches on the Chrome debugging feature pages can detect, and it guards against prompt injection.
 
@@ -72,17 +80,35 @@ Because input arrives as real mouse and keyboard events, it exercises your app t
 
 Yes, from any language. Your agent then gets one tool under your project's name, with the browser functions and yours side by side, so one program can use both. See [Embedding](embedding.md).
 
+## Using it
+
+### Something doesn't work. Where do I start?
+
+Run `npx browserfriend doctor`. It checks the browser, your settings and your AI apps, and says what to fix. The quickstart's [table of common problems](quickstart.md#if-something-doesnt-work) covers the rest.
+
+### How do I update it?
+
+If your app starts it with `npx -y browserfriend@latest`, it picks up each new release when your app starts it. The Claude Code and Codex plugins and a Go install each take one or two commands, listed in [Install](install.md#updating). Restart your app afterwards.
+
+### Can several agents use it at once?
+
+Yes. Agents that share a home folder share one Chrome and its sign-ins, and each keeps to its own tabs. They also share the [waits between page loads](settings.md#per-site-pacing) on each site, so two agents on one site load its pages no faster than one would.
+
+### Where are my sign-ins and settings kept?
+
+In `~/.browserfriend`, with your sign-ins in its browser profile and your settings in `settings.json`. Saved passwords are in your computer's keychain instead. [Commands and files](commands.md#the-home-folder) lists every file.
+
 ## Detection and speed
 
 ### Will websites detect it as a bot?
 
-It's built not to look like one. It runs a normal, visible Chrome without automation flags, never switches on the debugging feature pages can detect, and sends real, human-paced input. All 9 public bot-detection sites it's tested on, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
+It's built not to look like one. It runs a normal, visible Chrome without automation flags, never switches on the debugging feature pages can detect, and sends real, human-paced input. All 9 public bot-detection sites it's tested on, from rebrowser, CreepJS, BrowserScan, pixelscan and others, say human. See the [results](bot-detection.md#public-test-sites) and [real sites](bot-detection.md#real-sites).
 
-Detection is an arms race, so no tool can promise never to be flagged. Your IP address and network are not hidden: see [the next question](#a-site-blocks-me-can-it-use-a-vpn-or-proxy).
+Detection is an arms race, so no tool can promise never to be flagged. Your IP address and network are not hidden, as [the next question](#a-site-blocks-me-can-it-use-a-vpn-or-proxy) explains.
 
 ### A site blocks me. Can it use a VPN or proxy?
 
-Yes, through your computer's own settings. Some sites block by network address rather than by browser: addresses from cloud servers, some VPNs and busy office networks. To check, open the site in your everyday Chrome on the same network. If that's blocked too, the address is the reason, and no browser setting changes it.
+Yes, through your computer's own settings. Some sites block by network address rather than by browser, such as addresses from cloud servers, some VPNs and busy office networks. To check, open the site in your everyday Chrome on the same network. If that's blocked too, the address is the reason, and no browser setting changes it.
 
 browserfriend's Chrome follows your computer's proxy settings, and a VPN that routes all your traffic covers it as well. So connect a VPN, or set a proxy in your system's network settings, and it goes through that. If the proxy asks for a password, sign in once in browserfriend's window. Set your computer's time zone and language to match the VPN's country, because a browser in one country on an address in another is itself a sign of a bot.
 
@@ -110,16 +136,16 @@ No. It uses a separate profile in `~/.browserfriend`, so your own browser, tabs 
 
 No. browserfriend has no telemetry. It runs on your computer and talks only to its own Chrome, through a port only your own computer can reach.
 
-Installing and updating it are the only other times it goes online: npm installs the program from the npm registry, and the plugins download it once from GitHub. Each is checked against a hash before it runs ([install](install.md#where-it-keeps-its-files)). Started as `npx -y browserfriend@latest`, npx asks the npm registry for a newer version each time your app starts it.
+Installing and updating it are the only other times it goes online. npm installs the program from the npm registry, and the plugins download it once from GitHub. Each is checked against a hash before it runs ([install](install.md#how-the-download-is-checked)). Started as `npx -y browserfriend@latest`, npx asks the npm registry for a newer version each time your app starts it.
 
 ### Is it safe to let an AI agent browse the web?
 
-browserfriend reduces the main risks:
+browserfriend reduces the main risks.
 
-- **Prompt injection:** page text aimed at AI agents is cut before the agent reads it.
-- **Isolation:** the browser profile is separate from yours, and the agent's programs run in a sandbox with no file or network access.
-- **Limits:** each program has limits on time, calls and result size.
-- **Your accounts:** you can keep the agent to the sites you name, and have changes on a site, such as a payment, wait for your yes ([settings](settings.md#sites)). A [saved sign-in](usage.md#signing-in) lets it sign in without ever seeing your password.
-- **Your files:** you can keep uploads to folders you name, and downloads are refused unless you allow them ([settings](settings.md#uploads-and-downloads)).
+- **Prompt injection.** Page text aimed at AI agents is cut before the agent reads it.
+- **Isolation.** The browser profile is separate from yours, and the agent's programs run in a sandbox with no file or network access.
+- **Limits.** Each program has limits on time, calls and result size.
+- **Your accounts.** You can keep the agent to the sites you name, and have changes on a site, such as a payment, wait for your yes ([settings](settings.md#sites)). A [saved sign-in](usage.md#signing-in) lets it sign in without ever seeing your password.
+- **Your files.** You can keep uploads to folders you name, and downloads are refused unless you allow them ([settings](settings.md#uploads-and-downloads)).
 
-The injection guard is a filter, not a guarantee. Treat what an agent read on the web the way you would treat anything a stranger wrote. See [Security](../SECURITY.md).
+The injection guard is a filter, not a guarantee. Treat what an agent read on the web the way you would treat anything a stranger wrote. [Security](../SECURITY.md) has the full picture.

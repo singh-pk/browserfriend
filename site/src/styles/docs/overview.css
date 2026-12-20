@@ -9,10 +9,14 @@
 .doc-cards li {
   margin: 0 !important;
 }
+/* A card: a small icon beside the title on one line, then the description across the card's full width. The
+   wrapper around the title and description takes no box of its own, so both sit in the card's grid. */
 .doc-cards a {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
   height: 100%;
   padding: 18px 20px 20px;
   border-radius: var(--r-card);
@@ -20,41 +24,60 @@
   box-shadow: inset 0 0 0 1px var(--line2);
   color: var(--ink) !important;
   text-decoration: none !important;
-  transition:
-    box-shadow var(--t2),
-    background var(--t2),
-    transform var(--t2) var(--ease);
+  transition: box-shadow var(--t2) var(--ease);
 }
-.doc-cards a:hover {
-  background: var(--well);
+/* Under the pointer a card stays where it is and stays white: its edge darkens, a soft shadow lifts it,
+   and a quiet arrow slides in after the title. No colour: colour on this site means something. */
+.doc-cards a:hover,
+.doc-cards a:focus-visible {
   box-shadow:
-    inset 0 0 0 1.5px var(--edge),
-    3px 3px 0 var(--edge);
-  transform: translate(-1px, -1px);
+    inset 0 0 0 1px var(--line3),
+    var(--lift);
+}
+.doc-cards a > span {
+  display: contents;
 }
 .doc-cards .ico {
-  width: 40px;
-  height: 40px;
-  padding: 9px;
-  border-radius: 11px;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 8px;
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+  box-shadow: inset 0 0 0 1px var(--line3);
   fill: none;
   stroke: var(--ink);
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .doc-cards b {
   display: block;
-  margin-top: 2px;
   font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+.doc-cards b::after {
+  content: "→";
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--ink3);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity var(--t2) var(--ease),
+    transform var(--t2) var(--ease);
+}
+.doc-cards a:hover b::after,
+.doc-cards a:focus-visible b::after {
+  opacity: 1;
+  transform: none;
 }
 .doc-cards b + span {
+  grid-column: 1 / -1;
+  align-self: start;
   display: block;
-  margin-top: 4px;
+  margin-top: 10px;
   font-size: 0.9062rem;
   line-height: 1.55;
   color: var(--ink2);
@@ -67,13 +90,5 @@
   }
   .doc-cards a {
     padding: 16px;
-    grid-template-columns: 34px minmax(0, 1fr);
-    gap: 12px;
-  }
-  .doc-cards .ico {
-    width: 34px;
-    height: 34px;
-    padding: 7px;
-    border-radius: 9px;
   }
 }

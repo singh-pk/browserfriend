@@ -53,9 +53,9 @@ On real sites behind bot protection, [Stealth Bench V2](https://github.com/brows
 
 | Use case | What browserfriend does |
 |---|---|
-| 🔎 **Research and data extraction** | Read search results, docs, tables, articles and endless feeds, and get lists back as CSV ([examples](docs/usage.md#example-programs)). |
+| 🔎 **Research and data extraction** | Read search results, docs, tables, articles and endless feeds, and get lists back as CSV ([examples](docs/programs.md#recipes)). |
 | 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools, with saved passwords your agent never sees ([signing in](docs/usage.md#signing-in)). |
-| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. Save a program that works and run it again, from your agent or your terminal ([saved programs](docs/usage.md#saved-programs)). |
+| ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. Save a program that works and run it again, from your agent or your terminal ([saved programs](docs/programs.md#saved-programs)). |
 | 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it once those [features](docs/settings.md#features) are on ([more](docs/faq.md#can-i-use-it-to-test-my-web-app)). |
 | 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation is blocked ([real sites](docs/bot-detection.md#real-sites)). |
 | 🧭 **Safer agent browsing** | A separate profile, the injection guard, and pacing that backs off after a captcha ([security](SECURITY.md)). |
@@ -132,9 +132,14 @@ Beside five more tools, browser-use MCP and four browser CLIs, browserfriend use
 
 | Guide | What's in it |
 |---|---|
+| [Quickstart](docs/quickstart.md) | Install, check it works, and have your agent read its first page |
 | [Install](docs/install.md) | Plugins, npm, Go, updates, your own binary |
-| [Usage](docs/usage.md) | The `bf` tool, its functions, example programs, what a snapshot looks like |
-| [Settings](docs/settings.md) | Pace, per-site gaps, the guard, passwords, captchas, sites, uploads and downloads, tabs |
+| [Working with your agent](docs/usage.md) | How to ask, sign-ins, captchas, speed |
+| [Writing programs](docs/programs.md) | Reading and acting on pages, recipes, saved programs |
+| [Running from a shell](docs/shell.md) | Programs from a terminal or a script, and the skill for shell-only agents |
+| [Functions](docs/functions.md) | Every function a program calls, with arguments, results and examples |
+| [Settings](docs/settings.md) | Every setting, its default, and whether your agent can change it |
+| [Commands and files](docs/commands.md) | Every command and flag, the home folder, a project's config file |
 | [How it works](docs/how-it-works.md) | Why it looks human, and why it needs few tokens |
 | [Bot detection](docs/bot-detection.md) | How the test sites and real sites are tested, why it passes, how to rerun it |
 | [Embedding](docs/embedding.md) | browserfriend as a feature of your own project, in any language, in your own tool |

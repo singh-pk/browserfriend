@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -42,109 +43,16 @@ func save(s summary) error {
 	return err
 }
 
-// writeTable puts the latest run of each set into docs/bot-detection.md, between its access markers.
+// writeTable puts the latest run of each set into docs/bot-detection.md, between its access markers: a
+// summary of every set beside a plain Chrome's, then each challenge and real site.
 func writeTable() error {
 	const doc, start, end = "docs/bot-detection.md", "<!-- access:start -->", "<!-- access:end -->"
 
 	var builder strings.Builder
 
 	builder.WriteString(start + "\n")
-
-	if s, ok := load("challenges"); ok {
-		fmt.Fprintf(&builder, "Challenges and real sites, %s from a %s network, Chrome %s, %d attempt(s) each ([results](../%s/challenges.json)):\n\n",
-			s.When[:10], s.Network, major(s.Browser), s.Repetitions, results)
-		withPlain := s.Plain != nil
-
-		if withPlain {
-			builder.WriteString("| Site | What it tests | Got through | Plain Chrome | Protection seen |\n|---|---|---|---|---|\n")
-		} else {
-			builder.WriteString("| Site | What it tests | Got through | Protection seen |\n|---|---|---|---|\n")
-		}
-
-		// One row per site: how many of its attempts passed, the detail of the last, every vendor seen.
-		var order []string
-
-		bySite := map[string][]attempt{}
-
-		for _, r := range s.Results {
-			if bySite[r.Task] == nil {
-				order = append(order, r.Task)
-			}
-
-			bySite[r.Task] = append(bySite[r.Task], r)
-		}
-
-		// In the order of the challenges list, which groups the checks before the real sites.
-		slices.SortStableFunc(order, func(a, b string) int { return position(a) - position(b) })
-
-		for _, site := range order {
-			attempts, through, plainThrough, vendors := bySite[site], 0, 0, []string{}
-
-			for _, r := range attempts {
-				if passed(r.Outcome) {
-					through++
-				}
-
-				if passed(r.Plain) {
-					plainThrough++
-				}
-
-				vendors = merge(vendors, r.Vendors)
-			}
-
-			last := attempts[len(attempts)-1]
-			outcome := last.Outcome
-
-			outcome = mixed(outcome, through, len(attempts))
-
-			seen := strings.Join(vendors, ", ")
-			if seen == "" {
-				seen = "none seen"
-			}
-
-			result := fmt.Sprintf("%s %d of %d", mark(outcome), through, len(attempts))
-			if last.Detail != "" && last.Tests != "real site" {
-				result += ": " + strings.ReplaceAll(last.Detail, "|", "/")
-			}
-
-			if withPlain {
-				plainResult := fmt.Sprintf("%s %d of %d", mark(mixed(last.Plain, plainThrough, len(attempts))), plainThrough, len(attempts))
-				fmt.Fprintf(&builder, "| [%s](%s) | %s | %s | %s | %s |\n", site, last.URL, last.Tests, result, plainResult, seen)
-			} else {
-				fmt.Fprintf(&builder, "| [%s](%s) | %s | %s | %s |\n", site, last.URL, last.Tests, result, seen)
-			}
-		}
-
-		builder.WriteString(plainLine(s))
-	}
-
-	if s, ok := load("challenges-agent"); ok {
-		fmt.Fprintf(&builder, "\nWith a captcha's checkbox clicked when one shows, as your agent does by default, %s: **%d of %d attempts got through (%.1f%%)** ([results](../%s/challenges-agent.json)).\n",
-			s.When[:10], s.Passed, s.Attempts, s.Rate, results)
-		builder.WriteString(plainLine(s))
-	}
-
-	for _, set := range []string{"stealthbench", "stealthbench-agent"} {
-		s, ok := load(set)
-		if !ok {
-			continue
-		}
-
-		how := "only looking at each page, as the benchmark does"
-		if s.Mode == "agent" {
-			how = "clicking a captcha's checkbox when one shows, as your agent does by default"
-		}
-
-		unresolved := ""
-		if s.Unresolved > 0 {
-			unresolved = fmt.Sprintf(", %d unresolved (up to %.1f%%)", s.Unresolved, s.UpperBound)
-		}
-
-		fmt.Fprintf(&builder, "\n**Stealth Bench V2**, 100 hard sites × %d, %s from a %s network, Chrome %s, %s: **%d of %d attempts reached the site (%.1f%%)**%s. Judged by %s with the benchmark's own prompt, so not directly comparable with its published scores ([results](../%s/%s.json)).\n",
-			s.Repetitions, s.When[:10], s.Network, major(s.Browser), how, s.Passed, s.Attempts, s.Rate, unresolved, s.Judge, results, set)
-		builder.WriteString(plainLine(s))
-	}
-
+	builder.WriteString(summaryTable())
+	builder.WriteString(siteTable())
 	builder.WriteString(end)
 
 	text, err := os.ReadFile(doc)
@@ -158,6 +66,177 @@ func writeTable() error {
 	}
 
 	return os.WriteFile(doc, []byte(string(text[:startAt])+builder.String()+string(text[endAt+len(end):])), 0o644)
+}
+
+// summaryTable has a row for each set that was run, clicking a checkbox before only looking, with a
+// plain Chrome's attempts at the same moment beside browserfriend's when the run made them.
+func summaryTable() string {
+	sets := []struct{ file, name, short string }{
+		{"challenges-agent", "Challenges and real sites", "the challenges and real sites"},
+		{"challenges", "Challenges and real sites", "the challenges and real sites"},
+		{"stealthbench-agent", "Stealth Bench V2, 100 hard sites", "Stealth Bench's sites"},
+		{"stealthbench", "Stealth Bench V2, 100 hard sites", "Stealth Bench's sites"},
+	}
+
+	var table, notes strings.Builder
+
+	judge, places := "", []string{}
+
+	for _, set := range sets {
+		s, ok := load(set.file)
+		if !ok {
+			continue
+		}
+
+		how := "only looking"
+		if s.Mode == "agent" {
+			how = "clicking a checkbox"
+		}
+
+		ours := fmt.Sprintf("%d\u00a0of\u00a0%d\u00a0(%.1f%%)", s.Passed, s.Attempts, s.Rate)
+		if s.Mode == "agent" {
+			ours = "**" + ours + "**"
+		}
+
+		if s.Unresolved > 0 {
+			ours += fmt.Sprintf(", %d unresolved", s.Unresolved)
+		}
+
+		plain := "Not run"
+		if s.Plain != nil {
+			plain = fmt.Sprintf("%d\u00a0of\u00a0%d\u00a0(%.1f%%)", s.Plain.Passed, s.Attempts, s.Plain.Rate)
+			notes.WriteString(plainLine(set.short, s))
+		}
+
+		fmt.Fprintf(&table, "| [%s × %d, %s](../%s/%s.json) | %s | %s |\n", set.name, s.Repetitions, how, results, set.file, ours, plain)
+
+		if where := fmt.Sprintf("on %s from a %s network with Chrome %s", s.When[:10], s.Network, major(s.Browser)); !slices.Contains(places, where) {
+			places = append(places, where)
+		}
+
+		if strings.HasPrefix(set.file, "stealthbench") {
+			judge = s.Judge
+		}
+	}
+
+	if table.Len() == 0 {
+		return ""
+	}
+
+	text := "| Test | browserfriend | Plain Chrome |\n|---|---|---|\n" + table.String() +
+		"\nThe runs were made " + strings.Join(places, ", and ") + ". Each test links to its results.\n" + notes.String()
+	if judge != "" {
+		text += fmt.Sprintf("\nStealth Bench's pages were judged by %s with the benchmark's own prompt, so these numbers aren't directly comparable with its published scores.\n", judge)
+	}
+
+	return text
+}
+
+// siteTable has a row for each challenge and real site: how browserfriend did clicking a checkbox and
+// only looking, how a plain Chrome did, and every vendor the page showed.
+func siteTable() string {
+	looking, ok := load("challenges")
+	if !ok {
+		return ""
+	}
+
+	clicking, withClicks := load("challenges-agent")
+	withPlain := looking.Plain != nil
+
+	var builder strings.Builder
+
+	fmt.Fprintf(&builder, "\n### Site by site\n\nEach challenge and real site, with %d attempts each. Clicking means clicking a checkbox, looking means only looking, and protection is what the page showed.\n\n", looking.Repetitions)
+
+	header := []string{"Site", "What it tests"}
+	if withClicks {
+		header = append(header, "Clicking")
+	}
+
+	header = append(header, "Looking")
+	if withPlain {
+		header = append(header, "Plain Chrome")
+	}
+
+	header = append(header, "Protection")
+	builder.WriteString("| " + strings.Join(header, " | ") + " |\n|" + strings.Repeat("---|", len(header)) + "\n")
+
+	looks, clicks := bySite(looking.Results), bySite(clicking.Results)
+
+	// In the order of the challenges list, which groups the checks before the real sites.
+	order := slices.Collect(maps.Keys(looks))
+	slices.Sort(order)
+	slices.SortStableFunc(order, func(a, b string) int { return position(a) - position(b) })
+
+	for _, site := range order {
+		attempts := looks[site]
+		last, vendors := attempts[len(attempts)-1], []string{}
+
+		for _, r := range attempts {
+			vendors = merge(vendors, r.Vendors)
+		}
+
+		for _, r := range clicks[site] {
+			vendors = merge(vendors, r.Vendors)
+		}
+
+		seen := strings.Join(vendors, ", ")
+		if seen == "" {
+			seen = "none seen"
+		}
+
+		row := []string{fmt.Sprintf("[%s](%s)", site, last.URL), last.Tests}
+		if withClicks {
+			row = append(row, tally(clicks[site], false))
+		}
+
+		row = append(row, tally(attempts, false))
+		if withPlain {
+			row = append(row, tally(attempts, true))
+		}
+
+		row = append(row, seen)
+		builder.WriteString("| " + strings.Join(row, " | ") + " |\n")
+	}
+
+	return builder.String()
+}
+
+// bySite groups attempts by their task.
+func bySite(attempts []attempt) map[string][]attempt {
+	sites := map[string][]attempt{}
+	for _, r := range attempts {
+		sites[r.Task] = append(sites[r.Task], r)
+	}
+
+	return sites
+}
+
+// tally is how many of attempts got through, for browserfriend or, with plain, for the plain Chrome
+// beside it, marked.
+func tally(attempts []attempt, plain bool) string {
+	if len(attempts) == 0 {
+		return "Not run"
+	}
+
+	outcome := func(r attempt) string {
+		if plain {
+			return r.Plain
+		}
+
+		return r.Outcome
+	}
+
+	through := 0
+
+	for _, r := range attempts {
+		if passed(outcome(r)) {
+			through++
+		}
+	}
+
+	last := attempts[len(attempts)-1]
+
+	return fmt.Sprintf("%s\u00a0%d\u00a0of\u00a0%d", mark(mixed(outcome(last), through, len(attempts))), through, len(attempts))
 }
 
 // load reads the latest run kept under file (a set, and -agent for agent mode).
@@ -176,20 +255,20 @@ func load(file string) (summary, bool) {
 	return s, true
 }
 
-// plainLine says how a plain Chrome did on the same attempts, when the run had one.
-func plainLine(s summary) string {
-	if s.Plain == nil {
-		return ""
+// plainLine says how browserfriend did where a plain Chrome got through, and on how many attempts only
+// one of them did.
+func plainLine(sites string, s summary) string {
+	how := "Only looking at"
+	if s.Mode == "agent" {
+		how = "Clicking a checkbox on"
 	}
 
-	text := fmt.Sprintf("\nA plain Chrome on the same network, opened at the same moment with nothing attached while it loaded and only looking, got through on %d of %d (%.1f%%).",
-		s.Plain.Passed, s.Attempts, s.Plain.Rate)
-
+	text := fmt.Sprintf("\n%s %s, browserfriend", how, sites)
 	if s.Plain.Passed > 0 {
-		text += fmt.Sprintf(" Where it got through, browserfriend did too on %.1f%% of attempts.", s.Plain.OfReached)
+		text += fmt.Sprintf(" got through on %.1f%% of the attempts a plain Chrome got through on, and it", s.Plain.OfReached)
 	}
 
-	return text + fmt.Sprintf(" browserfriend alone got through on %d, plain Chrome alone on %d.\n", s.Plain.OnlyBF, s.Plain.OnlyPlain)
+	return text + fmt.Sprintf(" alone got through on %d. A plain Chrome alone got through on %d.\n", s.Plain.OnlyBF, s.Plain.OnlyPlain)
 }
 
 // mixed is outcome, or mixed when some but not all of the attempts got through.

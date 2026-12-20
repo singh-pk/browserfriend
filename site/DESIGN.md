@@ -22,6 +22,9 @@ How colour is used, as on Interview Magnet:
 - Ink and cream carry the page. Contrast comes from near-black ink on light cream, not from colour.
 - The accent is deep and used in small doses. The italic words in headlines are ink, not accent.
 - Hovers go to the paper well with an ink edge, never to a tinted fill. Only the main button changes colour.
+- A card that links somewhere (the docs overview, Previous and Next) stays still and white under the pointer: its hairline darkens to `--line3`, a soft `--lift` shadow raises it, and the overview's cards show a grey arrow after the title. No cobalt edge, no hard ink shadow, no movement: those belong to buttons.
+- List bullets in the docs are `--ink3` grey, not cobalt.
+- Docs diagrams are a white card with a hairline, like the other cards. Boxes have `--line3` hairlines, browserfriend is the one box in `--accent-soft`, and arrows are `--ink3`, except the path back to the agent, which is cobalt. Numbered badges on the arrows match the numbered steps under the diagram. Colours come from classes in `prose.css`, never from the SVG, and a diagram has a `.tall` drawing for phones.
 - Drawings sit on the faded accent; step 5 ("your turn") on faded berry.
 
 Buttons are stickers: 12 px corners, a 2 px ink outline and a hard 4 px ink shadow down and to the right (3 px for the small nav button). They rise toward the pointer on hover and press flat when clicked. The main one is blue, the other white.

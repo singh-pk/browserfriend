@@ -10,7 +10,8 @@
 //   6. The overview's table of pages becomes a card for each page.
 //   7. Code blocks get a bar naming the language, which holds the copy button.
 //   8. A table cell of function signatures, like `type({ref, text, clear?})`, is set as a reference:
-//      the name in bold, each parameter marked, the optional ones quieter.
+//      the name in bold, each parameter marked, the optional ones quieter; so is a paragraph of one
+//      signature under a heading, as in docs/functions.md.
 //   9. Wide tables scroll in their own box, and each section heading links to itself.
 // Anything else is shown as GitHub would show it.
 import { existsSync, readFileSync } from "node:fs";
@@ -113,10 +114,10 @@ function diagramsToDrawings(html, from) {
 }
 
 function overviewToCards(html) {
-  const table = /<table>\s*<thead>[\s\S]*?<\/thead>\s*<tbody>([\s\S]*?)<\/tbody>\s*<\/table>/;
+  const table = /<table>\s*<thead>[\s\S]*?<\/thead>\s*<tbody>([\s\S]*?)<\/tbody>\s*<\/table>/g;
   const row = /<tr>\s*<td><a href="([^"]+)"[^>]*>([^<]+)<\/a><\/td>\s*<td>([\s\S]*?)<\/td>\s*<\/tr>/g;
 
-  return html.replace(table, (_, body) => {
+  return html.replaceAll(table, (_, body) => {
     const cards = [...body.matchAll(row)].map(([, href, name, text]) => {
       const icon = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${docsIcon(name)}</svg>`;
 
@@ -149,17 +150,31 @@ function parameters(list) {
 }
 
 // A cell that holds only signatures, like <code>tabs()</code>, <code>close({tab})</code>, sets each on
-// its own line.
+// its own line. A signature may be a link, as in the functions page's list, and stays one.
 function signatures(html) {
-  const signature = /<code>(\w+)\(([^<]*)\)<\/code>/;
+  const signature = /(<a [^>]*>)?<code>(\w+)\(([^<]*)\)<\/code>(?:<\/a>)?/;
   const cell = new RegExp(`<td>(${signature.source}(?:, ${signature.source})*)</td>`, "g");
 
   return html.replace(cell, (_, codes) => {
-    const lines = [...codes.matchAll(new RegExp(signature, "g"))].map(
-      ([, name, list]) => `<code class="signature"><b>${name}</b>${parameters(`(${list})`)}</code>`,
-    );
+    const lines = [...codes.matchAll(new RegExp(signature, "g"))].map(([, link, name, list]) => {
+      const code = `<code class="signature"><b>${name}</b>${parameters(`(${list})`)}</code>`;
+
+      return link ? `${link}${code}</a>` : code;
+    });
 
     return `<td class="signatures">${lines.join("")}</td>`;
+  });
+}
+
+// A heading followed by a paragraph of only a signature, like <code>bf.type({ ref, text? })</code>: the
+// signature is set as a reference line under it.
+function signatureLines(html) {
+  const line = /(<\/h3>\s*)<p><code>((?:\w+\.)?)(\w+)\(([^<]*)\)<\/code><\/p>/g;
+
+  return html.replace(line, (_, heading, object, name, list) => {
+    const quiet = object ? `<span class="p">${object}</span>` : "";
+
+    return `${heading}<p class="signature-line"><code class="signature">${quiet}<b>${name}</b>${parameters(`(${list})`)}</code></p>`;
   });
 }
 
@@ -190,6 +205,7 @@ export function docHTML(html, from, title) {
 
   page = framedCode(page);
   page = signatures(page);
+  page = signatureLines(page);
   page = scrollingTables(page);
 
   return linkedHeadings(page);

@@ -3,10 +3,19 @@
 // gets the plain dot.
 
 const DOCS = {
+  Quickstart: '<path d="M13.5 3 5.5 13.5H12L10.5 21l8-10.5H12z"/>',
+  Functions:
+    '<path d="M8 4.5c-1.7 0-2.5.8-2.5 2.5v2.5c0 1.2-.7 2-2 2.5 1.3.5 2 1.3 2 2.5V17c0 1.7.8 2.5 2.5 2.5"/><path d="M16 4.5c1.7 0 2.5.8 2.5 2.5v2.5c0 1.2.7 2 2 2.5-1.3.5-2 1.3-2 2.5V17c0 1.7-.8 2.5-2.5 2.5"/><path d="M10 12h.01M12 12h.01M14 12h.01"/>',
   Install:
     '<path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"/>',
-  Usage:
+  "Working with your agent":
+    '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
+  "Writing programs":
+    '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/><path d="M10 12.5 8 14.5l2 2M14 12.5l2 2-2 2"/>',
+  "Running from a shell":
     '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 10l3 2.5L7 15"/><path d="M12.5 15H17"/>',
+  "Commands and files":
+    '<path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4z"/><path d="M8 9.5h3M8 13h8M8 16.5h5"/>',
   Settings:
     '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   "How it works":
