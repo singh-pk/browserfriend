@@ -87,41 +87,31 @@ func TestFeaturesOff(t *testing.T) {
 }
 
 // Page loads on one site wait the site gap between them, the captcha gap once the site showed one;
-// other sites, and www. or not, are told apart by host.
+// other sites, and www. or not, are told apart by host. Each load books its turn on the home's pacing
+// file, which a slow disk can take tens of milliseconds to write, so the test checks the turns each load
+// is given rather than timing them.
 func TestPace(t *testing.T) {
 	server := newServer(t, t.TempDir())
-	server.sessionSettings.SiteGap = humanize.Range{80, 80} // low = high: exactly that
+	server.sessionSettings.SiteGap = humanize.Range{10000, 10000} // low = high: exactly that
 	server.sessionSettings.CaptchaGap = humanize.Range{60000, 60000}
-	ctx := t.Context()
 
-	took := func(address string) time.Duration {
-		t.Helper()
-
-		start := time.Now()
-
-		if err := server.pace(ctx, address); err != nil {
-			t.Fatal(err)
-		}
-
-		return time.Since(start)
+	first := server.due("https://a.test/1")
+	if first.After(time.Now()) {
+		t.Errorf("first load on a site waits until %v", time.Until(first))
 	}
 
-	if waited := took("https://a.test/1"); waited > 40*time.Millisecond {
-		t.Errorf("first load on a site waited %v", waited)
+	if gap := server.due("https://www.a.test/2").Sub(first); gap != 10*time.Second {
+		t.Errorf("second load on the site comes %v after the first, want the site gap of 10s", gap)
 	}
 
-	if waited := took("https://www.a.test/2"); waited < 60*time.Millisecond {
-		t.Errorf("second load on the site waited only %v", waited)
-	}
-
-	if waited := took("https://b.test/"); waited > 40*time.Millisecond {
-		t.Errorf("another site waited %v", waited)
+	if other := server.due("https://b.test/"); other.After(time.Now()) {
+		t.Errorf("another site waits %v", time.Until(other))
 	}
 
 	server.sawCaptcha("https://b.test/challenge")
-	took("https://b.test/") // b's gap so far was the site gap; from here on it is the captcha gap
+	server.due("https://b.test/") // b's gap so far was the site gap; from here on it is the captcha gap
 
-	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	short, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 
 	if err := server.pace(short, "https://b.test/"); err != context.DeadlineExceeded {
