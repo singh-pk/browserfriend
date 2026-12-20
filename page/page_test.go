@@ -341,6 +341,51 @@ func TestClickRefInChrome(t *testing.T) {
 	}
 }
 
+// ClickRef in a real Chrome on checkboxes and radios a form hides behind a styled label: hidden, see
+// through, or a pixel big, with the label wrapping them or naming them with for. Each is ticked, the hidden
+// ones by a click on their label's own words and not on the link in it. Run with BF_CDP_TEST=1.
+func TestClickRefHiddenInputInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<style>label{display:inline-block;padding:10px;border:1px solid} .tiny{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style>
+<p><input type=checkbox id=none style="display:none"><label for=none><a href="#terms" onclick="document.title='terms';return false">Terms</a> I agree</label></p>
+<p><input type=radio id=unseen style="visibility:hidden"><label for=unseen>Remote</label></p>
+<p><label><input type=checkbox id=clear style="opacity:0;width:20px;height:20px">See-through</label></p>
+<p><input type=checkbox id=tiny class=tiny><label for=tiny>Tiny</label></p>
+<div style="height:2000px"></div>
+<p><label><input type=checkbox id=far style="display:none">Below the fold</label></p>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, id := range []string{"none", "unseen", "clear", "tiny", "far"} {
+		var ref string
+		if err := tab.Eval(ctx, "(() => { "+lib+"return pageTools.ref(document.getElementById('"+id+"')); })()", &ref); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := ClickRef(ctx, tab, ref); err != nil {
+			t.Fatalf("ClickRef on %s: %v", id, err)
+		}
+
+		var checked bool
+		if err := tab.Eval(ctx, "document.getElementById('"+id+"').checked", &checked); err != nil || !checked {
+			t.Errorf("%s checked %v, %v", id, checked, err)
+		}
+	}
+
+	var title string
+	if err := tab.Eval(ctx, "document.title", &title); err != nil || title == "terms" {
+		t.Errorf("title %q, %v: the click opened the link in the label", title, err)
+	}
+}
+
 // ClickRef in a real Chrome on controls inside a shadow root: a click focuses the field, the keys
 // reach it, and a click on the button inside the same root sends. Run with BF_CDP_TEST=1.
 func TestClickRefInShadowRootInChrome(t *testing.T) {

@@ -332,7 +332,7 @@ func (s *Session) field(ctx context.Context, tab *cdp.Tab, ref string) (fieldInf
 		return field, err
 	}
 
-	raw, err := page.Query(ctx, target, `const element = pageTools.element(`+cdp.QuoteJS(local)+`);
+	raw, err := page.Query(ctx, target, `const element = el(`+cdp.QuoteJS(local)+`);
 return {password: !!element && (element.type === 'password' || /\b(current|new)-password\b/.test(element.getAttribute('autocomplete') || '')), host: location.hostname}`)
 	if err != nil {
 		return field, err
@@ -417,7 +417,7 @@ func (s *Session) selectOption(ctx context.Context, arguments args) (any, error)
 		return nil, err
 	}
 
-	raw, err := page.Query(ctx, target, `const element = pageTools.element(`+cdp.QuoteJS(ref)+`); if (!element || element.tagName !== 'SELECT') return null;
+	raw, err := page.Query(ctx, target, `const element = el(`+cdp.QuoteJS(ref)+`); if (!element || element.tagName !== 'SELECT') return null;
 const options = [...element.options].map(o => o.text.trim()), want = `+cdp.QuoteJS(strings.ToLower(arguments.Option))+`;
 let i = options.findIndex(o => o.toLowerCase() === want); if (i < 0) i = options.findIndex(o => o.toLowerCase().startsWith(want));
 if (i < 0) return {options};
@@ -444,7 +444,7 @@ element.focus(); return {type: options[i].slice(0, length), text: options[i]};`)
 		return nil, err
 	}
 
-	got, err := page.Query(ctx, target, `return pageTools.element(`+cdp.QuoteJS(ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
+	got, err := page.Query(ctx, target, `return el(`+cdp.QuoteJS(ref)+`)?.selectedOptions[0]?.text.trim() ?? ''`)
 	if err == nil && string(got) != strconv.Quote(pick.Text) {
 		err = fmt.Errorf("typing %q did not pick %q (the dropdown shows %s)", pick.Type, pick.Text, got)
 	}
