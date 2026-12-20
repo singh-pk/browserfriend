@@ -16,7 +16,7 @@ browserfriend gives your AI agent a real Chrome to use like a person, through on
 | Page | Read it to… |
 |---|---|
 | [Working with your agent](usage.md) | Ask your agent for what you need, sign in to sites once, see what happens at a captcha, and choose the pace |
-| [Writing programs](programs.md) | Read and act on pages in short JavaScript programs, with recipes for forms, feeds and lists, and save the ones that work |
+| [Writing programs](programs.md) | Read and act on pages in short JavaScript programs, with recipes for sign-ins, feeds, lists and tables, and save the ones that work |
 | [Running from a shell](shell.md) | Run programs yourself from a terminal or a script, with sign-ins and saved programs, and give a shell-only agent the skill |
 | [Embedding](embedding.md) | Build browserfriend into your own agent tool, so one program calls its browser functions and yours, from any language |
 

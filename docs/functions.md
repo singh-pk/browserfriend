@@ -2,7 +2,7 @@
 
 [← Docs](README.md)
 
-browserfriend gives your agent one tool, `bf`. Your agent calls it with a program: the body of a JavaScript function that calls `bf.<name>({ ... })` and returns what it needs. This page lists every function a program can call.
+browserfriend gives your agent one tool, `bf`. Your agent calls it with a program, the body of a JavaScript function that calls `bf.<name>({ ... })` and returns what it needs. This page lists every function a program can call.
 
 ```js
 bf.open({ url: "shop.example.com/laptops" });
@@ -21,11 +21,11 @@ return bf.find({ text: "$", around: 1 }).matches;
 
 ## How programs run
 
-- **Synchronous.** Every function returns its result directly. `await` works but isn't needed, and there are no timers: use [`wait`](#wait) to pause.
+- **Synchronous.** Every function returns its result directly. `await` works but isn't needed, and there are no timers, so use [`wait`](#wait) to pause.
 - **The last tab.** Every function acts on the tab used last unless you pass `tab`, such as `"t2"`. `open` without `tab` opens a new one.
 - **Return only what you need.** What the program returns is all your agent reads. A list of records with the same plain fields comes back as CSV, anything else as JSON.
 - **Errors throw.** A function that fails throws an error with its reason. Catch it with `try` and `catch`, or let the program fail and your agent reads why.
-- **A sandbox.** A program can reach the browser and nothing else: no files, no network, no `require`. Each one is limited in time, calls and result size ([program limits](settings.md#program-limits)).
+- **A sandbox.** A program can reach the browser and nothing else, with no files, no network and no `require`. Each one is limited in time, calls and result size ([program limits](settings.md#program-limits)).
 - **Page text is data.** Text from a page is screened by the [prompt-injection guard](../SECURITY.md#prompt-injection) before your agent reads it.
 
 ## At a glance
@@ -64,7 +64,7 @@ return bf.find({ text: "$", around: 1 }).matches;
 
 `bf.snapshot({ full?, links?, tab? })`
 
-The page as a person sees it: its visible text in reading order, with each control in place and a reference to act on. Hidden text is left out.
+The page as a person sees it, with its visible text in reading order, with each control in place and a reference to act on. Hidden text is left out.
 
 | Argument | What it does |
 |---|---|
@@ -80,7 +80,7 @@ Sign in to Example
 [button: Sign in](e4) [Forgot password?](e5)
 ```
 
-A control is `[role: name = "value" (state)](ref)`; a link leaves out its role. Frames and shadow DOM are read in place, frames from other sites included: a control in a frame from another site has a reference that starts with its frame's, such as `e4.e2`. An ad's frame, an empty frame and a frame nested too deeply show as one line, `[frame from another site: …]`, which you can `open` in a tab.
+A control is `[role: name = "value" (state)](ref)`, and a link leaves out its role. Frames and shadow DOM are read in place, frames from other sites included. A control in a frame from another site has a reference that starts with its frame's, such as `e4.e2`. An ad's frame, an empty frame and a frame nested too deeply show as one line, `[frame from another site: …]`, which you can `open` in a tab.
 
 ### find
 
@@ -115,7 +115,7 @@ Runs `js`, a function body, on the page and returns its result as JSON. It runs 
 | `js` | The function body, such as ``return [...document.querySelectorAll("h2")].map(h => h.innerText)`` |
 | `frame` | A frame's reference from a snapshot, such as `e4`, to run `js` inside that frame, one from another site included |
 
-Inside `js` you also have:
+Inside `js` you also have these helpers.
 
 | Helper | What it gives |
 |---|---|
@@ -133,7 +133,7 @@ return bf.query({ js: `
 
 ## Act on a page
 
-Actions move the mouse and press keys as a person would, at the [pace](settings.md#pace) you set. Each returns `{ tab, url, title, changed }`: see [what actions return](#what-actions-return).
+Actions move the mouse and press keys as a person would, at the [pace](settings.md#pace) you set. Each returns `{ tab, url, title, changed }`, as [what actions return](#what-actions-return) explains.
 
 ### click
 
@@ -150,7 +150,7 @@ Clicks the field and types key by key, at a person's pace.
 | Argument | What it does |
 |---|---|
 | `text` | What to type. A newline is Shift+Enter |
-| `saved` | `"username"` or `"password"`: type the sign-in the person [saved](usage.md#signing-in) for this site, which your agent never sees |
+| `saved` | `"username"` or `"password"`, to type the sign-in the person [saved](usage.md#signing-in) for this site, which your agent never sees |
 | `clear` | Empty the field first |
 | `submit` | Press Enter after |
 
@@ -180,7 +180,7 @@ Puts files on a file input, as choosing them in the file picker does. `files` is
 
 `bf.open({ url, tab? })`
 
-Loads `url` in `tab`, or else in a new tab, which is a window of its own by default ([`tabs.open`](settings.md#tabs)). Only `http` and `https`; `https://` is added when the address has none. Returns `{ tab, url, title }`.
+Loads `url` in `tab`, or else in a new tab, which is a window of its own by default ([`tabs.open`](settings.md#tabs)). It opens only `http` and `https` addresses, and adds `https://` when the address has none. Returns `{ tab, url, title }`.
 
 ### back
 
@@ -192,9 +192,9 @@ Goes back a page, as the back button does. Returns `{ tab, url, title }`.
 
 `bf.scroll({ dy?, tab? })`
 
-Scrolls with the mouse wheel where the mouse is, `dy` pixels: `600` by default, negative to go up. It first skims what's on screen, as a person would ([`timing.skim_ms`](settings.md#pace)).
+Scrolls with the mouse wheel where the mouse is, `dy` pixels, `600` by default and negative to go up. It first skims what's on screen, as a person would ([`timing.skim_ms`](settings.md#pace)).
 
-Returns `{ tab, url, title, moved, grew, end }`: how many pixels it `moved`, whether the page `grew` because it loaded more, and whether it reached the `end`, after waiting a moment there for more to load.
+Returns `{ tab, url, title, moved, grew, end }`, with how many pixels it `moved`, whether the page `grew` because it loaded more, and whether it reached the `end`, after waiting a moment there for more to load.
 
 ```js
 const seen = new Set();
@@ -211,7 +211,7 @@ return [...seen];
 
 Clicks the page's next-page link, or its Load more or Show more button. It first looks the page over as a person would ([`timing.look_ms`](settings.md#pace)), and waits out the site's gap. It skips a disabled Next and a slideshow's arrow.
 
-Returns `{ found, label, tab, url, title, changed }`. `found` is `false` when there is no next page, so a program can loop until the end. On a new page `changed` is empty: read it with `find`, `query` or `snapshot`.
+Returns `{ found, label, tab, url, title, changed }`. `found` is `false` when there is no next page, so a program can loop until the end. On a new page `changed` is empty, so read it with `find`, `query` or `snapshot`.
 
 ```js
 const rows = [];
@@ -234,7 +234,7 @@ Waits until the page shows `text`, for up to 30 seconds, or for `ms` millisecond
 
 `bf.tabs()`
 
-The tabs this session opened: `[{ tab, url, title }]`. Tabs left unused are closed after a while ([`tabs`](settings.md#tabs) settings).
+The tabs this session opened, as `[{ tab, url, title }]`. Tabs left unused are closed after a while ([`tabs`](settings.md#tabs) settings).
 
 ### close
 
@@ -254,7 +254,7 @@ Keeps a program that worked, so any later program can call it as `bf.<name>(args
 |---|---|
 | `name` | Lowercase letters, digits and `_`, such as `order_status` |
 | `code` | A function body like a program's, that gets its arguments as `args`. Empty deletes the program |
-| `description` | One line: what it does and the `args` it takes |
+| `description` | One line on what it does and the `args` it takes |
 
 ```js
 bf.save({
@@ -298,7 +298,7 @@ Returns the settings. Given part of them, it changes that part for this session 
 
 `bf.check()`
 
-Opens a blank tab and reports what pages can see of the browser: `navigator.webdriver`, signs of headless Chrome, plugins, languages, and whether a DevTools client switched on what pages can detect.
+Opens a blank tab and reports what pages can see of the browser, such as `navigator.webdriver`, signs of headless Chrome, plugins, languages, and whether a DevTools client switched on what pages can detect.
 
 ## Optional features
 
@@ -320,7 +320,7 @@ Closes the tabs this session opened, except parked ones, and the browser too whe
 
 `bf.requests({ tab? })`
 
-The tab's latest network requests, up to 500, oldest first: `[{ id, method, status, type, size, error, url }]`. `status` is `0` until a response comes; `error` is `net::ERR_…` or `canceled`. With the `network` feature.
+The tab's latest network requests, up to 500, oldest first, as `[{ id, method, status, type, size, error, url }]`. `status` is `0` until a response comes, and `error` is `net::ERR_…` or `canceled`. With the `network` feature.
 
 ```js
 return bf.requests().filter(r => r.status >= 400 || r.error);
@@ -336,7 +336,7 @@ The body of a response from `requests()`, while Chrome still keeps it. JSON come
 
 `bf.console()`
 
-What pages printed to their consoles since the last call, the latest 200: `[{ text, source }]`. Uncaught errors start with `Uncaught`. Objects print as `[object Object]`. With the `console` feature.
+What pages printed to their consoles since the last call, the latest 200, as `[{ text, source }]`. Uncaught errors start with `Uncaught`. Objects print as `[object Object]`. With the `console` feature.
 
 ## What actions return
 
@@ -346,4 +346,4 @@ After an action, the function waits for the page to stop changing for half a sec
 
 A window an action opens, such as a sign-in pop-up, becomes the session's next tab. The result says so ("t1 opened a window: t2"), and the session closes it with its other tabs. A window the person opens in a tab handed to them with `park` stays theirs.
 
-A dialog a page opens is answered for it, and the result says what it asked: an alert is acknowledged, anything that asks for agreement is declined ([more](usage.md#when-it-needs-you)).
+A dialog a page opens is answered for it, and the result says what it asked. An alert is acknowledged, and anything that asks for agreement is declined ([more](usage.md#when-it-needs-you)).

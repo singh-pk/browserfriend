@@ -50,7 +50,7 @@ Automation libraries such as Playwright and Puppeteer switch on a Chrome debuggi
 
 The optional [`network` and `console` features](settings.md#features) stay out of sight too. `network` records traffic the way Playwright and Puppeteer always do, and `console` reads Chrome's own log file, which pages can't see. The bot-detection tests run with both turned on.
 
-All 9 public bot-detection tests say human. See the [results](../README.md#bot-detection) and [how they're tested](bot-detection.md).
+All 9 public bot-detection tests say human. See the [results and how they're tested](bot-detection.md#public-test-sites).
 
 ## Human input
 

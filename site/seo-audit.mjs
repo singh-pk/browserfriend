@@ -233,6 +233,16 @@ export function audit(outDir) {
     ),
   );
 
+  // An assistant that reads only llms.txt learns of a page only if it's listed there.
+  const unlisted = pages().filter((page) => !llms.includes(`](${SITE}${page.url}.md)`));
+
+  check(
+    "GEO",
+    "llms.txt lists every docs page",
+    !unlisted.length,
+    unlisted.map((page) => page.url).join(", "),
+  );
+
   const markdownFiles = [
     "llms.txt",
     "llms-full.txt",

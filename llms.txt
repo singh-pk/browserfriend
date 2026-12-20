@@ -1,19 +1,36 @@
 # browserfriend
 
-> browserfriend is an open-source browser MCP server (Model Context Protocol) that lets AI agents use a real Chrome like a person: human-paced clicks and typing, a normal visible Chrome without automation flags, and 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP. It works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Gemini CLI, Cline and any MCP client. Apache-2.0, written in Go, runs on macOS, Linux and Windows.
+> browserfriend is an open-source browser MCP server (Model Context Protocol) that lets AI agents use a real Chrome like a person, with human-paced clicks and typing, a normal visible Chrome without automation flags, and 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP. It works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Gemini CLI, Cline and any MCP client. Apache-2.0, written in Go, runs on macOS, Linux and Windows.
 
-Install in any MCP client: `{ "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }`. Claude Code: `/plugin install browserfriend --marketplace singh-pk/browserfriend`.
+To install it in any MCP client, add `{ "mcpServers": { "browserfriend": { "command": "npx", "args": ["-y", "browserfriend@latest"] } } }`. In Claude Code, run `/plugin install browserfriend --marketplace singh-pk/browserfriend`.
 
-## Docs
+## Get started
 
-- [Docs overview](https://github.com/singh-pk/browserfriend/blob/main/docs/README.md): every guide and what it covers
-- [README](https://github.com/singh-pk/browserfriend/blob/main/README.md): what it is, bot-detection results, use cases, install, comparison
-- [Install](https://github.com/singh-pk/browserfriend/blob/main/docs/install.md): plugins, npm, Go, `setup` and `doctor`, the skill for shell-only agents, updating, verification of the downloaded binary
-- [Usage](https://github.com/singh-pk/browserfriend/blob/main/docs/usage.md): signing in, the single `bf` tool, its functions, snapshot format, example programs, saved programs, running programs from a shell
-- [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): pace, timing, per-site gaps, prompt-injection guard, passwords (saved sign-ins or refusing to type them), captchas, the sites the agent may visit or change, uploads and downloads, giving your focus back after a pop-up, closing tabs left open, program limits, optional features (network requests, console messages, handing a tab to the person)
-- [How it works](https://github.com/singh-pk/browserfriend/blob/main/docs/how-it-works.md): why it looks human and why it uses few tokens
-- [Bot detection](https://github.com/singh-pk/browserfriend/blob/main/docs/bot-detection.md): results against 9 public bot-detection sites and 100 real sites behind bot protection (Stealth Bench V2), how they're tested, why it passes
-- [Embedding](https://github.com/singh-pk/browserfriend/blob/main/docs/embedding.md): put browserfriend's functions and your own MCP server's tools in one tool, from any language; or embed in Go, with its packages for your own browser work (browser, cdp, page, guard, humanize, browser/browsertest)
-- [Comparison](https://github.com/singh-pk/browserfriend/blob/main/docs/comparison.md): benchmark against Playwright MCP, Chrome DevTools MCP, browser-use and four browser CLIs
-- [FAQ](https://github.com/singh-pk/browserfriend/blob/main/docs/faq.md): common questions
-- [Security](https://github.com/singh-pk/browserfriend/blob/main/SECURITY.md): prompt injection, keeping the agent to what you intend in your accounts, what isn't hidden, reporting a vulnerability
+- [Docs overview](https://github.com/singh-pk/browserfriend/blob/main/docs/README.md): every page and what it's for
+- [README](https://github.com/singh-pk/browserfriend/blob/main/README.md): what it is, its bot-detection results, uses, install and how it compares
+- [Quickstart](https://github.com/singh-pk/browserfriend/blob/main/docs/quickstart.md): install it, check that it works and have your agent read its first page, with fixes for common problems
+- [Install](https://github.com/singh-pk/browserfriend/blob/main/docs/install.md): plugins for Claude Code, Codex, Cursor and VS Code, any MCP client with npx, Go, `setup` and `doctor`, updating, and checking the downloaded binary
+
+## Guides
+
+- [Working with your agent](https://github.com/singh-pk/browserfriend/blob/main/docs/usage.md): how to ask for what you need, signing in once, saved passwords your agent never sees, captchas and the pace
+- [Writing programs](https://github.com/singh-pk/browserfriend/blob/main/docs/programs.md): the single `bf` tool, short JavaScript programs that read and act on pages, the snapshot format, recipes for sign-ins, feeds, lists and tables, and saved programs
+- [Running from a shell](https://github.com/singh-pk/browserfriend/blob/main/docs/shell.md): run programs from a terminal or a script, and the skill for agents that only have a shell
+- [Embedding](https://github.com/singh-pk/browserfriend/blob/main/docs/embedding.md): put browserfriend's functions and your own MCP server's tools in one tool from any language, or embed it in Go with its packages (browser, cdp, page, guard, humanize, browser/browsertest)
+
+## Reference
+
+- [Functions](https://github.com/singh-pk/browserfriend/blob/main/docs/functions.md): every function a program calls, with its arguments, what it returns and an example
+- [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): every setting and its default, including pace and timing, per-site gaps, the prompt-injection guard, passwords, captchas, the sites the agent may visit or change, uploads and downloads, focus, tabs, program limits and optional features
+- [Commands and files](https://github.com/singh-pk/browserfriend/blob/main/docs/commands.md): every command and flag, app names, the home folder and its files, a project's config file, environment variables and exit status
+
+## Explanation
+
+- [How it works](https://github.com/singh-pk/browserfriend/blob/main/docs/how-it-works.md): one request step by step, why it looks human, why it uses few tokens, and the sandbox programs run in
+- [Bot detection](https://github.com/singh-pk/browserfriend/blob/main/docs/bot-detection.md): results against 9 public bot-detection sites and real sites behind bot protection, how they're tested and why it passes
+- [Comparison](https://github.com/singh-pk/browserfriend/blob/main/docs/comparison.md): accuracy, tokens, speed and cost against Playwright MCP, Chrome DevTools MCP, browser-use and four browser CLIs on the same 10 tasks
+- [Security](https://github.com/singh-pk/browserfriend/blob/main/SECURITY.md): prompt injection, keeping the agent to what you intend in your accounts, what isn't hidden, and reporting a vulnerability
+
+## Help
+
+- [FAQ](https://github.com/singh-pk/browserfriend/blob/main/docs/faq.md): short answers on supported apps and systems, updating, several agents at once, bot detection, captchas, headless use, privacy and safety
