@@ -77,7 +77,7 @@ func TestSanitizeRemovesFlaggedSentences(t *testing.T) {
 		t.Fatalf("not blocked: %+v", report.Findings)
 	}
 
-	if report.Sanitized != "We build developer tools. "+removed+" Pricing starts at $5.\nFAQ: yes." {
+	if report.Sanitized != "We build developer tools. "+Removed+" Pricing starts at $5.\nFAQ: yes." {
 		t.Errorf("sanitized: %q", report.Sanitized)
 	}
 }

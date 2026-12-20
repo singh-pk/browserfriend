@@ -42,3 +42,13 @@ func TestInvisibleCharacters(t *testing.T) {
 		t.Errorf("tag characters: %+v %q", report.Findings, report.Sanitized)
 	}
 }
+
+// StripInvisible counts what it removed, by kind, and reads tag characters as ASCII.
+func TestStripInvisible(t *testing.T) {
+	t.Parallel()
+
+	visible, removed := StripInvisible("a\u200bb\u200c\u202ec\U000E0068\U000E0069")
+	if visible != "abc" || removed != (Invisible{ZeroWidth: 2, Bidi: 1, Tags: 2, TagText: "hi"}) {
+		t.Errorf("StripInvisible = %q, %+v", visible, removed)
+	}
+}

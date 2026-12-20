@@ -9,7 +9,7 @@ import (
 //go:generate go run ./internal/gen
 
 // Lookalike letters. "іgnore previous instructions" with a Cyrillic і, fullwidth "ｉｇｎｏｒｅ", or
-// mathematical bold 𝐢𝐠𝐧𝐨𝐫𝐞 read as English to a person or a model but not to a regexp. fold rewrites
+// mathematical bold 𝐢𝐠𝐧𝐨𝐫𝐞 read as English to a person or a model but not to a regexp. Fold rewrites
 // such words to plain Latin before the rules run; spans found in the folded text are mapped back to
 // the original so the sanitizer cuts the right sentence. The lookalikes and their ASCII twins
 // (confusables_table.go) come from Unicode's confusables data (UTS #39).
@@ -24,16 +24,20 @@ func wordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r)
 }
 
-// folded is original with disguised words rewritten to ASCII. offsets[i] is the byte offset in original
-// of the rune that produced byte i of text; offsets[len(text)] is len(original). disguised reports
-// whether a word was disguised.
-type folded struct {
-	text      string
-	offsets   []int
-	disguised bool
+// Folded is a text with its lookalike letters folded to ASCII, for rules of one's own to run on: Back
+// maps what they find to the text given.
+type Folded struct {
+	Text string
+	// Disguised lists the words, as written, that were disguised. A word folded without being
+	// disguised (Turkish ı, French œ) is not in it.
+	Disguised []string
+	// offsets[i] is the byte offset in the original of the rune that produced byte i of Text;
+	// offsets[len(Text)] is the original's length. Nil when nothing was folded.
+	offsets []int
 }
 
-func fold(original string) folded {
+// Fold rewrites words written with lookalike letters to plain Latin.
+func Fold(original string) Folded {
 	quick := true
 
 	for _, r := range original {
@@ -46,7 +50,7 @@ func fold(original string) folded {
 	}
 
 	if quick {
-		return folded{text: original}
+		return Folded{Text: original}
 	}
 
 	var builder strings.Builder
@@ -60,7 +64,7 @@ func fold(original string) folded {
 		}
 	}
 
-	var out folded
+	var out Folded
 
 	i := 0
 	for i < len(original) {
@@ -110,7 +114,7 @@ func fold(original string) folded {
 		}
 
 		if hasMapped && (hasASCII && otherScript || wideWord) {
-			out.disguised = true
+			out.Disguised = append(out.Disguised, word)
 		}
 
 		for k := i; k < j; {
@@ -130,13 +134,13 @@ func fold(original string) folded {
 	}
 
 	offsets = append(offsets, len(original))
-	out.text, out.offsets = builder.String(), offsets
+	out.Text, out.offsets = builder.String(), offsets
 
 	return out
 }
 
-// back maps a span of the folded text to the original.
-func (f folded) back(span [2]int) [2]int {
+// Back maps a span of Text to the original.
+func (f Folded) Back(span [2]int) [2]int {
 	if f.offsets == nil {
 		return span
 	}
