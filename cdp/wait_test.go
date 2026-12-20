@@ -376,3 +376,81 @@ func TestWaitForReadyState(t *testing.T) {
 		t.Errorf("WaitFor = %v, %v: the load went unnoticed", ok, err)
 	}
 }
+
+// latePages draw a field 300 ms after they load where an observer on the document alone sees nothing:
+// inside a shadow root, inside one whose element is defined only when its script loads, inside a
+// same-origin frame, and inside a frame that loads its page later.
+var latePages = map[string]string{
+	"/late":      `<!doctype html><div id=root></div><script>setTimeout(() => { root.innerHTML = '<input name=email>'; }, 300)</script>`,
+	"/shadow":    `<!doctype html><div id=root></div><script>const shadow = root.attachShadow({ mode: 'open' }); setTimeout(() => { shadow.innerHTML = '<input name=email>'; }, 300)</script>`,
+	"/defined":   `<!doctype html><x-form></x-form><script>setTimeout(() => { const script = document.createElement('script'); script.src = '/define.js'; document.head.append(script); }, 300)</script>`,
+	"/define.js": `customElements.define('x-form', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<input name=email>'; } })`,
+	"/frame":     `<!doctype html><iframe src="/late"></iframe>`,
+	"/framenav":  `<!doctype html><iframe src="/empty"></iframe><script>setTimeout(() => { document.querySelector('iframe').src = '/late'; }, 100)</script>`,
+	"/empty":     `<!doctype html><p>Nothing yet</p>`,
+	"/ticker":    `<!doctype html><div id=root></div><script>const shadow = root.attachShadow({ mode: 'open' }); setInterval(() => { shadow.textContent = Date.now(); }, 100)</script>`,
+}
+
+// emailField finds the field anywhere on the page: in the document, its shadow roots and its frames.
+const emailField = `(() => { const find = root => !!root.querySelector('[name=email]') || [...root.querySelectorAll('*')].some(element => (element.shadowRoot && find(element.shadowRoot)) || (element.contentDocument && find(element.contentDocument))); return find(document); })()`
+
+func latePageServer(t *testing.T) *httptest.Server {
+	t.Helper()
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".js") {
+			w.Header().Set("Content-Type", "text/javascript")
+		}
+
+		fmt.Fprint(w, latePages[r.URL.Path])
+	}))
+	t.Cleanup(site.Close)
+
+	return site
+}
+
+// A field drawn after the page loads is seen as it comes, wherever on the page it is drawn, not when
+// something else changes or the wait runs out.
+func TestWaitForFieldDrawnLate(t *testing.T) {
+	t.Parallel()
+	browser, _, ctx := chromeTab(t)
+	site := latePageServer(t)
+
+	for _, path := range []string{"/late", "/shadow", "/defined", "/frame", "/framenav"} {
+		tab, err := browser.NewTab(ctx, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if err := tab.Open(ctx, site.URL+path); err != nil {
+			t.Fatal(err)
+		}
+
+		waitCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		start := time.Now()
+		ok, err := tab.WaitFor(waitCtx, emailField)
+
+		cancel()
+
+		if !ok || err != nil || time.Since(start) > 1500*time.Millisecond {
+			t.Errorf("%s: WaitFor = %v, %v after %v", path, ok, err, time.Since(start))
+		}
+
+		tab.Close(ctx)
+	}
+}
+
+// A page that keeps changing inside a shadow root is not quiet.
+func TestSettleSeesShadowRoots(t *testing.T) {
+	t.Parallel()
+	_, tab, ctx := chromeTab(t)
+	site := latePageServer(t)
+
+	if err := tab.Open(ctx, site.URL+"/ticker"); err != nil {
+		t.Fatal(err)
+	}
+
+	if !tab.Settle(ctx, 500*time.Millisecond) {
+		t.Error("Settle called a page that keeps changing quiet")
+	}
+}

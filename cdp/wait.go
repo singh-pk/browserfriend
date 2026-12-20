@@ -13,18 +13,50 @@ import (
 // the network is idle when its request events say nothing is in flight. The only durations are a
 // quiet window (how long "nothing changed" must last) and the caller's context deadline.
 
+// watchJS defines watch(changed), which calls changed on every change to the page's DOM and returns a
+// function that stops watching. The page is more than its document: a form drawn inside a shadow root
+// or a same-origin frame changes nothing an observer on the document sees, so each of those is watched
+// too, those added later as they come. A root can also appear with no change at all, when the script
+// that defines its element loads, and a frame shows a new document when it loads one: a script,
+// stylesheet or frame that finishes loading has the page looked over again for new ones.
+const watchJS = `const watch = changed => {
+  const watched = new WeakSet(), options = {subtree: true, childList: true, attributes: true, characterData: true};
+  const observer = new MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) scan(node);
+    changed();
+  });
+  const observe = root => { if (watched.has(root)) return false; watched.add(root); observer.observe(root, options); scan(root); return true; };
+  // scan watches the shadow roots and frame documents in root (an element, a document or a shadow
+  // root) not watched yet, and reports whether it found any.
+  const scan = root => { let found = false;
+    const visit = element => {
+      const shadow = element.shadowRoot || window.__bfClosed?.get(element);
+      if (shadow && observe(shadow)) found = true;
+      if (element.tagName === 'IFRAME' || element.tagName === 'FRAME') { let inner = null; try { inner = element.contentDocument; } catch (e) {} if (inner && observe(inner)) found = true; }
+    };
+    if (root.nodeType === 1) visit(root);
+    for (const element of root.querySelectorAll('*')) visit(element);
+    return found; };
+  let pending = false;
+  const loaded = () => { if (pending) return; pending = true; setTimeout(() => { pending = false; if (scan(document)) changed(); }, 0); };
+  const onLoad = event => { const tag = event.target.tagName; if (tag === 'SCRIPT' || tag === 'LINK' || tag === 'IFRAME' || tag === 'FRAME') loaded(); };
+  observe(document);
+  document.addEventListener('load', onLoad, true);
+  return () => { observer.disconnect(); document.removeEventListener('load', onLoad, true); };
+};`
+
 // waitJS resolves with condition's value once it is truthy, checking it now and after every DOM or
-// readyState change. It gives up (resolves null) after ms, so an abandoned wait never leaves an observer
-// on the page.
+// readyState change (watchJS). It gives up (resolves null) after ms, so an abandoned wait never leaves
+// an observer on the page.
 const waitJS = `new Promise(res => {
   const ok = () => { try { return (%s) } catch (e) { return null } };
   const v = ok();
   if (v) return res(v);
+  ` + watchJS + `
   let done = false;
-  const finish = x => { if (done) return; done = true; mo.disconnect(); document.removeEventListener('readystatechange', check); res(x); };
+  const finish = x => { if (done) return; done = true; stop(); document.removeEventListener('readystatechange', check); res(x); };
   const check = () => { const x = ok(); if (x) finish(x); };
-  const mo = new MutationObserver(check);
-  mo.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  const stop = watch(check);
   document.addEventListener('readystatechange', check);
   setTimeout(() => finish(null), %d);
 })`
@@ -63,14 +95,14 @@ func (t *Tab) WaitFor(ctx context.Context, condition string) (bool, error) {
 	return false, nil
 }
 
-// quietJS resolves true once the DOM has gone ms without a change, or false when it is still changing
-// after a cap (an animation, a live counter or a ticker may never stop).
+// quietJS resolves true once the DOM (watchJS) has gone ms without a change, or false when it is still
+// changing after a cap (an animation, a live counter or a ticker may never stop).
 const quietJS = `new Promise(res => {
-  const finish = quiet => { clearTimeout(t); clearTimeout(cap); mo.disconnect(); res(quiet); };
+  ` + watchJS + `
+  const finish = quiet => { clearTimeout(t); clearTimeout(cap); stop(); res(quiet); };
   let t = setTimeout(() => finish(true), %d);
   const cap = setTimeout(() => finish(false), %d);
-  const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => finish(true), %d); });
-  mo.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  const stop = watch(() => { clearTimeout(t); t = setTimeout(() => finish(true), %d); });
 })`
 
 // SettleCap is how long Settle waits for a page to go quiet before it goes on anyway.
