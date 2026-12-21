@@ -1,12 +1,12 @@
 {
-  "version": "v0.2.22",
-  "url": "https://github.com/singh-pk/browserfriend/releases/download/v0.2.22/",
+  "version": "v0.2.23",
+  "url": "https://github.com/singh-pk/browserfriend/releases/download/v0.2.23/",
   "sha256": {
-    "darwin-amd64": "eed7a914907d00aa888e37bac7b281c6dbe466333c96a5a5221ffed6a7aa3574",
-    "darwin-arm64": "7f1c6930e6bdd36fb67fcc6ebf04f4c2d876cecd29da26ff7facb39fcf2b3e50",
-    "linux-amd64": "7bfbb7b6eecc1c51562dcc140a454c83bc4878d5f90b9e6bcb3dbb86d567772e",
-    "linux-arm64": "9d5c53faa6b57bf26daa1dc01234ad525228424a0dfdd77fd7a1d2671bf1ff22",
-    "windows-amd64": "3fc85a9c6d92c2e2c83b8d8d7910db117c0a8a6fc664b8201d2187f5be7dead8",
-    "windows-arm64": "95f170dcf8918a3f299cc34574055f7179e501655a049ec6b05bef06bab5de14"
+    "darwin-amd64": "0479fc3d4b42f08d48590c9b84150a59ffe6a5c03dcf4b6105f182a023fb4912",
+    "darwin-arm64": "a0789f0ef16d872a9d1d5f285361dd672ee4061f67cfc85636a0fefae66e5dad",
+    "linux-amd64": "c7712347fd7bb3953ced7e14909fa792e3f4ee6882c8ccd0dd73e777dc0c7d07",
+    "linux-arm64": "34963256c77b704d2354c6e21beaa0c772e352f2165af342ce290fb0ba53fd18",
+    "windows-amd64": "2e87fa50127f67d5581ec5c1c766ab58db6f5fe8d3d8cbda0584d6f2b269e62a",
+    "windows-arm64": "769c2eca8ce79f348e9a1bf77d7d96a4f757eccd7363b4c3a6085aa49553a4a4"
   }
 }
