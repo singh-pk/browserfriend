@@ -150,8 +150,8 @@ func TestDownloadsLeaveSiteOut(t *testing.T) {
 	}
 
 	pluginFiles := []string{
-		".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".mcp.json", "assets/icon.png",
-		"codex-mcp.json", "launch.js", "release.json",
+		".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".cursor-plugin/plugin.json", ".mcp.json",
+		"assets/icon.png", "codex-mcp.json", "launch.js", "release.json",
 	}
 
 	var found []string
