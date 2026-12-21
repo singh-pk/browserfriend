@@ -155,7 +155,9 @@ When the session has no tabs left, the browser browserfriend started closes too,
 
 browserfriend opens its windows without taking your focus. A page can still take it. When a page opens a pop-up, such as a sign-in or an application form, Chrome brings that window to the front. On macOS this happens once you've used that browser yourself, and nothing in Chrome turns it off.
 
-With `return_focus` on, the default, browserfriend gives the focus straight back to the app you were using. You may see a brief flicker, but you keep working where you were. It leaves the focus alone when you were already in that browser, and when `park` brings a tab forward for you on purpose. It needs no permission, because it uses macOS's own app switching and sends nothing to your apps.
+With `return_focus` on, the default, browserfriend gives the focus straight back to the app you were using. You may see a brief flicker, but you keep working where you were. It leaves the focus alone when you were already in that browser, and when `park` brings a tab forward for you on purpose.
+
+If you switch to that browser yourself while it works, with a click or ⌘-Tab, the browser stays in front. browserfriend tells your switch apart from a pop-up because you used the mouse or keyboard just before and no new window opened. It needs no permission, because it uses macOS's own app switching and sends nothing to your apps.
 
 Set `"return_focus": false` to let pop-ups come to the front. The setting has an effect only on macOS.
 
