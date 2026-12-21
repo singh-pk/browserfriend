@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -468,19 +467,9 @@ func (s *Session) settleChanged(ctx context.Context, tab *cdp.Tab, id string, be
 		return settled, nil
 	}
 
-	count := map[string]int{}
-	for _, line := range seen[:len(seen)-1] {
-		count[refless(line)]++
-	}
-
 	changed := []string{}
 
-	for _, line := range now[:len(now)-1] {
-		if key := refless(line); count[key] > 0 {
-			count[key]--
-			continue
-		}
-
+	for _, line := range page.Added(seen[:len(seen)-1], now[:len(now)-1]) {
 		if len(changed) == maxChanged {
 			changed = append(changed, "… (more: snapshot() shows the page)")
 			break
@@ -501,14 +490,6 @@ func (s *Session) settleChanged(ctx context.Context, tab *cdp.Tab, id string, be
 type changedStatus struct {
 	status
 	Changed []string `json:"changed"`
-}
-
-// refs matches the refs in snapshot lines, which renumber when the page changes above them.
-var refs = regexp.MustCompile(`\]\((?:e[0-9]+\.)*e[0-9]+\)`)
-
-// refless is a snapshot line without its refs, so a line that only moved is not reported as changed.
-func refless(line string) string {
-	return refs.ReplaceAllString(line, "]()")
 }
 
 func (s *Session) scroll(ctx context.Context, arguments args) (any, error) {

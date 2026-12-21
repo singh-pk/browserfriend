@@ -237,3 +237,28 @@ func TestWaitForElInChrome(t *testing.T) {
 		t.Errorf("WaitFor on a ref that is not there: %v %v, want false and no error", ok, err)
 	}
 }
+
+// WaitFor offers deep(css), which reaches a closed shadow root: a field a web component draws there after
+// the wait starts is seen when it appears. Run with BF_CDP_TEST=1.
+func TestWaitForDeepInChrome(t *testing.T) {
+	t.Parallel()
+	browsertest.Require(t)
+
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<!doctype html><sign-up id="host" style="display: block; height: 80px"></sign-up>
+<script>const root = host.attachShadow({mode: "closed"}); setTimeout(() => { root.innerHTML = '<input name="email">'; }, 300);</script>`)
+	}))
+	defer site.Close()
+
+	ctx, tab := chromeTab(t)
+	if err := tab.Open(ctx, site.URL); err != nil {
+		t.Fatal(err)
+	}
+
+	waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	if ok, err := WaitFor(waitCtx, tab, "return deep('input[name=email]').length > 0"); !ok || err != nil {
+		t.Fatalf("WaitFor deep in a closed shadow root: %v %v", ok, err)
+	}
+}
