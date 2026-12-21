@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.singh-pk/browserfriend",
+  "title": "browserfriend",
+  "description": "A real Chrome for AI agents, at a human pace, hard to detect, with far fewer tokens.",
+  "websiteUrl": "https://browserfriend.pages.dev",
+  "repository": {
+    "url": "https://github.com/singh-pk/browserfriend",
+    "source": "github"
+  },
+  "version": "0.2.21",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "browserfriend",
+      "version": "0.2.21",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
