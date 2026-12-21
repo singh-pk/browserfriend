@@ -1,0 +1,35 @@
+{
+  "name": "browserfriend",
+  "version": "0.2.23",
+  "description": "Browser MCP server for AI agents: a real Chrome at a human pace, hard to detect, 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP. For Claude Code, Codex, Cursor and any MCP client.",
+  "author": {
+    "name": "singh-pk"
+  },
+  "homepage": "https://browserfriend.pages.dev",
+  "repository": "https://github.com/singh-pk/browserfriend",
+  "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "browser",
+    "browser-automation",
+    "browser-agent",
+    "chrome",
+    "chromium",
+    "cdp",
+    "ai-agent",
+    "llm",
+    "claude",
+    "claude-code",
+    "codex",
+    "cursor",
+    "web-automation",
+    "web-scraping",
+    "playwright-alternative",
+    "human-like",
+    "prompt-injection"
+  ],
+  "logo": "assets/icon.png",
+  "mcpServers": "./.mcp.json"
+}

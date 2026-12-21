@@ -1,0 +1,16 @@
+{
+  "name": "browserfriend",
+  "owner": {
+    "name": "singh-pk"
+  },
+  "metadata": {
+    "description": "browserfriend: a real Chrome for AI agents, in few tokens."
+  },
+  "plugins": [
+    {
+      "name": "browserfriend",
+      "source": "./plugin",
+      "description": "Browser MCP server for AI agents: a real Chrome at a human pace, hard to detect, 5.0× fewer tokens than Playwright MCP and 8.4× fewer than Chrome DevTools MCP. For Claude Code, Codex, Cursor and any MCP client."
+    }
+  ]
+}

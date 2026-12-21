@@ -192,7 +192,7 @@ rm -rf "$work"
 '''
 
 [tasks.manifests]
-description = "copy package.json's version, description, addresses, licence and keywords into both plugins, the marketplace, .github/repository.json and server.json (the MCP registry's entry)"
+description = "copy package.json's version, description, addresses, licence and keywords into the three plugins, both marketplaces, .github/repository.json and server.json (the MCP registry's entry)"
 usage = 'flag "--check" help="change nothing; fail if a copy differs from package.json"'
 run = '''
 set -eu
@@ -212,7 +212,10 @@ update plugin/.claude-plugin/plugin.json "$common | .version = \$p.version | .de
 update plugin/.codex-plugin/plugin.json "$common | .version = \$p.version | .description = \$p.description | .author.name = \$owner
   | .homepage = \$p.homepage | .license = \$p.license | .keywords = \$p.keywords
   | .interface.developerName = \$owner | .interface.websiteURL = \$p.homepage"
+update plugin/.cursor-plugin/plugin.json "$common | .version = \$p.version | .description = \$p.description | .author.name = \$owner
+  | .homepage = \$p.homepage | .repository = \$repo | .license = \$p.license | .keywords = \$p.keywords"
 update .claude-plugin/marketplace.json "$common | .owner.name = \$owner | .plugins[0].description = \$p.description"
+update .cursor-plugin/marketplace.json "$common | .owner.name = \$owner | .plugins[0].description = \$p.description"
 update .github/repository.json "$common | .description = \$p.description | .homepage = \$p.homepage"
 # The MCP registry caps a description at 100 characters, so server.json keeps its own short one.
 update server.json "$common | .name = \$p.mcpName | .version = \$p.version | .websiteUrl = \$p.homepage
