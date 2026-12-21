@@ -12,6 +12,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Gemini
 [![release](https://badgen.net/github/release/singh-pk/browserfriend)](https://github.com/singh-pk/browserfriend/releases/latest)
 [![npm](https://badgen.net/npm/v/browserfriend)](https://www.npmjs.com/package/browserfriend)
 [![License](https://badgen.net/badge/license/Apache-2.0/blue)](LICENSE)
+[![Glama score](https://glama.ai/mcp/servers/singh-pk/browserfriend/badges/score.svg)](https://glama.ai/mcp/servers/singh-pk/browserfriend)
 
 [Website](https://browserfriend.pages.dev) · [Install](#install) · [Bot detection](#bot-detection) · [Use cases](#use-cases) · [Docs](docs/README.md) · [Benchmark](docs/comparison.md) · [FAQ](docs/faq.md)
 
