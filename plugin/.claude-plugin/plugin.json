@@ -29,11 +29,5 @@
     "playwright-alternative",
     "human-like",
     "prompt-injection"
-  ],
-  "network": {
-    "hosts": [
-      "github.com",
-      "*.githubusercontent.com"
-    ]
-  }
+  ]
 }
