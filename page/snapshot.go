@@ -154,7 +154,7 @@ func frameSnapshot(ctx context.Context, tab Tab, ref string, options Options, pr
 
 // revealClosed hands the closed shadow roots in the document to its world (cdp.Tab.RevealClosed), in
 // rounds, as a closed root can hold another. A tab that cannot (a test's fake) is read as it is.
-func revealClosed(ctx context.Context, tab Tab) {
+func revealClosed(ctx context.Context, tab any) {
 	revealer, ok := tab.(interface {
 		RevealClosed(ctx context.Context, expression string) (int, error)
 	})
@@ -262,11 +262,15 @@ func QueryIn(ctx context.Context, tab Tab, frame, body string) (json.RawMessage,
 		revealClosed(ctx, tab)
 	}
 
-	return query(ctx, tab, prefix, `const shadow = el => pageTools.root(el);
+	return query(ctx, tab, prefix, deepTools+body)
+}
+
+// deepTools defines deep(css), every match in the document and in the shadow roots in it, open or
+// closed, and shadow(el), an element's shadow root, open or closed.
+const deepTools = `const shadow = el => pageTools.root(el);
 const deep = (css, from = document) => { const found = [...from.querySelectorAll(css)];
   for (const element of from.querySelectorAll('*')) { const root = pageTools.root(element); if (root) found.push(...deep(css, root)); } return found; };
-`+body)
-}
+`
 
 // query is Query with refs prefixed by prefix: ref(el) adds it, el(ref) takes it off.
 func query(ctx context.Context, tab Tab, prefix, body string) (json.RawMessage, error) {
@@ -295,11 +299,16 @@ type Waiter interface {
 	WaitFor(ctx context.Context, condition string) (bool, error)
 }
 
-// WaitFor runs body as Query does, with ref(el) and el(ref), until it returns a truthy value: now, and
-// again each time the page changes (cdp.Tab.WaitFor), across a navigation too. It returns false when ctx
-// ends first. A body that throws counts as not yet.
+// WaitFor runs body as QueryIn does on the tab itself, with ref(el), el(ref), deep(css) and shadow(el),
+// until it returns a truthy value: now, and again each time the page changes (cdp.Tab.WaitFor), across a
+// navigation too. It returns false when ctx ends first. A body that throws counts as not yet. deep(css)
+// reaches the closed shadow roots of elements the page shows when the wait starts.
 func WaitFor(ctx context.Context, tab Waiter, body string) (bool, error) {
-	return tab.WaitFor(ctx, scoped("", body))
+	if deepUse.MatchString(body) {
+		revealClosed(ctx, tab)
+	}
+
+	return tab.WaitFor(ctx, scoped("", deepTools+body))
 }
 
 // Upload puts files on the file input a snapshot named ref.
