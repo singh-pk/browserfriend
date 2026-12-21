@@ -8,12 +8,12 @@
     "url": "https://github.com/singh-pk/browserfriend",
     "source": "github"
   },
-  "version": "0.2.21",
+  "version": "0.2.22",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "browserfriend",
-      "version": "0.2.21",
+      "version": "0.2.22",
       "transport": {
         "type": "stdio"
       }
