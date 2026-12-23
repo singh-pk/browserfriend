@@ -49,8 +49,8 @@
     "fpscanner.WEBDRIVER FAIL is a known false alarm: it tests 'webdriver' in navigator, true on every current Chrome (navigator.webdriver is false).",
     "The behavioural score did not appear; not counted."
   ],
-  "browser": "159.0.8154.112",
-  "browserfriend": "v0.2.14-4-ge932a77",
-  "when": "2026-12-19T12:19:13+05:30",
-  "seconds": 26
+  "browser": "159.0.8154.113",
+  "browserfriend": "v0.2.23-6-g83d6a8a",
+  "when": "2026-12-24T00:48:22+05:30",
+  "seconds": 26.8
 }
