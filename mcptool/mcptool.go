@@ -50,6 +50,14 @@ type Config struct {
 	// Answer takes each answer: Yes, No or Unasked. Set both or neither.
 	Questions func() []Question
 	Answer    func(id, answer string)
+	// Images are the pictures the functions left for the model to look at, added to the program's result.
+	Images func() []Image
+}
+
+// Image is a picture in a program's result.
+type Image struct {
+	Data []byte
+	Type string // its MIME type, such as image/jpeg
 }
 
 // Program is a saved program: a function body a program calls as <Global>.<Name>(args), which gets

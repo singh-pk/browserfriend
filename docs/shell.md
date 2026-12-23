@@ -49,6 +49,8 @@ The first `run` starts a small background process that keeps the session between
 | Messages along the way, such as a page that needs you | Standard error |
 | Why a program failed | Standard error, and `run` exits with status 1 |
 
+A picture your agent asks to look at with `screenshot({ show: true })` can't be printed, so open the file it returns instead.
+
 So a script can pipe the result on, and still tell when something went wrong.
 
 ## Ending the session

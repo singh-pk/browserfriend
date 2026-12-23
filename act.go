@@ -722,8 +722,10 @@ func (s *Session) closeTab(ctx context.Context, id string) error {
 	return connection.Call(ctx, "Target.closeTarget", map[string]any{"targetId": targetID}, nil)
 }
 
-// forget drops the session's tab id from its tabs, and returns what it knew of it.
+// forget drops the session's tab id from its tabs, its recording saved, and returns what it knew of it.
 func (s *Session) forget(id string) (string, *cdp.Tab, *cdp.Browser) {
+	s.saveRecordings(id)
+
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 

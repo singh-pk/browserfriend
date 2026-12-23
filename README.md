@@ -27,7 +27,7 @@ Works with Claude Code, Codex, Cursor, VS Code, Claude Desktop, Windsurf, Gemini
 - 🛡️ **Blocks prompt injection.** Page text aimed at AI agents, like "ignore previous instructions…", is cut before your agent reads it, even when disguised with invisible characters or look-alike letters ([how](docs/how-it-works.md#the-prompt-injection-guard)).
 - 🙋 **You stay in charge.** Your agent signs in with passwords from your keychain and never sees them. Keep it to the sites you name, have payments and forms wait for your yes, and pick which files it can upload or download ([settings](docs/settings.md#sites)).
 - 📦 **Sandboxed programs.** The agent's code runs in a separate process with no file or network access, and limits on time, calls and memory ([sandbox](docs/how-it-works.md#the-program-sandbox)).
-- 🧰 **Extras when you need them.** Network requests, console errors, and handing a tab to you to sign in. Each is off until you turn it on ([features](docs/settings.md#features)).
+- 🧰 **Extras when you need them.** Screenshots, GIF recordings, network requests and console errors, and handing a tab to you to sign in. Turn each on or off ([features](docs/settings.md#features)).
 - 🧩 **Build on it.** Put the browser functions in your own project's tool, next to your own, from any language ([embedding](docs/embedding.md)).
 
 ## Bot detection
@@ -57,7 +57,7 @@ On real sites behind bot protection, [Stealth Bench V2](https://github.com/brows
 | 🔎 **Research and data extraction** | Read search results, docs, tables, articles and endless feeds, and get lists back as CSV ([examples](docs/programs.md#recipes)). |
 | 🔐 **Signed-in work** | Sites you've signed in to once, like email, CRMs and your internal tools, with saved passwords your agent never sees ([signing in](docs/usage.md#signing-in)). |
 | ⚙️ **Workflow automation** | Repetitive web work done for you: forms, dashboards, admin panels, uploads. Save a program that works and run it again, from your agent or your terminal ([saved programs](docs/programs.md#saved-programs)). |
-| 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it once those [features](docs/settings.md#features) are on ([more](docs/faq.md#can-i-use-it-to-test-my-web-app)). |
+| 🧪 **Testing web apps** | Click through your app as a user would, fill in forms, and report what breaks, with the console errors and failed requests behind it, and a screenshot or recording to show you ([more](docs/faq.md#can-i-use-it-to-test-my-web-app)). |
 | 🤖 **Sites that turn away bots** | Human-paced input in a normal Chrome gets through where automation is blocked ([real sites](docs/bot-detection.md#real-sites)). |
 | 🧭 **Safer agent browsing** | A separate profile, the injection guard, and pacing that backs off after a captcha ([security](SECURITY.md)). |
 

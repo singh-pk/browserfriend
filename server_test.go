@@ -31,7 +31,7 @@ var update = flag.Bool("update", false, "rewrite testdata/description.golden")
 // Description -update).
 func TestDescription(t *testing.T) {
 	home := t.TempDir()
-	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"features": {"session": true, "network": true, "console": true}}`), 0o600)
+	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"features": {"session": true, "network": true, "console": true, "capture": true}}`), 0o600)
 	client := connect(t, newServer(t, home))
 
 	tools, err := client.ListTools(t.Context(), nil)
@@ -40,7 +40,7 @@ func TestDescription(t *testing.T) {
 	}
 
 	result, err := client.CallTool(t.Context(), &mcp.CallToolParams{Name: "bf", Arguments: map[string]any{
-		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings", "park", "finish", "requests", "body", "console"].map(n => bf.help(n)).join("\n\n")`,
+		"code": `return ["tabs", "snapshot", "query", "check", "open", "click", "type", "select", "press", "scroll", "back", "wait", "upload", "close", "settings", "park", "finish", "requests", "body", "console", "screenshot", "record", "captures"].map(n => bf.help(n)).join("\n\n")`,
 	}})
 	if err != nil || result.IsError {
 		t.Fatalf("help: %v %v", result, err)
@@ -70,19 +70,43 @@ func TestDescription(t *testing.T) {
 	}
 }
 
-// Features are off unless settings.json asks for them: their functions are not in the description.
-func TestFeaturesOff(t *testing.T) {
-	client := connect(t, newServer(t, t.TempDir()))
+// Every feature but session is on by default, and one that is off has no functions in the description.
+func TestFeatures(t *testing.T) {
+	t.Parallel()
 
-	tools, err := client.ListTools(t.Context(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	for name, test := range map[string]struct {
+		settings string
+		on, off  []string
+	}{
+		"default":    {`{}`, []string{"requests", "body", "console", "screenshot", "record"}, []string{"park", "finish"}},
+		"turned off": {`{"features": {"network": false, "console": false, "capture": false}}`, nil, []string{"park", "finish", "requests", "body", "console", "screenshot", "record"}},
+		"one off":    {`{"features": {"capture": false}}`, []string{"requests", "console"}, []string{"screenshot", "record"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	for _, name := range []string{"park", "finish", "requests", "body", "console"} {
-		if strings.Contains(tools.Tools[0].Description, "\n"+name+"(") {
-			t.Errorf("%s is in the description with its feature off:\n%s", name, tools.Tools[0].Description)
-		}
+			home := t.TempDir()
+			os.WriteFile(filepath.Join(home, "settings.json"), []byte(test.settings), 0o600)
+
+			tools, err := connect(t, newServer(t, home)).ListTools(t.Context(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			listed := func(name string) bool { return strings.Contains(tools.Tools[0].Description, "\n"+name+"(") }
+
+			for _, name := range test.on {
+				if !listed(name) {
+					t.Errorf("%s is not in the description", name)
+				}
+			}
+
+			for _, name := range test.off {
+				if listed(name) {
+					t.Errorf("%s is in the description with its feature off", name)
+				}
+			}
+		})
 	}
 }
 

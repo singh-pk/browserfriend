@@ -57,6 +57,9 @@ return bf.find({ text: "$", around: 1 }).matches;
 | [`requests({ tab? })`](#requests) | A tab's network requests. With the `network` feature |
 | [`body({ id, tab? })`](#body) | A response's body. With the `network` feature |
 | [`console()`](#console) | What pages printed to their consoles. With the `console` feature |
+| [`screenshot({ name?, show?, tab? })`](#screenshot) | Save a picture of the page. With the `capture` feature |
+| [`record({ name?, sharp?, stop?, tab? })`](#record) | Record a tab as an animated GIF. With the `capture` feature |
+| [`captures({ name?, days?, delete? })`](#captures) | Find or delete saved pictures. With the `capture` feature |
 
 ## Read a page
 
@@ -297,7 +300,7 @@ return bf.batch([
 
 `bf.settings({ ... })`
 
-Returns the settings. Given part of them, it changes that part for this session first, such as `{ timing: { pace: 0.5 } }` or `{ guard: "stop" }`. Program limits, the browser, features, `passwords`, `captchas`, `sites`, `uploads` and `downloads` are set only in `settings.json`, so a page can't talk your agent into changing them. See [Settings](settings.md).
+Returns the settings. Given part of them, it changes that part for this session first, such as `{ timing: { pace: 0.5 } }` or `{ guard: "stop" }`. Program limits, the browser, features, `passwords`, `captchas`, `sites`, `uploads`, `downloads` and `screenshots` are set only in `settings.json`, so a page can't talk your agent into changing them. See [Settings](settings.md).
 
 ### check
 
@@ -307,7 +310,7 @@ Opens a blank tab and reports what pages can see of the browser, such as `naviga
 
 ## Optional features
 
-These functions exist only when you turn their [feature](settings.md#features) on in `settings.json`.
+These functions exist only while their [feature](settings.md#features) is on. All but `session` are on by default, and you change that in `settings.json`.
 
 ### park
 
@@ -342,6 +345,69 @@ The body of a response from `requests()`, while Chrome still keeps it. JSON come
 `bf.console()`
 
 What pages printed to their consoles since the last call, the latest 200, as `[{ text, source }]`. Uncaught errors start with `Uncaught`. Objects print as `[object Object]`. With the `console` feature.
+
+### screenshot
+
+`bf.screenshot({ name?, show?, tab? })`
+
+Saves a PNG of what's in view to `~/.browserfriend/captures`, for you to look at. Returns `{ tab, file, width, height }`. With the `capture` feature.
+
+| Argument | What it does |
+|---|---|
+| `name` | A name for the file, such as `checkout-error`. Without one, it's the time and the site. A name already taken gets a number, as in `checkout-error (2).png` |
+| `show` | Your agent looks at the picture too, when the [`screenshots`](settings.md#screenshots) setting allows it |
+
+For a long page, scroll and take several. There's no option for the whole page at once, because Chrome resizes the page for a moment to draw one, and the page's scripts can see that.
+
+It fails while the page shows a [saved password](usage.md#signing-in) in plain text.
+
+```js
+bf.open({ url: "shop.example.com" });
+const files = [bf.screenshot().file];
+while (files.length < 5 && !bf.scroll().end) files.push(bf.screenshot().file);
+return files;
+```
+
+### record
+
+`bf.record({ name?, sharp?, stop?, tab? })`
+
+Records what a tab shows, from one program to the next, until `record({ stop: true })` saves it as an animated GIF in `~/.browserfriend/captures`. That call returns `{ tab, file, seconds }`. With the `capture` feature.
+
+| Argument | What it does |
+|---|---|
+| `name` | A name for the file, as for [`screenshot`](#screenshot). Give it at the start or with `stop` |
+| `sharp` | Given when the recording starts, makes a clearer GIF, up to 3200 pixels on its longer side. The file is larger |
+| `stop` | Ends the recording and saves it |
+
+```js
+bf.record();
+bf.click({ ref: "e4" });
+return bf.record({ stop: true }).file;
+```
+
+The GIF is at most 1600 pixels on its longer side unless it's `sharp`, with up to 5 pictures a second, and has no mouse pointer. A wait of more than 2 seconds is shortened to 2, so the time your agent spends thinking doesn't show. A recording keeps the first 10 minutes, or a minute or two of a page that never stops moving, and less when it's `sharp`. If the tab closes or the session ends first, what was recorded is saved, and your agent is told where when a result follows.
+
+Unlike `screenshot`, a recording isn't checked for a saved password that the page shows in plain text.
+
+### captures
+
+`bf.captures({ name?, days?, delete? })`
+
+Finds the screenshots and recordings saved so far, from every session, newest first. Returns `{ folder, files, mb }`, where each file is `{ name, kb, made }` and `mb` is their size together. With the `capture` feature.
+
+| Argument | What it does |
+|---|---|
+| `name` | Only files with this in their name, in any case |
+| `days` | Only files made at least this many days ago |
+| `delete` | Deletes those files instead, and returns `{ folder, deleted, mb }`. It needs `name` or `days`, and `days: 0` deletes them all |
+
+Deleted files don't go to the trash, so list them first when you're not sure. Only the PNG and GIF files in the captures folder are ever touched.
+
+```js
+bf.captures({ name: "checkout" }).files;             // find them
+bf.captures({ days: 30, delete: true }).deleted;     // delete what's a month old
+```
 
 ## What actions return
 

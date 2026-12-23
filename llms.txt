@@ -21,7 +21,7 @@ To install it in any MCP client, add `{ "mcpServers": { "browserfriend": { "comm
 ## Reference
 
 - [Functions](https://github.com/singh-pk/browserfriend/blob/main/docs/functions.md): every function a program calls, with its arguments, what it returns and an example
-- [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): every setting and its default, including pace and timing, per-site gaps, the prompt-injection guard, passwords, captchas, the sites the agent may visit or change, uploads and downloads, focus, tabs, program limits and optional features
+- [Settings](https://github.com/singh-pk/browserfriend/blob/main/docs/settings.md): every setting and its default, including pace and timing, per-site gaps, the prompt-injection guard, passwords, captchas, the sites the agent may visit or change, uploads and downloads, screenshots, focus, tabs, program limits and optional features
 - [Commands and files](https://github.com/singh-pk/browserfriend/blob/main/docs/commands.md): every command and flag, app names, the home folder and its files, a project's config file, environment variables and exit status
 
 ## Explanation

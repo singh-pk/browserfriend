@@ -120,6 +120,8 @@ func (s *Session) park(ctx context.Context, arguments args) (any, error) {
 }
 
 func (s *Session) finish(ctx context.Context, _ struct{}) (any, error) {
+	s.saveRecordings()
+
 	s.mutex.Lock()
 	connection := s.connection
 	s.targetIDs, s.attached, s.currentTab = map[string]string{}, map[string]*cdp.Tab{}, ""

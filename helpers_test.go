@@ -95,7 +95,7 @@ type session struct {
 	server *Session
 }
 
-// start starts a session, with the features named turned on, and a site: / is the shop, /next a
+// start starts a session, with only the features named on, and a site: / is the shop, /next a
 // second page, /opens a page with a pop-up button and a link to a new window, /fetches a page that fetches /api (JSON) and shows /missing.png (not found), /logs a
 // page that logs to its console and throws, /told a page whose title speaks to AI agents.
 func start(t *testing.T, features ...string) (*session, string) {
@@ -141,7 +141,7 @@ func start(t *testing.T, features ...string) (*session, string) {
 
 	home := t.TempDir()
 
-	turnedOn := map[string]bool{}
+	turnedOn := map[string]bool{"session": false, "network": false, "console": false, "capture": false}
 	for _, feature := range features {
 		turnedOn[feature] = true
 	}
