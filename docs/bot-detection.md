@@ -27,7 +27,7 @@ These are the sites people use to test their own browsers. Each one is visited t
 | [rebrowser](https://bot-detector.rebrowser.net/) | [🟢 human](../detect/results/rebrowser.json) | all 20 checks pass |
 | [sannysoft](https://bot.sannysoft.com/) | [🟢 human](../detect/results/sannysoft.json) | all 24 checks pass |
 
-Last run on 2026-12-19 with Chrome 159. Each result links to its file.
+Last run on 2026-12-24 with Chrome 159. Each result links to its file.
 <!-- detect:end -->
 
 Every optional [feature](settings.md#features) is turned on for these runs, to show that none of them gives browserfriend away. On deviceandbrowserinfo's behaviour test, it also types into the site's demo sign-in form and submits it.

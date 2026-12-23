@@ -37,15 +37,15 @@ Every public bot-detection test we run says human. Each site is opened by an age
 <!-- detect:start -->
 | Site | Result | Details | Last run |
 |---|---|---|---|
-| [browserscan](https://www.browserscan.net/bot-detection) | 🟢 human | all 17 checks pass | [2026-12-19](detect/results/browserscan.json), Chrome 159 |
-| [creepjs](https://abrahamjuliot.github.io/creepjs/) | 🟢 human | headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome) | [2026-12-19](detect/results/creepjs.json), Chrome 159 |
-| [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-19](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 159 |
-| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-19](detect/results/deviceandbrowserinfo.json), Chrome 159 |
-| [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-19](detect/results/fingerprint-botd.json), Chrome 159 |
-| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-19](detect/results/incolumitas.json), Chrome 159 |
-| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human", all 97 checks pass | [2026-12-19](detect/results/pixelscan.json), Chrome 159 |
-| [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-19](detect/results/rebrowser.json), Chrome 159 |
-| [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-19](detect/results/sannysoft.json), Chrome 159 |
+| [browserscan](https://www.browserscan.net/bot-detection) | 🟢 human | all 17 checks pass | [2026-12-24](detect/results/browserscan.json), Chrome 159 |
+| [creepjs](https://abrahamjuliot.github.io/creepjs/) | 🟢 human | headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome) | [2026-12-24](detect/results/creepjs.json), Chrome 159 |
+| [deviceandbrowserinfo-behaviour](https://deviceandbrowserinfo.com/are_you_a_bot_interactions) | 🟢 human | all 26 checks pass | [2026-12-24](detect/results/deviceandbrowserinfo-behaviour.json), Chrome 159 |
+| [deviceandbrowserinfo](https://deviceandbrowserinfo.com/are_you_a_bot) | 🟢 human | all 22 checks pass | [2026-12-24](detect/results/deviceandbrowserinfo.json), Chrome 159 |
+| [fingerprint-botd](https://fingerprintjs.github.io/BotD/main/) | 🟢 human | all 18 checks pass | [2026-12-24](detect/results/fingerprint-botd.json), Chrome 159 |
+| [incolumitas](https://bot.incolumitas.com/) | 🟢 human | 35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER | [2026-12-24](detect/results/incolumitas.json), Chrome 159 |
+| [pixelscan](https://pixelscan.net/bot-check) | 🟢 human | "You're Definitely a Human", all 97 checks pass | [2026-12-24](detect/results/pixelscan.json), Chrome 159 |
+| [rebrowser](https://bot-detector.rebrowser.net/) | 🟢 human | all 20 checks pass | [2026-12-24](detect/results/rebrowser.json), Chrome 159 |
+| [sannysoft](https://bot.sannysoft.com/) | 🟢 human | all 24 checks pass | [2026-12-24](detect/results/sannysoft.json), Chrome 159 |
 <!-- detect:end -->
 
 On real sites behind bot protection, [Stealth Bench V2](https://github.com/browser-use/browser-infra-stealth-bench)'s 100 hard sites, run from a home network: only looking at each page, browserfriend got through on 82% of attempts, where a plain Chrome on the same network got through on 26%. Clicking a captcha's checkbox when one shows, as your agent does by default, it got through on 88.5% ([real-site results](docs/bot-detection.md#real-sites)).

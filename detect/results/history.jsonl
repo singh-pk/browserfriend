@@ -64,3 +64,12 @@
 {"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-19T12:19:00+05:30"}
 {"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"incolumitas","summary":"35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-19T12:19:13+05:30"}
 {"browser":"159.0.8154.112","browserfriend":"v0.2.14-4-ge932a77","name":"pixelscan","summary":"\"You're Definitely a Human\", all 97 checks pass","verdict":"human","when":"2026-12-19T12:19:39+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"rebrowser","summary":"all 20 checks pass","verdict":"human","when":"2026-12-24T00:46:24+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"sannysoft","summary":"all 24 checks pass","verdict":"human","when":"2026-12-24T00:46:38+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"creepjs","summary":"headless 0%, stealth 0% (like headless 25%, normal for desktop Chrome)","verdict":"human","when":"2026-12-24T00:46:51+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"browserscan","summary":"all 17 checks pass","verdict":"human","when":"2026-12-24T00:47:10+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"deviceandbrowserinfo","summary":"all 22 checks pass","verdict":"human","when":"2026-12-24T00:47:26+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"deviceandbrowserinfo-behaviour","summary":"all 26 checks pass","verdict":"human","when":"2026-12-24T00:47:41+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"fingerprint-botd","summary":"all 18 checks pass","verdict":"human","when":"2026-12-24T00:48:08+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"incolumitas","summary":"35 of 36 checks pass. Known false alarm on every Chrome: fpscanner.WEBDRIVER","verdict":"human","when":"2026-12-24T00:48:22+05:30"}
+{"browser":"159.0.8154.113","browserfriend":"v0.2.23-6-g83d6a8a","name":"pixelscan","summary":"\"You're Definitely a Human\", all 97 checks pass","verdict":"human","when":"2026-12-24T00:48:48+05:30"}
