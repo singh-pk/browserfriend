@@ -156,18 +156,19 @@ func TestSessionsShareSiteGap(t *testing.T) {
 		sessions = append(sessions, session)
 	}
 
+	// The gap runs from the first load's turn, not from when its record is saved, which a slow disk delays.
+	start := time.Now()
+
 	ctx := context.Background()
 	if err := sessions[0].pace(ctx, "https://example.com/a"); err != nil {
 		t.Fatal(err)
 	}
 
-	start := time.Now()
-
 	if err := sessions[1].pace(ctx, "https://www.example.com/b"); err != nil {
 		t.Fatal(err)
 	}
 
-	if waited := time.Since(start); waited < 250*time.Millisecond {
-		t.Errorf("the second session's load on the site waited %v, not the 300 ms gap", waited)
+	if waited := time.Since(start); waited < 300*time.Millisecond {
+		t.Errorf("the second session's load on the site came %v after the first, under the 300 ms gap", waited)
 	}
 }
