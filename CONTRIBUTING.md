@@ -59,8 +59,8 @@ mise install
 | `guard` | Finds text aimed at AI agents (prompt injection) |
 | `codemode` | Runs the agent's JavaScript programs in a limited worker process |
 | `mcptool` | The one MCP tool: its functions, argument checks, results |
-| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`), the session, network and console features (`handoff.go`, `network.go`, `console.go`), a project's MCP server tools (`import.go`), saved sign-ins (`passwords.go`), sites and per-site pacing (`sites.go`, `pacing.go`), uploads and downloads (`files.go`), saved programs (`programs.go`), giving focus back (`focus*.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
-| `internal/proc`, `clock`, `safefile` | Process lookup, sleeping that can be cancelled, atomic file writes |
+| `/` (package `browserfriend`) | browserfriend's functions: reading pages (`read.go`), acting on them (`act.go`), settings, the guard on results (`screen.go`), the session, network, console and capture features (`handoff.go`, `network.go`, `console.go`, `capture.go`), a project's MCP server tools (`import.go`), saved sign-ins (`passwords.go`), sites and per-site pacing (`sites.go`, `pacing.go`), uploads and downloads (`files.go`), saved programs (`programs.go`), giving focus back (`focus*.go`); projects add them to their own tool ([embedding](docs/embedding.md)) |
+| `internal/proc`, `clock`, `safefile`, `picture` | Process lookup, sleeping that can be cancelled, atomic file writes, GIFs of recordings |
 | `plugin` | The Claude Code and Codex plugins, and the launcher, which is also the npm package's command |
 | `docs` | User documentation |
 | `bench` | Benchmarks against other browser MCP servers ([results](bench/README.md)) |

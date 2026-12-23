@@ -130,7 +130,7 @@ func main() {
 
 **Without `mcptool`.** If your tool isn't an `mcptool.Tool`, `session.Functions()` gives the same functions to register yourself. Each has a name, summary, description and input schema, `Act`, which says whether it changes anything rather than only reading, and `Run`, which takes the function's JSON arguments. `Run` expects arguments already checked against the schema, with defaults filled in, as `mcptool` does.
 
-**Notes and questions.** The notes browserfriend adds to a result, such as a failed request or a page error, come through `session.Config(global).Events`. With [`sites.confirm`](settings.md#sites) set, the questions for the person come through `session.Config(global).Questions`. Ask the person each one and pass their answer to `Answer`, as `mcptool.Yes`, `mcptool.No`, or `mcptool.Unasked` when you can't ask. An `mcptool.Tool` asks through the person's AI app by itself.
+**Notes and questions.** The notes browserfriend adds to a result, such as a failed request or a page error, come through `session.Config(global).Events`. With [`sites.confirm`](settings.md#sites) set, the questions for the person come through `session.Config(global).Questions`. Ask the person each one and pass their answer to `Answer`, as `mcptool.Yes`, `mcptool.No`, or `mcptool.Unasked` when you can't ask. An `mcptool.Tool` asks through the person's AI app by itself. Pictures for the agent to look at, with [`screenshots`](settings.md#screenshots) set to `show`, come through `session.Config(global).Images` after each program.
 
 ### Options
 

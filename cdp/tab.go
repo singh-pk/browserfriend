@@ -43,6 +43,8 @@ type Tab struct {
 
 	requests []Request // the latest network requests, when the connection records them
 	failed   int       // requests that failed since Failed was last called
+
+	screencast func(png []byte, at time.Time) // takes each frame while a Screencast runs
 }
 
 // NewTab opens a blank tab of its own (in the background when asked) and attaches to it. Only the
@@ -243,6 +245,8 @@ func (t *Tab) dispatch() {
 			}()
 		case "Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed":
 			t.record(received.Method, received.Params)
+		case "Page.screencastFrame":
+			t.screencastFrame(received.Params)
 		case "Fetch.requestPaused":
 			go t.paused(received.Session, received.Params)
 		case "Target.attachedToTarget":

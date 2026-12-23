@@ -73,6 +73,7 @@ Everything browserfriend keeps is in `~/.browserfriend`, or in the folder you gi
 | `settings.json` | Your [settings](settings.md) |
 | `programs` | Your agent's [saved programs](programs.md#saved-programs) |
 | `downloads` | Files your agent [downloads](settings.md#uploads-and-downloads), when you allow it |
+| `captures` | [Screenshots and recordings](functions.md#screenshot) your agent made. They stay until you delete them, or ask your agent to with [`captures`](functions.md#captures) |
 | `browser-session` | Which browser browserfriend started, so it can reuse or close it |
 | `sites.json` | When each site last loaded a page or showed a captcha, so agents running at once share the [per-site waits](settings.md#per-site-pacing) |
 | `run-session.json` | The background session of `run`, while it's running |

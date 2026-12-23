@@ -36,6 +36,7 @@ type Settings struct {
 	Uploads       string         `json:"uploads"`        // files upload may put on a page: any, folders (only from upload_folders) or refuse
 	UploadFolders []string       `json:"upload_folders"` // the folders uploads may come from, with uploads "folders"
 	Downloads     string         `json:"downloads"`      // a file a page sends to save: refuse, or allow into the downloads folder in the home
+	Screenshots   string         `json:"screenshots"`    // file: pictures are saved for the person; show: the agent may look at them too
 	// Sites keep the agent to the sites the person names. Like passwords, only settings.json sets them.
 	Sites struct {
 		Allow   []string `json:"allow"`   // the only sites the session's tabs load pages from (a site covers its subdomains); empty: any
@@ -55,12 +56,13 @@ type Settings struct {
 		Result   int `json:"result"`   // bytes of a program's result
 		Parallel int `json:"parallel"` // calls batch runs at once
 	} `json:"program"`
-	// Features are the parts that are off unless asked for: each adds functions to the description and
-	// may cost the browser work. They are read when the session starts.
+	// Features are the parts that can be turned off: each adds functions to the description and may cost
+	// the browser work. They are read when the session starts. All but session are on by default.
 	Features struct {
 		Session bool `json:"session"` // park and finish: hand tabs to the person, end the session's work
 		Network bool `json:"network"` // requests and body: every tab records its network requests
 		Console bool `json:"console"` // console: the browser keeps a log of what pages print
+		Capture bool `json:"capture"` // screenshot and record: pictures of a tab, saved in the home folder
 	} `json:"features"`
 }
 
@@ -76,10 +78,12 @@ func defaults() Settings {
 	settings.Passwords = "allow"
 	settings.Captchas = "checkbox"
 	settings.Uploads, settings.Downloads = "any", "refuse"
+	settings.Screenshots = "file"
 	settings.Sites.Ask = "session"
 	settings.Tabs.Open = "window"
 	settings.ReturnFocus = true
 	settings.Tabs.Max, settings.Tabs.IdleMinutes = 5, 10
+	settings.Features.Network, settings.Features.Console, settings.Features.Capture = true, true, true
 	settings.Program.TimeMs, settings.Program.Calls, settings.Program.Result, settings.Program.Parallel = 120000, 100, 100000, 4
 
 	return settings
@@ -142,6 +146,8 @@ func (s Settings) check() error {
 		return errors.New("settings: upload_folders are full paths, or start with ~/")
 	case s.Downloads != "refuse" && s.Downloads != "allow":
 		return errors.New(`settings: downloads is "refuse" or "allow"`)
+	case s.Screenshots != "file" && s.Screenshots != "show":
+		return errors.New(`settings: screenshots is "file" or "show"`)
 	case s.Sites.Ask != "session" && s.Sites.Ask != "each":
 		return errors.New(`settings: sites.ask is "session" or "each"`)
 	case s.Tabs.Open != "window" && s.Tabs.Open != "tab":
@@ -219,7 +225,7 @@ func (s *Session) settingsFunctions() []Function {
 			Name: "settings", Summary: "read or change the settings", Minor: true,
 			Description: "Returns the settings; given a part of them, changes that part for this session first (e.g. {timing: {pace: 0.5}}, " +
 				"{guard: \"stop\"}, {site_gap_ms: [2000, 6000]}). Durations are milliseconds, [low, high] ranges are drawn at random. " +
-				"Program limits, the browser, features, passwords, captchas, sites, uploads and downloads are set only in settings.json.",
+				"Program limits, the browser, features, passwords, captchas, sites, uploads, downloads and screenshots are set only in settings.json.",
 			Schema: mcptool.Object{"type": "object", "additionalProperties": true},
 		}, s.settings),
 	}
@@ -248,6 +254,8 @@ func (s *Session) settings(_ context.Context, change json.RawMessage) (any, erro
 		return nil, errors.New("settings: uploads and upload_folders are set only in settings.json")
 	case changed.Downloads != s.sessionSettings.Downloads:
 		return nil, errors.New("settings: downloads is set only in settings.json")
+	case changed.Screenshots != s.sessionSettings.Screenshots: // the guard cannot read a picture
+		return nil, errors.New("settings: screenshots is set only in settings.json")
 	case changed.Program != s.sessionSettings.Program || changed.Browser != s.sessionSettings.Browser:
 		return nil, errors.New("settings: program limits and the browser take effect the next time browserfriend starts: set them in settings.json")
 	}

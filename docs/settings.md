@@ -16,6 +16,7 @@ Every setting, its default, and whether your agent can change it. The defaults s
 - [Captchas](#captchas)
 - [Sites](#sites)
 - [Uploads and downloads](#uploads-and-downloads)
+- [Screenshots](#screenshots)
 - [Program limits](#program-limits)
 - [Browser](#browser)
 - [Features](#features)
@@ -64,6 +65,7 @@ If you start browserfriend with `--home`, or a project's [config file](commands.
 | [`uploads`](#uploads-and-downloads) | `"any"` | No |
 | [`upload_folders`](#uploads-and-downloads) | `[]` | No |
 | [`downloads`](#uploads-and-downloads) | `"refuse"` | No |
+| [`screenshots`](#screenshots) | `"file"` | No |
 | [`program.time_ms`](#program-limits) | `120000` | No, on restart |
 | [`program.calls`](#program-limits) | `100` | No, on restart |
 | [`program.result`](#program-limits) | `100000` | No, on restart |
@@ -72,8 +74,9 @@ If you start browserfriend with `--home`, or a project's [config file](commands.
 | [`browser.executable`](#browser) | `""` | No, on restart |
 | [`browser.port`](#browser) | `9230` | No, on restart |
 | [`features.session`](#features) | `false` | No, next session |
-| [`features.network`](#features) | `false` | No, next session |
-| [`features.console`](#features) | `false` | No, next session |
+| [`features.network`](#features) | `true` | No, next session |
+| [`features.console`](#features) | `true` | No, next session |
+| [`features.capture`](#features) | `true` | No, next session |
 
 "On restart" means the change takes effect the next time browserfriend starts. "Next session" means the next time your agent connects.
 
@@ -222,6 +225,17 @@ What `sites` doesn't cover.
 
 `downloads` covers the whole browser while your agent is connected, including files you download in its window yourself.
 
+## Screenshots
+
+| `screenshots` | What happens |
+|---|---|
+| `file` (default) | [`screenshot`](functions.md#screenshot) saves the picture for you. browserfriend doesn't put it in what your agent reads. |
+| `show` | Your agent can also ask to look at the picture, up to 4 in one program. This suits checking how a page looks. |
+
+The prompt-injection guard reads text, not pictures, so words drawn inside a picture reach your agent unchecked. That's why `show` is yours to turn on. Even then, your agent isn't shown a page whose text the guard would cut, or one with a captcha. Looking at a picture also costs far more tokens than reading the page.
+
+An agent that can open files on your computer can open a saved picture itself, whichever you choose. To rule pictures out, turn the `capture` [feature](#features) off.
+
 ## Program limits
 
 | Setting | Default | What it limits |
@@ -243,12 +257,17 @@ browserfriend looks for the browser where each kind is normally installed. An `e
 
 ## Features
 
-These are off unless you turn them on, so a session that doesn't use them pays nothing for them.
+All but `session` are on by default. Turn off the ones you don't use, and your agent has fewer lines to read each turn.
+
+```json
+{ "features": { "network": false, "console": false } }
+```
 
 | Feature | What it adds | What it costs |
 |---|---|---|
 | `session` | Your agent can bring a tab to the front for you and leave it open when the session ends (`park`). It can also close its tabs when it's done (`finish`), and the browser too if nothing is left open for you. | Two more lines for your agent to read each turn |
 | `network` | Each tab records its latest 500 requests. Your agent can list them (`requests`) and read a response (`body`), and it's told when a request fails. | Chrome keeps up to 16 MB of responses per tab. The bot-detection tests still pass. |
+| `capture` | Your agent can save a picture of a tab (`screenshot`) and record one as an animated GIF (`record`). Both go in `~/.browserfriend/captures`, and stay until you delete them or ask your agent to (`captures`). | Nothing until it's used. Pages can't tell when it is. |
 | `console` | Your agent can read what pages printed to their consoles (`console`), and it's told when a page throws an error. | Chrome keeps a log file in the profile, started afresh with the browser. It takes effect when the browser next starts. |
 
 The functions each feature adds are in [Functions](functions.md#optional-features).

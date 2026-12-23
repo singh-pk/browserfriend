@@ -1,11 +1,14 @@
 package mcptool
 
 import (
+	"context"
 	"encoding/json"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/singh-pk/browserfriend/codemode"
 )
@@ -146,5 +149,44 @@ func TestSavedPrograms(t *testing.T) {
 
 	if help, err := fixture.tool.Help("ex.twice"); err != nil || !strings.Contains(help, "ex.twice(args) — saved program: notes text twice\nreturn ex.note") {
 		t.Errorf("help: %q, %v", help, err)
+	}
+}
+
+// Pictures the functions left come after the program's result, once, and with a failed program's error too.
+func TestImages(t *testing.T) {
+	t.Parallel()
+
+	var left []Image
+
+	tool := New(Config{
+		Global: "ex", Example: "return 1", Worker: testWorker,
+		Limits: codemode.Limits{Time: 30 * time.Second, Calls: 20, Result: 4 << 10, Parallel: 2},
+		Images: func() []Image {
+			images := left
+			left = nil
+
+			return images
+		},
+	})
+	Add(tool, Func{Name: "look", Summary: "look", Schema: Object{"type": "object", "properties": Object{}}}, func(context.Context, struct{}) (any, error) {
+		left = append(left, Image{Data: []byte("picture"), Type: "image/jpeg"})
+		return "looked", nil
+	})
+
+	for _, test := range []struct {
+		code   string
+		images int
+		failed bool
+	}{{"return ex.look()", 1, false}, {"return 1", 0, false}, {"ex.look(); throw new Error('no')", 1, true}} {
+		result := tool.RunProgram(t.Context(), test.code)
+		if len(result.Content) != 1+test.images || result.IsError != test.failed {
+			t.Fatalf("%s: %d parts, error %v", test.code, len(result.Content), result.IsError)
+		}
+
+		if test.images > 0 {
+			if image, ok := result.Content[1].(*mcp.ImageContent); !ok || string(image.Data) != "picture" || image.MIMEType != "image/jpeg" {
+				t.Errorf("%s: %+v", test.code, result.Content[1])
+			}
+		}
 	}
 }

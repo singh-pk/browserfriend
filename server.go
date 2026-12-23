@@ -5,8 +5,8 @@
 //
 // The functions live by what they do: read.go reads pages, act.go acts on them, settings.go holds the
 // settings and the function that changes them, screen.go runs the guard over what a page returns.
-// handoff.go, network.go and console.go hold the functions of the session, network and console
-// features; import.go adds a project's MCP servers' tools (Session.Import).
+// handoff.go, network.go, console.go and capture.go hold the functions of the session, network, console
+// and capture features; import.go adds a project's MCP servers' tools (Session.Import).
 package browserfriend
 
 import (
@@ -62,6 +62,11 @@ type args struct {
 	Files        []string `json:"files"`
 	Clear        bool     `json:"clear"`
 	Submit       bool     `json:"submit"`
+	Show         bool     `json:"show"`
+	Stop         bool     `json:"stop"`
+	Sharp        bool     `json:"sharp"`
+	Delete       bool     `json:"delete"`
+	Days         *float64 `json:"days"`
 	Full         bool     `json:"full"`
 	Links        bool     `json:"links"`
 	DeltaY       float64  `json:"dy"`
@@ -90,19 +95,21 @@ type Session struct {
 		connection *cdp.Browser
 		pid        int
 	}
-	stopIdle     context.CancelFunc   // ends closeIdleTabs
-	lastUse      time.Time            // when a call last reached for the browser (connect)
-	closing      chan struct{}        // while closeUnused closes the browser: closed when it is done
-	leftUnused   time.Time            // when closeUnused first found a browser it has no connection to unused (its loop only)
-	currentTab   string               // the tab used when a call names none
-	sites        *siteLoads           // page loads per site, paced with every session on the home
-	notes        []any                // notes for the next result
-	consoleRead  int64                // where in the browser's console log console() reads from next
-	consoleNoted int64                // where the note of uncaught errors reads from next
-	imported     []*mcp.ClientSession // the project servers whose tools Import added
-	questions    []mcptool.Question   // for the person, asked after the program (sites.go)
-	siteAnswers  map[string]string    // the person's answer about changes on each guarded site, this session
-	secrets      []string             // saved passwords typed this session: cut from what it returns
+	stopIdle     context.CancelFunc    // ends closeIdleTabs
+	lastUse      time.Time             // when a call last reached for the browser (connect)
+	closing      chan struct{}         // while closeUnused closes the browser: closed when it is done
+	leftUnused   time.Time             // when closeUnused first found a browser it has no connection to unused (its loop only)
+	currentTab   string                // the tab used when a call names none
+	sites        *siteLoads            // page loads per site, paced with every session on the home
+	notes        []any                 // notes for the next result
+	consoleRead  int64                 // where in the browser's console log console() reads from next
+	consoleNoted int64                 // where the note of uncaught errors reads from next
+	imported     []*mcp.ClientSession  // the project servers whose tools Import added
+	questions    []mcptool.Question    // for the person, asked after the program (sites.go)
+	siteAnswers  map[string]string     // the person's answer about changes on each guarded site, this session
+	secrets      []string              // saved passwords typed this session: cut from what it returns
+	images       []mcptool.Image       // pictures for the program's result (capture.go)
+	recordings   map[string]*recording // the tabs being recorded, by short id
 }
 
 // New reads the settings in options.Home and returns the server.
@@ -115,7 +122,7 @@ func New(options Options) (*Session, error) {
 	ctx, stop := context.WithCancel(context.Background())
 	session := &Session{
 		options: options, registry: &cdp.Tabs{Rewrite: options.Rewrite}, sessionSettings: settings, targetIDs: map[string]string{}, attached: map[string]*cdp.Tab{},
-		used: map[string]time.Time{}, stopIdle: stop, lastUse: time.Now(), sites: newSiteLoads(options.Home), siteAnswers: map[string]string{},
+		used: map[string]time.Time{}, stopIdle: stop, lastUse: time.Now(), sites: newSiteLoads(options.Home), siteAnswers: map[string]string{}, recordings: map[string]*recording{},
 	}
 
 	go session.closeIdleTabs(ctx)
@@ -132,7 +139,7 @@ func (s *Session) Config(global string) mcptool.Config {
 	return mcptool.Config{
 		Global: global, Common: []string{"tab"}, Intro: strings.ReplaceAll(intro, "bf.", global+"."), Example: "return " + global + ".snapshot()",
 		Limits: codemode.Limits{Time: time.Duration(program.TimeMs) * time.Millisecond, Calls: program.Calls, Result: program.Result, Parallel: program.Parallel},
-		Worker: s.options.Worker, Events: s.events, Programs: s.savedPrograms, Questions: s.pendingQuestions, Answer: s.answer,
+		Worker: s.options.Worker, Events: s.events, Programs: s.savedPrograms, Questions: s.pendingQuestions, Answer: s.answer, Images: s.takeImages,
 	}
 }
 
@@ -183,6 +190,10 @@ func (s *Session) Functions() []Function {
 
 	if s.sessionSettings.Features.Console {
 		functions = append(functions, s.consoleFunctions()...)
+	}
+
+	if s.sessionSettings.Features.Capture {
+		functions = append(functions, s.captureFunctions()...)
 	}
 
 	for i, function := range functions {
@@ -249,6 +260,7 @@ func objectSchema(required []string, properties mcptool.Object) mcptool.Object {
 // open for the person. A browser the person opened keeps running, signed in.
 func (s *Session) Close() {
 	s.stopIdle()
+	s.saveRecordings()
 
 	s.mutex.Lock()
 	connection, imported := s.connection, s.imported

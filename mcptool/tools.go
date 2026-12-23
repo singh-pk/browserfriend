@@ -107,10 +107,23 @@ func (t *Tool) RunProgram(ctx context.Context, code string) (result *mcp.CallToo
 
 	out, err := codemode.Isolated(ctx, t.env(), t.config.Limits, code, t.config.Worker)
 	if err != nil {
-		return fail(err.Error())
+		return t.withImages(fail(err.Error()))
 	}
 
-	return ok(plain(out))
+	return t.withImages(ok(plain(out)))
+}
+
+// withImages adds the pictures the program's functions left to its result.
+func (t *Tool) withImages(result *mcp.CallToolResult) *mcp.CallToolResult {
+	if t.config.Images == nil {
+		return result
+	}
+
+	for _, image := range t.config.Images() {
+		result.Content = append(result.Content, &mcp.ImageContent{Data: image.Data, MIMEType: image.Type})
+	}
+
+	return result
 }
 
 // plain is a program's result as the model reads it: a returned string as its own text, not as a JSON

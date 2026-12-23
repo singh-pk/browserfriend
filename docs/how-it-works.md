@@ -48,7 +48,7 @@ A browser you opened with `browserfriend start` stays open, and so does one with
 
 Automation libraries such as Playwright and Puppeteer switch on a Chrome debugging feature in every tab, and pages can detect it. browserfriend never switches it on. Its own scripts, the snapshot and `bf.query`, run in a separate space on the page that the page's own scripts can't see or change.
 
-The optional [`network` and `console` features](settings.md#features) stay out of sight too. `network` records traffic the way Playwright and Puppeteer always do, and `console` reads Chrome's own log file, which pages can't see. The bot-detection tests run with both turned on.
+The [`network`, `console` and `capture` features](settings.md#features) stay out of sight too. `network` records traffic the way Playwright and Puppeteer always do, and `console` reads Chrome's own log file, which pages can't see. The bot-detection tests run with both turned on. `capture` copies what Chrome has already drawn, so a page gets no event from a screenshot or a recording.
 
 All 9 public bot-detection tests say human. See the [results and how they're tested](bot-detection.md#public-test-sites).
 

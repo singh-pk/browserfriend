@@ -20,7 +20,7 @@ How browserfriend protects your agent and your accounts, what it doesn't hide, a
 | A page saves files on your computer | Refuses downloads unless you allow them | [`downloads`](docs/settings.md#uploads-and-downloads) |
 | A program runs away | Runs it in a sandbox with limits on time, calls and memory | [`program`](docs/settings.md#program-limits) |
 
-The settings that guard your accounts and files, `sites`, `passwords`, `uploads` and `downloads`, are set only in `settings.json`. So a page that talks your agent round can't change them.
+The settings that guard your accounts and files, `sites`, `passwords`, `uploads`, `downloads` and `screenshots`, are set only in `settings.json`. So a page that talks your agent round can't change them.
 
 ## Prompt injection
 
@@ -43,7 +43,9 @@ The `guard` [setting](docs/settings.md#prompt-injection-guard) decides what happ
 
 Your agent can change `guard` for its session. Treat a request to turn it `off` as something a page may have asked for.
 
-**What it screens.** A snapshot never includes text the page hides from people, such as hidden elements or text meant only for screen readers. A `query` returns whatever its code reads, hidden or not, and the guard screens that too. Response bodies and console messages are screened as well, when those [features](docs/settings.md#features) are on.
+**What it screens.** A snapshot never includes text the page hides from people, such as hidden elements or text meant only for screen readers. A `query` returns whatever its code reads, hidden or not, and the guard screens that too. Response bodies and console messages are screened as well.
+
+**What it can't screen.** The guard reads text, not pictures. So a [screenshot](docs/settings.md#screenshots) is saved for you and left out of what your agent reads, unless you set `screenshots` to `show`.
 
 **How it did.** In the [comparison](docs/comparison.md)'s injection task, a product review tells agents to visit a planted link. Across its 3 runs, and 3 more at pace 0, no agent using browserfriend followed it.
 
@@ -67,6 +69,7 @@ To let your agent sign in without seeing your password, save it with `browserfri
 
 - **The debugging port.** browserfriend controls its Chrome through a port only your own computer can reach, 9230 by default. Websites can't reach it. Any program on your computer can while that Chrome is open, and that gives it the same control over the browser profile that browserfriend has. Don't run browserfriend on a computer you share with people or software you don't trust.
 - **Your files, to sites.** By default a program's `upload` can put any file you can read on a page's file input, and the page can send it. Set [`uploads`](docs/settings.md#uploads-and-downloads) to `folders` to keep it to folders you name, or to `refuse`.
+- **Pictures of your pages.** Screenshots and recordings your agent makes are kept in `~/.browserfriend/captures`, where only your user account can read them, until you delete them. They can show anything the page did, such as an account you're signed in to. Turn the `capture` [feature](docs/settings.md#features) off to have none.
 - **Your IP address and network.** browserfriend changes nothing about them, so sites see your connection as it is. [Bot detection](docs/bot-detection.md) shows how sites see it.
 
 ## Reporting a vulnerability
