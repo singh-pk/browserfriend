@@ -14,19 +14,19 @@
     "deploy": "wrangler pages deploy ../_site --project-name browserfriend"
   },
   "dependencies": {
-    "astro": "7.4.14"
+    "astro": "7.5.3"
   },
   "devDependencies": {
-    "@astrojs/compiler-rs": "0.5.3",
-    "@biomejs/biome": "2.6.10",
+    "@astrojs/compiler-rs": "0.6.0",
+    "@biomejs/biome": "2.6.12",
     "@napi-rs/image": "1.16.1",
-    "@stylistic/eslint-plugin": "6.1.0",
+    "@stylistic/eslint-plugin": "6.1.1",
     "axe-core": "4.14.1",
-    "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
     "pagefind": "1.6.0",
     "subset-font": "2.10.0",
-    "wrangler": "4.171.1"
+    "wrangler": "4.177.0"
   },
   "engines": {
     "node": ">=22"
